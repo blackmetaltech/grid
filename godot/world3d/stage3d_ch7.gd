@@ -92,7 +92,7 @@ static func camera(scn: String) -> Array:   # [target, yaw deg, pitch deg, dist 
 		"l24": return [Vector3(-22.0, 0.0, 2.0), -22.0, 27.0, 100.0]   # 1128c manager: the relays were specks; closer and higher   # 11-28 (Sigrid): the four relays were specks under the chart; closer, centred on them
 		"l27": return [Vector3(0.0, 0.0, -24.0), 16.0, 25.0, 140.0]   # the three units come down from under the exam card
 		"l25": return [Vector3(30.0, 0.0, 0.0), -34.0, 22.0, 100.0]   # 1128c manager: the generator, its bay and the line large
-		"l26": return [Vector3(35.0, 0.0, -10.0), -6.0, 21.0, 300.0]
+		"l26": return [Vector3(62.0, 0.0, -10.0), -6.0, 22.0, 345.0]   # 11-29: the load area (the city) in frame with the plants; it was cut at the right edge
 		"l23": return [Vector3(-12.0, 0.0, 57.0), 14.0, 38.0, 150.0]   # CC0 pass: the yard and the estate fill the frame, the houses clear of the tray
 	return [Vector3(-6.0, 0.0, 26.0), 16.0, 31.0, 175.0]   # 1128c: higher, so the transformers show over the board, and back, so the lit estate is in the frame
 
@@ -162,25 +162,27 @@ static func _patt(p: Node3D, key: String) -> Vector3: return p.position + (Stage
 static func _wires3(s: Stage3D, pts: Array, r: float, mat: Material, nm: String) -> void:
 	for c in 3: s._inst(s._root, s._run(pts[c], r, 0.8), mat, "%s%d" % [nm, c], Vector3.ZERO, false)
 
-## The city of L26 / L12's kind: blocks with windows that one material lights.
+## The city of L26: Kenney CC0 office blocks and towers (Assets3D.province_block), their glass on one emissive material the engine's corridor state
+## lights (returned), walls and roofs in PBR concrete and the kit palette. Taller towers toward the middle so the skyline reads from the dispatch room.
 static func _city(s: Stage3D, rc: Rect2, seed_: int) -> StandardMaterial3D:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var win := SurfaceTool.new(); win.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 16:
-		var u := WorldMath.hash2(k, 1, seed_); var v := WorldMath.hash2(k, 2, seed_); var hh := 8.0 + 26.0 * pow(WorldMath.hash2(k, 3, seed_), 2.0)
-		var cx := rc.position.x + 5.0 + u * (rc.size.x - 10.0); var cz := rc.position.y + 5.0 + v * (rc.size.y - 10.0)
-		var w := 6.0 + 6.0 * WorldMath.hash2(k, 4, seed_); var d := 6.0 + 6.0 * WorldMath.hash2(k, 5, seed_)
-		var y0 := s.ground(cx, cz) - 0.5; var tone := 0.30 + 0.12 * WorldMath.hash2(k, 6, seed_)
-		Props3D._box(st, Vector3(cx, y0 + hh * 0.5, cz), Vector3(w, hh, d), Color(tone, tone + 0.02, tone + 0.06))
-		for rr in int(hh / 3.5):
-			for cc in int(d / 2.6):
-				if WorldMath.hash2(k * 100 + rr, cc, seed_ + 1) < 0.25: continue
-				var o := Vector3(cx - w * 0.5 - 0.05, y0 + 2.5 + 3.5 * float(rr), cz - d * 0.5 + 1.3 + 2.6 * float(cc))
-				var pp := [o, o + Vector3(0, 0, 1.2), o + Vector3(0, 1.8, 1.2), o + Vector3(0, 1.8, 0)]
-				win.set_normal(Vector3.LEFT)
-				for t in [0, 2, 1, 0, 3, 2]: win.add_vertex(pp[t])   # 1128c: front faces out (-X)
-	s._inst(s._root, st.commit(), s._vc_mat(0.8), "CityBlocks")
-	var m := s._emit_mat(Color(1.0, 0.82, 0.5), 3.5); m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	s._inst(s._root, win.commit(), m, "CityWindows", Vector3.ZERO, false)
+	var m := s._emit_mat(Color(1.0, 0.82, 0.5), 3.5); m.albedo_color = Color(0.10, 0.12, 0.16); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wall := Assets3D.pbr("concrete", Color(0.78, 0.78, 0.80), 0.9)
+	var trim := StandardMaterial3D.new(); trim.albedo_texture = Assets3D.tex("block_palette_albedo.png"); trim.roughness = 0.8
+	var roof := s._mat(Color(0.30, 0.31, 0.33), 0.9)
+	var by := {"trim": trim, "wall": wall, "roof": roof, "window": m}
+	var c := rc.get_center()
+	for k in 18:
+		var u := WorldMath.hash2(k, 1, seed_); var v := WorldMath.hash2(k, 2, seed_)
+		var cx := rc.position.x + 8.0 + u * (rc.size.x - 16.0); var cz := rc.position.y + 8.0 + v * (rc.size.y - 16.0)
+		var mid := 1.0 - clampf(Vector2(cx, cz).distance_to(c) / (rc.size.length() * 0.5), 0.0, 1.0)
+		var tower := WorldMath.hash2(k, 3, seed_) < 0.25 + 0.6 * mid
+		var mesh := Assets3D.province_block(tower, k)
+		var mi := MeshInstance3D.new(); mi.name = "CityBlock%d" % k; mi.mesh = mesh
+		var names: Array = mesh.get_meta("names", Assets3D.KIT_SURFACES)
+		for si in mesh.get_surface_count(): mi.set_surface_override_material(si, by.get(str(names[si]), wall))
+		var sc := (0.55 if tower else 0.75) * (0.85 + 0.3 * WorldMath.hash2(k, 4, seed_))
+		mi.scale = Vector3.ONE * sc; mi.rotation.y = PI * 0.5 * float(int(WorldMath.hash2(k, 5, seed_) * 4.0))
+		mi.position = Vector3(cx, s.ground(cx, cz) - 0.3, cz); s._root.add_child(mi)
 	return m
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -557,8 +559,8 @@ static func _build_l26(s: Stage3D) -> void:
 			_stack(s, n, Vector3(sx, h, -2.0), float(sd[2]) - h, float(sd[3]), Color(0.4, 0.4, 0.42))
 			puffs.append(_plume(s, n, Vector3(sx, float(sd[2]) + 3.0, -2.0), 4.0, "Steam%d" % k))
 		if id.begins_with("coal"):   # a cooling tower beside it
-			var ct := CylinderMesh.new(); ct.top_radius = 5.0; ct.bottom_radius = 7.5; ct.height = 20.0
-			s._inst(n, ct, s._mat(Color(0.72, 0.72, 0.70), 0.8), "CoolingTower", Vector3(14.0, 10.0, -4.0))
+			var ctw := MeshInstance3D.new(); ctw.name = "CoolingTower"; ctw.mesh = Province3D._cooling_tower_mesh(); var ctm := Assets3D.pbr("concrete", Color(0.80, 0.80, 0.78), 0.95).duplicate() as StandardMaterial3D; ctm.cull_mode = BaseMaterial3D.CULL_DISABLED; ctm.uv1_triplanar = true; ctm.uv1_scale = Vector3.ONE * 0.6; ctw.material_override = ctm
+			ctw.scale = Vector3.ONE * (22.0 / 115.0); ctw.position = Vector3(14.0, -0.2, -4.0); n.add_child(ctw)   # the province's hyperbolic tower (115 m) at 22 m
 			puffs.append(_plume(s, n, Vector3(14.0, 24.0, -4.0), 6.0, "TowerSteam"))
 		d.plants[id] = {"node": n, "win": wm, "puffs": puffs, "share": 0.0}
 		s.anchors[id] = n.position + Vector3(0, float(sd[2]) + 10.0, 0)
@@ -602,6 +604,7 @@ static func _build_l26(s: Stage3D) -> void:
 	d["corr"] = {"core": core, "glow": gm}
 	d["city"] = _city(s, CITY, 91)
 	s.anchors["corridor"] = Vector3(130.0, s.ground(130.0, 4.0) + 30.0, 4.0)
+	s.anchors["city"] = Vector3(CITY.get_center().x, s.ground(CITY.get_center().x, CITY.get_center().y) + 18.0, CITY.get_center().y)
 	s.anchors["control"] = Vector3(-52.0, 12.0, 56.0)
 
 # --------------------------------------------------------------------------------------------------------------------
