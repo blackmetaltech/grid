@@ -17,6 +17,13 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
+uniform float night = 0.0;                     // 0 day .. 1 night (Province3D sets it with the clock)
+uniform float night_fill = 0.13;               // Q02/B09: a faint moon and site-light fill, so the form of a tower, a chimney or a hall reads at night instead of a black cut-out
+uniform vec3 moon_dir = vec3(-0.45, 0.40, -0.80);
+vec3 night_light(vec3 c, vec3 nw) {
+	float k = 0.30 + 1.0 * max(dot(nw, normalize(moon_dir)), 0.0) + 0.30 * max(nw.y, 0.0) + 0.10 * max(-nw.y, 0.0);
+	return c * night * night_fill * k;
+}
 float h11(float x) { return fract(sin(x * 91.17) * 43758.5453); }
 void fragment() {
 	float near = 1.0 - smoothstep(120.0, 900.0, length(VERTEX));
@@ -38,4 +45,5 @@ void fragment() {
 		NORMAL_MAP = vec3(0.5 + 0.28 * sin(rib * 6.2832) * near, 0.5, 1.0);   // the ribs catch a raking light
 		ROUGHNESS = mix(0.55, 0.75, streak); METALLIC = metal;
 	}
+	EMISSION = night_light(ALBEDO, wn);
 }

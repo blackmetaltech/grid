@@ -992,6 +992,16 @@ static func _lamp_pole_mesh() -> ArrayMesh:
 	st.generate_normals()
 	_pole_mesh = st.commit(); return _pole_mesh
 
+## C24: a street lamp on a plant's pad (WO-22: the town's streets run under the plant) is dropped, as it is inside the city yard.
+func _on_plant_pad(x: float, z: float) -> bool:
+	for u in model.get("units", []):
+		if not (str(u.kind) in ["coal", "gas", "biomass", "nuclear", "diesel"]): continue
+		var po := _plant_pose(u); var o: Vector3 = po.origin; var aw: Vector2 = po.away; var ps: float = po.scale
+		var r := Vector2(x - o.x, z - o.z)
+		var lx := r.dot(aw) / ps; var lz := r.dot(Vector2(-aw.y, aw.x)) / ps
+		if lx > -PLANT_EDGE - 6.0 and lx < 175.0 and absf(lz) < 112.0: return true
+	return false
+
 func _in_city_yard(x: float, z: float, margin := 4.0) -> bool:
 	for id in _subst:
 		var sd: Dictionary = _subst[id]; var d: Vector2 = sd.dir
@@ -1002,7 +1012,7 @@ func _in_city_yard(x: float, z: float, margin := 4.0) -> bool:
 func _build_town_lamps(lamp_list: Array) -> void:
 	var by_town := {}
 	for l in lamp_list:
-		if _in_city_yard(float(l[0].x), float(l[0].z)): continue
+		if _in_city_yard(float(l[0].x), float(l[0].z)) or _on_plant_pad(float(l[0].x), float(l[0].z)): continue
 		var id: String = l[1]
 		if not by_town.has(id): by_town[id] = []
 		by_town[id].append(l)
@@ -1341,7 +1351,7 @@ func _build_plant(u: Dictionary) -> void:
 	var n := Node3D.new(); n.name = "Plant_%s" % u.id; n.scale = Vector3.ONE * ps; n.position = Vector3(po3.x, ground(po3.x, po3.z) - 0.5, po3.z); n.rotation.y = -atan2(away.y, away.x); _root_infra.add_child(n)
 	var conc := StandardMaterial3D.new(); conc.albedo_color = Color(0.74, 0.73, 0.7); conc.roughness = 0.95
 	var clad := ShaderMaterial.new(); clad.shader = load("res://world3d/shaders/clad.gdshader")   # 11-28b: ribbed, seamed, streaked cladding (was a flat grey box)
-	clad.set_shader_parameter("base", Color(0.46, 0.50, 0.53) if big else Color(0.58, 0.60, 0.61)); clad.set_shader_parameter("grime", _tex("rock_rough"))
+	clad.set_shader_parameter("base", Color(0.46, 0.50, 0.53) if big else Color(0.58, 0.60, 0.61)); clad.set_shader_parameter("grime", _tex("rock_rough")); _lamp_mats.append(clad)
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.34, 0.33, 0.31); dark.roughness = 1.0   # 11-28b audit: the yard read as a pale untextured slab
 	dark.albedo_texture = _tex("rock_albedo"); dark.uv1_triplanar = true; dark.uv1_scale = Vector3.ONE * 0.04
 	var pad := MeshInstance3D.new(); var pbm := BoxMesh.new(); pbm.size = Vector3(300, 0.6, 210); pad.mesh = pbm; pad.position = Vector3(20, 0.3, 0); n.add_child(pad)
@@ -1362,7 +1372,7 @@ func _build_plant(u: Dictionary) -> void:
 		var boiler := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(44, 68, 40); boiler.mesh = bx; boiler.material_override = clad; boiler.position = Vector3(-hall_l * 0.5 - 22.0, 34, 0); n.add_child(boiler)
 		var bl := MeshInstance3D.new(); var blm := BoxMesh.new(); blm.size = Vector3(0.3, 50, 1.4); bl.mesh = blm; bl.material_override = lit; bl.position = Vector3(-hall_l * 0.5 - 44.2, 34, 0); win.add_child(bl)
 		var h := 165.0
-		var ch := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 4.5; cy.bottom_radius = 8.0; cy.height = h; ch.mesh = cy; var chm := ShaderMaterial.new(); chm.shader = load("res://world3d/shaders/concrete.gdshader"); chm.set_shader_parameter("grime", _tex("rock_rough")); chm.set_shader_parameter("top_y", h * 0.5); chm.set_shader_parameter("tint", Color(0.66, 0.65, 0.62)); ch.material_override = chm
+		var ch := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 4.5; cy.bottom_radius = 8.0; cy.height = h; ch.mesh = cy; var chm := ShaderMaterial.new(); chm.shader = load("res://world3d/shaders/concrete.gdshader"); chm.set_shader_parameter("grime", _tex("rock_rough")); _lamp_mats.append(chm); chm.set_shader_parameter("top_y", h); chm.set_shader_parameter("y_off", h * 0.5); chm.set_shader_parameter("inlet_h", 0.0); chm.set_shader_parameter("tint", Color(0.66, 0.65, 0.62)); ch.material_override = chm
 		ch.position = Vector3(-hall_l * 0.5 - 70.0, h * 0.5, 30); n.add_child(ch)
 		for k in 2:   # red aviation lights near the top and half way
 			var wl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 2.2; sm.height = 4.4; wl.mesh = sm; wl.material_override = _glow_mat(Color(1.0, 0.12, 0.08), 4.0)
@@ -1370,7 +1380,7 @@ func _build_plant(u: Dictionary) -> void:
 			_warn.append(_beacon(n, wl.position, Color(1.0, 0.1, 0.06), 2.6, 0.007))
 		if quality != "low": n.add_child(_smoke(Vector3(-hall_l * 0.5 - 70.0, h + 2.0, 30)))
 		var tower := _cooling_tower_mesh()
-		var tconc := ShaderMaterial.new(); tconc.shader = load("res://world3d/shaders/concrete.gdshader"); tconc.set_shader_parameter("grime", _tex("rock_rough"))   # 11-28b: pour lifts, rain streaks, a soot band (it read as pale plastic)
+		var tconc := ShaderMaterial.new(); tconc.shader = load("res://world3d/shaders/concrete.gdshader"); tconc.set_shader_parameter("grime", _tex("rock_rough")); _lamp_mats.append(tconc)   # 11-28b: pour lifts, rain streaks, a soot band (it read as pale plastic)
 		# the lathe's winding is not checked: both faces; weathered darker toward the foot
 		for k in 2:
 			var tw := MeshInstance3D.new(); tw.mesh = tower; tw.material_override = tconc; tw.position = Vector3(hall_l * 0.5 + 70.0 + 95.0 * k, 0, 40.0 - 20.0 * k); n.add_child(tw)
