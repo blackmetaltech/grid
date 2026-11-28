@@ -117,7 +117,7 @@ static func house(parent: Node3D, kind: int, at: Vector3, yaw: float, mats: Dict
 ## The blackout: every house material takes the cold dark tone (a multiplier on its lit colour).
 static func dim_mats(mats: Dictionary, dark: bool) -> void:
 	for p in mats.dim:
-		(p[0] as StandardMaterial3D).albedo_color = (p[1] as Color) * (Color(0.42, 0.44, 0.52) if dark else Color.WHITE)
+		(p[0] as StandardMaterial3D).albedo_color = (p[1] as Color) * (Color(0.62, 0.66, 0.80) if dark else Color.WHITE)
 
 # --------------------------------------------------------------------------------------------------------------------
 # Province houses (near LOD of the MultiMesh towns; the far LOD stays the generated box, Props3D.house)
@@ -392,8 +392,8 @@ static func prop(parent: Node3D, id: String, at: Vector3, yaw: float, s := 1.0, 
 	return n
 
 ## A Kenney blocky character (people/char_a|e|h, 1.75 m) standing at `at`, facing `yaw`. The file's node offset is dropped: its mesh is already on the ground.
-static func person(parent: Node3D, id: String, at: Vector3, yaw: float) -> Node3D:
-	var n := Node3D.new(); n.name = "Person"; n.position = at; n.rotation.y = yaw; parent.add_child(n)
+static func person(parent: Node3D, id: String, at: Vector3, yaw: float, s := 1.0) -> Node3D:
+	var n := Node3D.new(); n.name = "Person"; n.position = at; n.rotation.y = yaw; n.scale = Vector3.ONE * s; parent.add_child(n)
 	for e in meshes("people/" + id):
 		var mi := MeshInstance3D.new(); mi.mesh = e.mesh; n.add_child(mi)
 	return n
@@ -415,7 +415,7 @@ static func car(parent: Node3D, at: Vector3, yaw: float, quality: String) -> Nod
 	return n
 
 ## The same mesh prop with its materials made matte (a car cover is cloth, not mirror: with no reflections in the sky a metallic surface is black).
-static func prop_matte(parent: Node3D, id: String, at: Vector3, yaw: float, s := 1.0) -> Node3D:
+static func prop_matte(parent: Node3D, id: String, at: Vector3, yaw: float, s := 1.0, tarp := Color(1.7, 1.8, 2.1)) -> Node3D:
 	var n := prop(parent, id, at, yaw, s)
 	for mi in n.get_children():
 		var m: Mesh = (mi as MeshInstance3D).mesh
@@ -423,6 +423,41 @@ static func prop_matte(parent: Node3D, id: String, at: Vector3, yaw: float, s :=
 			var sm := m.surface_get_material(si)
 			if sm is StandardMaterial3D:
 				var c := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
-				c.metallic = 0.0; c.metallic_texture = null; c.roughness = 0.85; c.roughness_texture = null; c.albedo_color = Color(2.8, 2.9, 3.2)   # the Poly Haven cover is charcoal (albedo 0.2): lifted to a grey tarp, or it is a black box at night
+				c.metallic = 0.0; c.metallic_texture = null; c.roughness = 0.85; c.roughness_texture = null; c.albedo_color = Color(tarp.r, tarp.g, tarp.b)   # the Poly Haven cover is charcoal (albedo 0.2): lifted a little to a dull tarp, not to a white ghost, or it is a black box at night
 				(mi as MeshInstance3D).set_surface_override_material(si, c)
 	return n
+
+# --------------------------------------------------------------------------------------------------------------------
+# Gardens (CC0 trees at shrub size, concrete strips)
+# --------------------------------------------------------------------------------------------------------------------
+## Hedges and garden shrubs: the common trees drawn `h` m tall at the given ground positions (one MultiMesh per kind and cell, near LOD only).
+static func shrubs(root: Node3D, pts: Array, h: float) -> void:
+	var by := {}
+	for p in pts:
+		var v: Vector3 = p
+		var k := broad_kind(v.x, v.z)
+		if not by.has(k): by[k] = []
+		(by[k] as Array).append(v)
+	for k in by:
+		var xf: Array = []; var cols: Array = []
+		for v in by[k]:
+			var a := absf(sin((v as Vector3).x * 12.9898 + (v as Vector3).z * 78.233)) * TAU
+			var sz := h * (0.85 + 0.3 * absf(cos(a * 2.3)))
+			xf.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3(sz, sz, sz)), v - Vector3(0, 0.1, 0)))
+			cols.append(Color(1.05, 1.15, 0.95))
+		forest_lod(root, k, xf, cols, 0, 64.0, 0.0, 170.0, false)
+
+## A strip of PBR ground (a drive, a path) from `a` to `b` (x, z), `w` m wide, lying 6 cm over the ground `gy`; texture `t` from tex/ tinted `tint`.
+static func strip(root: Node3D, gy: Callable, a: Vector2, b: Vector2, w: float, t: String, tint: Color, nm := "Drive") -> MeshInstance3D:
+	var dir := (b - a).normalized(); var nr := Vector2(-dir.y, dir.x) * w * 0.5
+	var L := a.distance_to(b); var n := maxi(1, int(L / 2.5))
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_normal(Vector3.UP)
+	for i in n:
+		var p0 := a.lerp(b, float(i) / n); var p1 := a.lerp(b, float(i + 1) / n)
+		var q := [p0 + nr, p0 - nr, p1 - nr, p1 + nr]
+		var v: Array = []
+		for pt in q: v.append(Vector3(pt.x, float(gy.call(pt.x, pt.y)) + 0.06, pt.y))
+		for k in [0, 1, 2, 0, 2, 3]: st.add_vertex(v[k])
+	var m := pbr(t, tint, 1.0); m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * 0.3; m.texture_repeat = true
+	var mi := MeshInstance3D.new(); mi.name = nm; mi.mesh = st.commit(); mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi); return mi

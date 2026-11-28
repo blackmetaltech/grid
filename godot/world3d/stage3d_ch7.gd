@@ -123,11 +123,11 @@ static func _fault_fx(s: Stage3D, f: Node3D) -> void:
 	kmat.emission_enabled = true; kmat.emission = Color(0.9, 0.35, 0.1); kmat.emission_energy_multiplier = 0.03   # the fire under it lights its base
 	sk.material_override = kmat; sk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; f.add_child(sk)
 	var em := Node3D.new(); em.name = "Ember"; f.add_child(em)   # the fire inside the smoke: a glowing core and its light on the cabinets round it
-	var emm := StandardMaterial3D.new(); emm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; emm.albedo_color = Color(1.0, 0.45, 0.1); emm.emission_enabled = true; emm.emission = Color(1.0, 0.4, 0.08); emm.emission_energy_multiplier = 5.0
-	var es := SphereMesh.new(); es.radius = 0.9; es.height = 1.8; es.radial_segments = 8; es.rings = 4
-	var emi := MeshInstance3D.new(); emi.mesh = es; emi.material_override = emm; emi.position = Vector3(0, -0.6, 0); emi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; em.add_child(emi)
+	var emm := StandardMaterial3D.new(); emm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; emm.albedo_color = Color(1.0, 0.45, 0.1); emm.emission_enabled = true; emm.emission = Color(1.0, 0.4, 0.08); emm.emission_energy_multiplier = 7.0
+	var es := SphereMesh.new(); es.radius = 1.5; es.height = 3.0; es.radial_segments = 10; es.rings = 5
+	var emi := MeshInstance3D.new(); emi.mesh = es; emi.material_override = emm; emi.position = Vector3(0, 0.3, 0); emi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; em.add_child(emi)
 	if s.quality != "low":
-		var el := OmniLight3D.new(); el.light_color = Color(1.0, 0.5, 0.18); el.light_energy = 12.0; el.omni_range = 16.0; el.omni_attenuation = 1.0; el.shadow_enabled = false; el.position = Vector3(0, -0.4, 0); em.add_child(el)
+		var el := OmniLight3D.new(); el.light_color = Color(1.0, 0.5, 0.18); el.light_energy = 14.0; el.omni_range = 18.0; el.omni_attenuation = 1.0; el.shadow_enabled = false; el.position = Vector3(0, -0.4, 0); em.add_child(el)
 
 static func _plume(s: Stage3D, parent: Node3D, at: Vector3, r: float, nm: String) -> MeshInstance3D:
 	var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = 14; sm.rings = 8
@@ -194,7 +194,7 @@ static func build(s: Stage3D) -> void:
 		"l24": _build_l24(s)
 		"l25": _build_l25(s)
 		"l26": _build_l26(s)
-	s.real_trees = s.scn == "l23"   # CC0 asset pass benchmark (WO-23)
+	s.real_trees = true   # CC0 trees on every chapter 7 site (WO-23 first, then WO-24..27)
 	s._trees(func(x: float, z: float) -> float: return Stage7.tree_ok(s, x, z), 320.0, 8.0)
 	if s.scn in ["l24", "l25", "l26"]: _site_lights(s)
 
@@ -229,7 +229,7 @@ static func _build_board(s: Stage3D) -> void:
 	for i in 2:
 		var tx := -28.0 if i == 0 else 28.0
 		var n := Node3D.new(); n.name = "Transformer%d" % (i + 1); n.position = Vector3(tx, s.ground(tx, -20.0), -20.0); s._root.add_child(n)
-		s._box(n, Vector3(0, 0.1, 0), Vector3(10.0, 0.3, 9.0), s._soft_mat("concrete" if s.scn == "l23" else "sand", Color(0.60, 0.60, 0.58) if s.scn == "l23" else Color(0.52, 0.50, 0.46), 0.3, 0.3 if s.scn != "l23" else 0.25, 0.0, 0.2))
+		s._box(n, Vector3(0, 0.1, 0), Vector3(10.0, 0.3, 9.0), s._soft_mat("concrete", Color(0.60, 0.60, 0.58), 0.3, 0.25, 0.0, 0.2))
 		Kit3D.power_transformer(n, Vector3(0, 0.2, 0), 0.0, 1.0)   # 1128c: a ribbed tank with radiators, bushings and a conservator (was a toy box)
 		for c in 3: s._inst(s._root, s._run([Vector3(tx - 0.0, 13.6, -39.0 + 3.0 * c), n.position + Vector3(-1.6 + 1.6 * c, 7.95, -0.6)], 0.07, 0.4), hv, "Drop%d_%d" % [i, c], Vector3.ZERO, false)
 		s._box(n, Vector3(-2.4, 2.6, 0.5), Vector3(0.7, 5.0, 0.7), cu, "LvBus")   # the secondary leads down to the board
@@ -268,10 +268,11 @@ static func _build_board(s: Stage3D) -> void:
 	d["flash"] = _flash(s, s._root, d.fault_at, 3.0, "FaultFlash")
 	_fault_fx(s, d.flash as Node3D)
 	# the estate: sheds in two rows, their windows lit by one material
-	var win := StandardMaterial3D.new(); win.albedo_color = Color(0.13, 0.17, 0.25); win.metallic = 0.3; win.roughness = 0.2; win.cull_mode = BaseMaterial3D.CULL_DISABLED; win.emission_enabled = true; win.emission = Color(1.0, 0.70, 0.36) if s.scn == "l23" else Bench3D.WARM; win.emission_energy_multiplier = 0.0
+	var win := StandardMaterial3D.new(); win.albedo_color = Color(0.13, 0.17, 0.25); win.metallic = 0.3; win.roughness = 0.2; win.cull_mode = BaseMaterial3D.CULL_DISABLED; win.emission_enabled = true; win.emission = Color(1.0, 0.70, 0.36) if s.scn in ["l23", "l27"] else Bench3D.WARM; win.emission_energy_multiplier = 0.0
 	d["estate"] = win
+	d["keep"] = []   # lamp materials Kit3D holds weakly: one kept alive per registered light
 	var body := s._vc_mat(0.9); d["estate_body"] = body   # 1128c: one material for the estate walls, darkened in a blackout
-	var real := s.scn == "l23"   # CC0 asset pass: Kenney suburban houses with PBR walls and roofs; the lit/dark contract is unchanged
+	var real := s.scn == "l23" or s.scn == "l27"   # CC0 asset pass: Kenney suburban houses with PBR walls and roofs; the lit/dark contract is unchanged
 	var hm: Dictionary = Assets3D.house_mats(win) if real else {}
 	d["estate_mats"] = hm
 	for k in 6:
@@ -300,16 +301,16 @@ static func _build_board(s: Stage3D) -> void:
 	var gyf := func(x: float, z: float) -> float: return s.ground(x, z)
 	Kit3D.fence(s._root, Rect2(-92.0, -46.0, 184.0, 60.0), gyf, [Vector2(-20.0, 14.0)])
 	for mp in [Vector2(-90.0, -44.0), Vector2(90.0, -44.0), Vector2(-90.0, 12.0), Vector2(90.0, 12.0), Vector2(0.0, -44.0)]:
-		Kit3D.flood_mast(s._root, Vector3(mp.x, s.ground(mp.x, mp.y), mp.y), Vector3(mp.x * 0.55, 0.0, mp.y * 0.4 - 12.0), s.quality, 16.0, "site", 55.0, s.scn == "l23")
+		Kit3D.flood_mast(s._root, Vector3(mp.x, s.ground(mp.x, mp.y), mp.y), Vector3(mp.x * 0.55, 0.0, mp.y * 0.4 - 12.0), s.quality, 16.0, "site", 55.0, real)
 	Kit3D.aviation(s._root, tw.position + Vector3(0, 24.6, 0), s.quality)
 	for k in 6:
 		var lz := 22.0 + 14.0 * float(k); var lx := -26.0 if k % 2 == 0 else -14.0
 		var lyaw := PI * 0.5 if k % 2 == 0 else -PI * 0.5
-		if s.scn == "l23": Assets3D.street_lamp(s._root, Vector3(lx, s.ground(lx, lz) - 0.1, lz), lyaw, s.quality, "estate")
+		if real: Assets3D.street_lamp(s._root, Vector3(lx, s.ground(lx, lz) - 0.1, lz), lyaw, s.quality, "estate")
 		else: Kit3D.street_lamp(s._root, Vector3(lx, s.ground(lx, lz) - 0.1, lz), lyaw, s.quality, "estate")
 	Kit3D.van(s._root, Vector3(-8.0, s.ground(-8.0, 9.0), 9.0), 0.3)
 	Kit3D.van(s._root, Vector3(52.0, s.ground(52.0, 10.0), 10.0), -1.4, Color(0.92, 0.55, 0.12))
-	if s.scn == "l23": _dress_l23(s)
+	if real: _dress_l23(s)
 	s.anchors["incomer"] = tw.position + Vector3(0, 26.0, 0)
 	s.anchors["xfmr"] = (d.tx[0] as Node3D).position + Vector3(0, 11.0, 0)
 	s.anchors["board"] = Vector3(-30.0, 8.5, 0.0)
@@ -339,10 +340,20 @@ static func _dress_l23(s: Stage3D) -> void:
 			st.set_normal(Vector3.UP)
 			for k in [0, 1, 2, 0, 2, 3]: st.set_color(Color(1, 1, 1, al[k])); st.add_vertex(v[k])
 		s._inst(s._root, st.commit(), rd, "Street", Vector3.ZERO, false)
-	# people under the estate lamps, a car with its headlights on, the car cover by the houses
-	for pr in [["char_a", Vector2(-23.6, 50.8), 2.4], ["char_e", Vector2(-24.6, 49.6), 0.6], ["char_h", Vector2(-16.2, 63.4), -2.2], ["char_a", Vector2(-15.2, 36.6), 1.0]]:
-		var pp: Vector2 = pr[1]; Assets3D.person(s._root, pr[0], Vector3(pp.x, s.ground(pp.x, pp.y), pp.y), pr[2])
+	# people about twice the Kenney size (the houses are larger than life): in the door pools and under the estate lamps; the moon fill keeps them visible in the blackout
+	var ps := 1.9
+	for pr in [["char_a", Vector2(-23.6, 50.8), 2.4], ["char_e", Vector2(-24.6, 49.6), 0.6], ["char_h", Vector2(-16.2, 63.4), -2.2], ["char_a", Vector2(-15.2, 36.6), 1.0],
+			["char_e", Vector2(-20.0, 67.6), PI], ["char_h", Vector2(-34.0, 67.4), PI * 0.8]]:   # the last two stand on their doorsteps (rows face the feeder road)
+		var pp: Vector2 = pr[1]; Assets3D.person(s._root, pr[0], Vector3(pp.x, s.ground(pp.x, pp.y), pp.y), pr[2], ps)
 	Assets3D.car(s._root, Vector3(-21.4, s.ground(-21.4, 30.0) + 0.06, 30.0), 0.0, s.quality)
+	_gardens(s)
+	# a faint cool moon fill over the estate: dark houses keep their form in the blackout (it follows the night, not the estate supply)
+	var mfm := Kit3D._lamp_mat(Color.BLACK); (s.d7.keep as Array).append(mfm)
+	var mf: OmniLight3D = null
+	if s.quality != "low":
+		mf = OmniLight3D.new(); mf.light_color = Color(0.55, 0.66, 1.0); mf.omni_range = 60.0; mf.omni_attenuation = 0.9; mf.shadow_enabled = false
+		mf.position = Vector3(-20.0, s.ground(-20.0, 83.0) + 24.0, 83.0); s._root.add_child(mf)
+	Kit3D._reg(mf, mfm, 2.2, 0.0, "moonfill")
 	# the captive-set halls: a lit window on each (the control building's)
 	for hx in [-72.0, 72.0]:
 		var wm := Kit3D._lamp_mat(Color(1.0, 0.82, 0.55)); wm.albedo_color = Color(0.1, 0.1, 0.1)
@@ -359,7 +370,32 @@ static func _dress_l23(s: Stage3D) -> void:
 			for mi in n.get_children():
 				for si in (e.mesh as Mesh).get_surface_count():
 					if Assets3D.mat_name(e.mesh, si).ends_with("_bulb") or Assets3D.mat_name(e.mesh, si).ends_with("_glass"): (mi as MeshInstance3D).set_surface_override_material(si, lm)
-	Assets3D.prop_matte(s._root, "covered_car", Vector3(-3.0, s.ground(-3.0, 62.0), 62.0), 0.4, 1.0)
+	Assets3D.prop_matte(s._root, "covered_car", Vector3(-3.0, s.ground(-3.0, 62.0), 62.0), 0.4, 1.0, Color(1.5, 1.6, 1.9))
+
+## Gardens round the estate houses: a concrete drive and a path to each door, a clipped hedge on each side of the drive at the front line, a shrub at each
+## corner. The rows face the feeder road (z smaller for the first row, larger for the second): the door of house k is at its x and Assets3D.PORCH.
+static func _gardens(s: Stage3D) -> void:
+	var gy := Callable(s, "ground")
+	var pts: Array = []
+	for k in 6:
+		var ex := -34.0 + 14.0 * float(k % 3); var ez := 74.0 + 18.0 * float(k / 3)
+		var sg := -1.0 if k < 3 else 1.0         # row one faces -z (yaw PI), row two faces +z
+		var pp: Vector2 = Assets3D.PORCH.get(Assets3D.HOUSES[k % Assets3D.HOUSES.size()], Vector2(0.0, 3.6))
+		var dx := ex - pp.x if k < 3 else ex + pp.x       # world x of the door
+		var dz := ez + sg * pp.y                          # world z of the door
+		var drx := ex + 4.2                               # the drive runs down the east side of the garden
+		Assets3D.strip(s._root, gy, Vector2(dx, dz), Vector2(dx, dz + sg * 5.5), 1.4, "concrete", Color(0.5, 0.5, 0.52), "Path")
+		Assets3D.strip(s._root, gy, Vector2(drx, dz + sg * 0.5), Vector2(drx, dz + sg * 14.0), 3.0, "concrete", Color(0.36, 0.36, 0.38), "Drive")
+		var fz := dz + sg * 7.5                           # the front line of the garden
+		for i in 11:
+			var hx := ex - 6.5 + 1.3 * float(i)
+			if absf(hx - drx) < 2.2 or absf(hx - dx) < 1.3: continue
+			pts.append(Vector3(hx, s.ground(hx, fz), fz))
+		for cx in [-5.6, 5.6]:   # foundation planting at the corners of the front wall
+			var px: float = ex + cx
+			var pz: float = dz + sg * 0.9
+			pts.append(Vector3(px, s.ground(px, pz), pz))
+	Assets3D.shrubs(s._root, pts, 1.9)
 
 ## The coupler between the sections: a closed bus duct, a reactor coil when there is one, or an open gap.
 static func _coupler_set(s: Stage3D, open: bool, reactor: float) -> void:
