@@ -57,7 +57,7 @@ static func open(app: CbApp) -> void:
 	var rows := VBoxContainer.new(); rows.add_theme_constant_override("separation", 6); rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sv.add_child(PaperKit.scroll_box(rows))
 	var first: Button = null; var ch_shown := ""
-	var fin := PaperKit.btn(T("JOBS_SEE_FINALE"), true, func():   # LOOK2 (Priya, DECISIONS 15): the finale in the new look is one click away, open in every mode
+	var fin := PaperKit.btn(T("JOBS_SEE_FINALE"), false, func():   # LOOK2 (Priya, DECISIONS 15): the finale is one click away, open in every mode (11-29: a plain row, no longer a yellow banner over the chapters)
 		host.queue_free()
 		if app.started: app._autosave()
 		GridLoading.start(app, "L28"), 18)
