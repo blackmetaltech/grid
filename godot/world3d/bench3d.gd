@@ -87,7 +87,7 @@ var _flicker_hz := 0.0
 var _terrain_mat: ShaderMaterial
 var real_gravel := false   # same pass: the yard ground is a PBR gravel
 var real_sky := false     # the CC0 night panorama on the sky (WO-23)
-var real_trees := false   # the CC0 asset pass sets this before _trees (WO-23)
+var real_trees := true    # 11-29: the CC0 tree family (Quaternius pines and common trees, scan bark) on every bench and stage; whole at the closest zoom (C17)
 var _yard_gravel := 0.0   # 1128c: stages with a substation yard set 1 (paved = gravel)
 
 func _ready() -> void: _setup()
