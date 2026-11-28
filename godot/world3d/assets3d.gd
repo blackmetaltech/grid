@@ -77,19 +77,19 @@ static func pbr(n: String, tint := Color.WHITE, rough := 1.0) -> StandardMateria
 # Houses (Kenney City Kit Suburban, re-cut: trim / wall / roof / window surfaces, PBR box UVs on wall and roof)
 # --------------------------------------------------------------------------------------------------------------------
 ## Shared materials of an estate. `win` is the one lit-window material the stage drives. `dim` lists [material, lit colour] for the blackout.
-static func house_mats(win: Material) -> Dictionary:
+static func house_mats(win: Material, group := "estate") -> Dictionary:
 	var trim := StandardMaterial3D.new()
 	trim.albedo_texture = tex("house_palette_albedo.png"); trim.roughness = 0.8
 	trim.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var roof := pbr("roof", Color(0.78, 0.74, 0.72), 1.0)
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.05, 0.07, 0.10); dark.roughness = 0.25   # a pane with nobody home: never lit
 	var porch := Kit3D._lamp_mat(Color(1.0, 0.78, 0.45))   # one emissive shared by every porch light; Kit3D drives it with the estate group
-	Kit3D._reg(null, porch, 0.0, 7.0, "estate")
-	return {"trim": trim, "roof": roof, "window": win, "window_dark": dark, "porch": porch, "keep": [], "wall_tints": [Color(0.92, 0.88, 0.80), Color(0.80, 0.84, 0.88), Color(0.90, 0.84, 0.70), Color(0.86, 0.80, 0.78), Color(0.78, 0.86, 0.80), Color(0.94, 0.93, 0.90)],
+	Kit3D._reg(null, porch, 0.0, 7.0, group)
+	return {"group": group, "trim": trim, "roof": roof, "window": win, "window_dark": dark, "porch": porch, "keep": [], "wall_tints": [Color(0.92, 0.88, 0.80), Color(0.80, 0.84, 0.88), Color(0.90, 0.84, 0.70), Color(0.86, 0.80, 0.78), Color(0.78, 0.86, 0.80), Color(0.94, 0.93, 0.90)],
 		"dim": [[trim, Color.WHITE], [roof, Color(0.78, 0.74, 0.72)]]}
 
 ## One house of kind `kind` (HOUSES[i]) at `at`, turned `yaw`. Returns its node; its wall material is added to mats.dim.
-static func house(parent: Node3D, kind: int, at: Vector3, yaw: float, mats: Dictionary, quality: String) -> Node3D:
+static func house(parent: Node3D, kind: int, at: Vector3, yaw: float, mats: Dictionary, quality: String, lights := true) -> Node3D:
 	var id: String = HOUSES[kind % HOUSES.size()]
 	var tint: Color = (mats.wall_tints as Array)[kind % (mats.wall_tints as Array).size()]
 	var wall := pbr("plaster", tint, 1.0)
@@ -106,12 +106,12 @@ static func house(parent: Node3D, kind: int, at: Vector3, yaw: float, mats: Dict
 	var pp: Vector2 = PORCH.get(id, Vector2(0.0, 3.6))
 	var pl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.3, 0.22, 0.14); pl.mesh = bm; pl.material_override = mats.porch
 	pl.position = Vector3(pp.x, 2.5, pp.y + 0.08); pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pl)
-	if quality != "low":
+	if quality != "low" and lights:
 		for spec in [[Vector3(pp.x, 2.1, pp.y + 1.0), 7.0, 1.5], [Vector3(pp.x * 0.5, 2.4, pp.y + 3.5), 11.0, 1.8]]:   # the doorstep, and the light of the rooms on the lawn
 			var wl := OmniLight3D.new(); wl.light_color = Color(1.0, 0.78, 0.48); wl.omni_range = spec[1]; wl.omni_attenuation = 1.2; wl.shadow_enabled = false
 			wl.position = spec[0]; n.add_child(wl)
 			var km := Kit3D._lamp_mat(Color.BLACK); (mats.keep as Array).append(km)   # Kit3D holds materials weakly: keep one alive per light
-			Kit3D._reg(wl, km, spec[2], 0.0, "estate")
+			Kit3D._reg(wl, km, spec[2], 0.0, str(mats.get("group", "estate")))
 	return n
 
 ## The blackout: every house material takes the cold dark tone (a multiplier on its lit colour).

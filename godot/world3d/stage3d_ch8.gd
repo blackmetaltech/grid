@@ -14,6 +14,7 @@ extends RefCounted
 ## L36 the exam feeder from the givens: three sections, their devices, the far end's windows after the run.
 
 const IDS := ["l31", "l32", "l33", "l34", "l35", "l36"]
+const KIT_SCALE := 0.72             # the Kenney houses (about 10 m) at village size
 const WINDOW_E := 6.0                # Bench3D.WINDOW_E: a window at brightness 1
 const KW_PER_PANEL := 20.0           # L35: one panel drawn stands for this many kW of the connected PV
 const HOUSE_CUSTOMERS := 40.0        # one house drawn per this many customers
@@ -193,6 +194,9 @@ static func _village(s: Stage3D, key: String, cx: float, n: int, per_home := fal
 	var vn := Node3D.new(); vn.name = "Village_" + key; s._root.add_child(vn)
 	var shared := _win_mat(); var mats: Array = [] if per_home else [shared]; var homes: Array = []
 	var per := (n + 1) / 2; var seed_ := int(absf(cx) * 3.0) + int(key.unicode_at(0))
+	var grp := "v8_%s_%d" % [key, int(cx)]   # 1128c: street lamps on the lane, on and off with the village
+	var kit := s.scn != "l35"   # WO-35 keeps the drawn houses: its rooftop panels are laid on their roof planes (one panel = 20 kW)
+	var hmats: Dictionary = {}; var keep: Array = []
 	for i in n:
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var k := i / 2
@@ -203,19 +207,23 @@ static func _village(s: Stage3D, key: String, cx: float, n: int, per_home := fal
 		var hn := Node3D.new(); hn.name = "Home%d" % i; hn.position = Vector3(hx, s.ground(hx, hz) - 0.1, hz); hn.rotation.y = PI if side > 0.0 else 0.0; vn.add_child(hn)
 		var wm: StandardMaterial3D = shared
 		if per_home: wm = _win_mat(); mats.append(wm)
-		s._inst(hn, hm[0], s._vc_mat(0.9), "Body")
-		s._inst(hn, hm[1], wm, "Windows", Vector3.ZERO, false)
+		if kit:   # 11-29 CC0 pass: Kenney suburban houses (as WO-23), the village's window material on their panes, porch lamps on the village group
+			if per_home or hmats.is_empty(): hmats = Assets3D.house_mats(wm, grp)
+			var kh := Assets3D.house(hn, int(WorldMath.hash2(i, seed_, 33) * 6.0) % 6, Vector3.ZERO, 0.0, hmats, s.quality, false); kh.scale = Vector3.ONE * KIT_SCALE
+			(keep as Array).append(hmats)
+		else:
+			s._inst(hn, hm[0], s._vc_mat(0.9), "Body")
+			s._inst(hn, hm[1], wm, "Windows", Vector3.ZERO, false)
 		homes.append({"node": hn, "mat": wm, "dim": (hm[2] as Vector3)})
 	var lt: OmniLight3D = null
 	var lz := zc(cx) if is_nan(lane_z) else lane_z
 	if s.quality != "low":
 		lt = OmniLight3D.new(); lt.omni_range = 46.0; lt.omni_attenuation = 1.2; lt.light_specular = 0.2; lt.position = Vector3(cx, s.ground(cx, lz) + 7.0, lz + cz_off); lt.light_energy = 0.0; vn.add_child(lt)
-	var grp := "v8_%s_%d" % [key, int(cx)]   # 1128c: street lamps on the lane, on and off with the village
 	for sx in [-1.0, 1.0]:
 		var lx: float = cx + float(sx) * float(per) * 3.2
 		var lzz: float = (zc(lx) if is_nan(lane_z) else lane_z) + 6.0 + cz_off
 		Kit3D.street_lamp(vn, Vector3(lx, s.ground(lx, lzz) - 0.1, lzz), PI, s.quality, grp)
-	return {"node": vn, "mats": mats, "homes": homes, "light": lt, "cx": cx, "cz": lz + cz_off, "group": grp}
+	return {"node": vn, "mats": mats, "homes": homes, "light": lt, "cx": cx, "cz": lz + cz_off, "group": grp, "keep": keep}
 
 static func _set_village(vg: Dictionary, e: float, col: Color) -> void:
 	for m in vg.mats: (m as StandardMaterial3D).emission = col; (m as StandardMaterial3D).emission_energy_multiplier = e
@@ -741,6 +749,7 @@ static func _apply_l34(s: Stage3D, q: Dictionary, d: Dictionary) -> void:
 		mat.emission = Color(0.50, 0.19, 0.04) if dimmed else Bench3D.WARM; mat.emission_energy_multiplier = 0.0 if dark else WINDOW_E * (0.25 if dimmed else 1.0)
 		homes[i]["dimmed"] = dimmed
 	for vg in d.town: if vg.light != null: (vg.light as OmniLight3D).light_energy = 0.0 if dark else 3.0; (vg.light as OmniLight3D).light_color = Bench3D.WARM
+	for vg in d.town: if vg.has("group"): Kit3D.set_group(str(vg.group), not dark)   # street and porch lamps go out with the substation too
 	d["frac"] = frac; d["dim_n"] = dim_n
 
 static func _apply_l35(s: Stage3D, q: Dictionary, d: Dictionary) -> void:
