@@ -69,6 +69,8 @@ var _ft_at := 0.0
 var _ft_ms := 0.0
 var _ft_frames := 0
 
+var _kit_keep: Array = []   # the kit houses' material sets (Kit3D holds the porch materials weakly)
+
 func _ready() -> void: _setup()
 
 func _setup() -> void:
@@ -772,7 +774,7 @@ func _flat_mat(c: Color, rough := 0.85) -> StandardMaterial3D:
 
 func _build_places(objs: Array) -> void:
 	_clear(_root_places)
-	_homes.clear(); _porch = {}
+	_homes.clear(); _porch = {}; _kit_keep.clear()
 	var wall_cols := [Color(0.86, 0.80, 0.68), Color(0.78, 0.84, 0.82), Color(0.90, 0.74, 0.60), Color(0.82, 0.82, 0.76)]
 	var roof_cols := [Color(0.50, 0.22, 0.16), Color(0.36, 0.38, 0.42), Color(0.46, 0.28, 0.18)]
 	var body_mat := StandardMaterial3D.new(); body_mat.vertex_color_use_as_albedo = true; body_mat.roughness = 0.9; body_mat.metallic_specular = 0.2; body_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -789,17 +791,21 @@ func _build_places(objs: Array) -> void:
 			elif role == "health": w = 10.0; d = 7.0; h = 3.6; rh = 1.6; wall = Color(0.92, 0.92, 0.90); roof = Color(0.55, 0.57, 0.60)
 			var n := Node3D.new(); n.name = "Home_%s_%d" % [str(model.towns[int(o.ti)].id), int(o.k)]
 			n.position = Vector3(x, y - 0.1, z); n.rotation.y = (v - 0.5) * 0.35; n.scale = Vector3.ONE * _bs(); _root_places.add_child(n)
-			var bi := MeshInstance3D.new(); bi.mesh = house_mesh(w, d, h, rh, wall, roof); bi.material_override = body_mat; n.add_child(bi)
-			var wi := MeshInstance3D.new(); wi.mesh = windows_mesh(w, d, h)
 			var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.13, 0.17, 0.25); wm.metallic = 0.3; wm.roughness = 0.2; wm.cull_mode = BaseMaterial3D.CULL_DISABLED; wm.emission_enabled = true; wm.emission = WARM; wm.emission_energy_multiplier = 0.0
-			wi.material_override = wm; wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(wi)
+			var grp := "bay_%d_%d" % [int(o.ti), int(o.k)]
+			if role == "":   # 11-29 CC0 pass: a Kenney suburban house (as WO-23); its panes take the home's window material, its porch lamp the home's group
+				var hm := Assets3D.house_mats(wm, grp); _kit_keep.append(hm)
+				var kh := Assets3D.house(n, int(v * 97.0) % Assets3D.HOUSES.size(), Vector3.ZERO, 0.0, hm, quality, false); kh.scale = Vector3.ONE * 0.5
+			else:
+				var bi := MeshInstance3D.new(); bi.mesh = house_mesh(w, d, h, rh, wall, roof); bi.material_override = body_mat; n.add_child(bi)
+				var wi := MeshInstance3D.new(); wi.mesh = windows_mesh(w, d, h)
+				wi.material_override = wm; wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(wi)
 			var lt := OmniLight3D.new(); lt.omni_range = (16.0 if role == "" else 22.0); lt.omni_attenuation = 1.3; lt.light_specular = 0.2; lt.position = Vector3(0, h * 0.6, d * 0.5 + 1.6); n.add_child(lt)
 			if role == "health":   # a red cross on the front
 				var cm := _flat_mat(Color(0.8, 0.1, 0.1)); var cb := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.5, 2.0, 0.1); cb.mesh = bm; cb.material_override = cm; cb.position = Vector3(0, h * 0.62, d * 0.5 + 0.06); n.add_child(cb)
 				var cb2 := MeshInstance3D.new(); var bm2 := BoxMesh.new(); bm2.size = Vector3(2.0, 0.5, 0.1); cb2.mesh = bm2; cb2.material_override = cm; cb2.position = cb.position; n.add_child(cb2)
 			var pool := _pool(n, Vector3(0, 0.35, d * 0.5 + 2.0), 9.0 if role == "" else 14.0)
 			# 1128c rollout: a street lamp at the front corner, its arm over the door; halo and pool lit with the home (_update_lights), dark when unserved
-			var grp := "bay_%d_%d" % [int(o.ti), int(o.k)]
 			Kit3D.street_lamp(n, Vector3(w * 0.5 + 2.2, -0.1, d * 0.5 + 3.4), PI, quality, grp, 5.2)
 			_homes.append({"ti": int(o.ti), "k": int(o.k), "light": lt, "mat": wm, "pool": pool, "group": grp})
 		elif t == "unit" and str(o.u.kind) == "hut": _build_hut(Vector3(x, y, z), bool(o.u.online))
