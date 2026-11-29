@@ -514,7 +514,7 @@ const PRIMERS := {
 		"title": "Current that does no work", "chapter": "3", "demo": "capbank",
 		"steps": [
 			"A motor needs a magnetic field. The energy that builds it flows in and back out each cycle, so it does no useful work.",
-			"That part is reactive power, written Q, measured in var; the useful part is P, active power. They meet at a right angle; the long side, S, is what the line carries.",
+			"That part is reactive power, Q, in var; the useful part is P, active power. They meet at a right angle; the long side, S, is what the line carries.",
 			"Power factor is P divided by S: low means much current for little use. A capacitor beside the motor can supply its Q there.",
 			"Now try it: add capacitor steps beside the motor and watch the line current and the power factor.",
 		],
