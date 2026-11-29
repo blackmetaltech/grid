@@ -85,6 +85,7 @@ void fragment() {
 		EMISSION = hit.rgb * refl * 0.9;   // the screen is already lit: the reflection is added as light, not re-shaded
 	}
 	ALBEDO = col * (1.0 - refl);
+	EMISSION += sky * 0.18 * night * (1.0 - refl);   // 11-29 class 1: deep water at night read as a black hole (WO-04's river, the open sea); it keeps the sky's tone
 	ALPHA = clamp(max(0.55 + 0.45 * k + fres * 0.3, refl), 0.0, 1.0);
 	ROUGHNESS = mix(0.06, 0.6, night);   // a rougher sea at night: the moon path was a hard white slab (art review 1.15; 11-28b B18: still a white strip at 0.42)
 	METALLIC = 0.0;

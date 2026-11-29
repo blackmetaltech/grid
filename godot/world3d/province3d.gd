@@ -2033,9 +2033,9 @@ func _fail_freq(f: Dictionary) -> bool:
 		_apply_rep_shed()
 		_update_dynamic()
 		if OS.has_environment("CB_FAIL_LOG"): print("FAIL shed frac=%.3f total=%d rep=%s" % [frac, total, str(_rep_shed)])
-	FailStage.mark(self, pc + Vector3(0, 27.0 * ps, 0), "trip", 6.0 * ps)   # on the turbine hall roof
+	FailStage.mark(self, pc + Vector3(0, 27.0 * ps, 0), "vent", 6.0 * ps)   # on the turbine hall roof: the tripped unit blows off steam
 	var far := pts[pts.size() - 1] as Vector3
-	FailStage.frame(self, pts, 21.0, (FailStage.yaw_towards(far, pc) + 25.0) if pts.size() > 1 else NAN, 700.0 * ps, 6000.0, 0.8)   # from beyond the dark wedge towards the plant: the wedge near, the tripped plant behind it
+	FailStage.frame(self, pts, 21.0, (FailStage.yaw_towards(far, pc) + 10.0) if pts.size() > 1 else NAN, 700.0 * ps, 6000.0, 0.8)   # from beyond the dark wedge towards the plant: the wedge near, the tripped plant behind it
 	ShiftReport.set_shed_hold(true)
 	return true
 

@@ -798,8 +798,9 @@ func _build_places(objs: Array) -> void:
 			n.position = Vector3(x, y - 0.1, z); n.rotation.y = (v - 0.5) * 0.35; n.scale = Vector3.ONE * _bs(); _root_places.add_child(n)
 			var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.13, 0.17, 0.25); wm.metallic = 0.3; wm.roughness = 0.2; wm.cull_mode = BaseMaterial3D.CULL_DISABLED; wm.emission_enabled = true; wm.emission = WARM; wm.emission_energy_multiplier = 0.0
 			var grp := "bay_%d_%d" % [int(o.ti), int(o.k)]
+			var hm_k = null
 			if role == "":   # 11-29 CC0 pass: a Kenney suburban house (as WO-23); its panes take the home's window material, its porch lamp the home's group; 11-29 sweep 6: the low cottages only (a, g, c: 5.3-8 m), the 11 m house_k towered over them
-				var hm := Assets3D.house_mats(wm, grp); _kit_keep.append(hm)
+				var hm := Assets3D.house_mats(wm, grp); _kit_keep.append(hm); hm_k = hm
 				var kh := Assets3D.house(n, [0, 3, 1][int(v * 97.0) % 3], Vector3.ZERO, 0.0, hm, quality, false); kh.scale = Vector3.ONE * 0.5
 			else:
 				var bi := MeshInstance3D.new(); bi.mesh = house_mesh(w, d, h, rh, wall, roof); bi.material_override = body_mat; n.add_child(bi)
@@ -812,7 +813,7 @@ func _build_places(objs: Array) -> void:
 			var pool := _pool(n, Vector3(0, 0.35, d * 0.5 + 2.0), 9.0 if role == "" else 14.0)
 			# 1128c rollout: a street lamp at the front corner, its arm over the door; halo and pool lit with the home (_update_lights), dark when unserved
 			Kit3D.street_lamp(n, Vector3(w * 0.5 + 2.2, -0.1, d * 0.5 + 3.4), PI, quality, grp, 5.2)
-			_homes.append({"ti": int(o.ti), "k": int(o.k), "light": lt, "mat": wm, "pool": pool, "group": grp})
+			_homes.append({"ti": int(o.ti), "k": int(o.k), "light": lt, "mat": wm, "pool": pool, "group": grp, "kit": hm_k})
 		elif t == "unit" and str(o.u.kind) == "hut": _build_hut(Vector3(x, y, z), bool(o.u.online))
 		elif t == "sub": _build_sub(Vector3(x, y, z))
 		elif t == "flag":
@@ -893,6 +894,7 @@ func _update_lights() -> void:
 		lt.light_energy = b * HOME_LIGHT_E; lt.light_color = col; lt.visible = b > 0.003
 		mat.emission = col; mat.emission_energy_multiplier = b * 9.0
 		Kit3D.set_group(str(h.group), b > 0.003); Kit3D.set_level(str(h.group), b)
+		if h.get("kit") != null: Assets3D.dim_mats(h.kit, b <= 0.003 and WorldMath.night(_minute) > 0.4)   # 11-29 (art review): a home with no supply sits darker and colder than the moonlit ground (as WO-23's blackout)
 		var pm: ShaderMaterial = h.pool; pm.set_shader_parameter("tint", Color(col, 1.0)); pm.set_shader_parameter("power", b * 1.5)
 	if not _porch.is_empty():
 		var b := porch_brightness(model)

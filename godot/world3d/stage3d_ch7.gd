@@ -813,12 +813,15 @@ static func fail_focus(s: Stage3D, f: Dictionary) -> bool:
 				var kn: Node3D = d.kiosk[k].node
 				FailStage.mark(s, kn.position + Vector3(2.6, 2.9, 0.5), "trip", 0.8)
 				pts.append(kn.position)
+			if s.anchors.has("source"):   # the lit source yard: the one thing still on, weighted so it sits in the near left of the frame
+				for _i in 3: pts.append(s.anchors.source)
 			var up := int(bad.get("up", -1))
 			for k in range(maxi(up, 0), int(bad.dn) + 1):   # the healthy homes the upstream relay cut, and the faulted section's
 				for hp in d.sec_houses[k]: pts.append(hp)
 			if int(bad.get("dark_from", 9)) > 0:   # one lit house before the dark ones: the boundary
 				pts.append((d.sec_houses[int(bad.dark_from) - 1] as Array)[2])
-			FailStage.frame(s, pts, 12.0, -66.0, 45.0, 105.0, 1.05)   # along the feeder from its head, on the homes' side: the tripped relay near, the cut homes along the track, the fault behind
+			if s.anchors.has("source"): pts = [s.anchors.source, fp.position]   # art round 2: compose source-to-fault only, so the lit head sits near left and the dark track runs to the fire
+			FailStage.frame(s, pts, 15.0, -62.0, 90.0, 200.0, 0.95)   # along the feeder from its head, on the homes' side: the tripped relay near, the cut homes along the track, the fault behind
 			return true
 		"l25":   # the plant slipped a pole: its breaker opened late, the unit tripped out of step
 			if not bool(d.get("rev", false)): return false

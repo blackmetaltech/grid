@@ -958,6 +958,19 @@ func report() -> Dictionary:
 # --------------------------------------------------------------------------------------------------------------------
 # Camera: orbit / pan / zoom for WorldView (same interface as Bay3D)
 # --------------------------------------------------------------------------------------------------------------------
+## 11-29 class 2 (FailStage): a failed bench job frames the machine and the homes it failed (wrong frequency, low voltage), from a little
+## higher than the opening so the report's sideways shift never pushes the camera into the hill (sweep 6: WO-04's result sank into the slope).
+func fail_focus(f: Dictionary) -> bool:
+	if bool(f.get("won", true)) or _homes.is_empty() or cam == null: return false
+	var hc := Vector3.ZERO
+	for h in _homes: hc += (h.light as Node3D).global_position
+	hc /= float(_homes.size())
+	var pts: Array = [Vector3(_ph.x, ground(_ph.x, _ph.z), _ph.z), hc]   # the machine and the village it failed, weighed equally
+	if kind == "machine":   # the opening's angle from the south bank (computed frames looked over the gorge edge), a little higher and further
+		_g_target = Vector3(_ph.x + 20.0, 0.0, _ph.z - 12.0); _g_yaw = deg_to_rad(14.0); _g_pitch = deg_to_rad(13.0); _g_dist = 104.0; _clamp_goal()
+	else: FailStage.frame(self, pts, 15.0, -64.0, 120.0, 320.0, 0.85)
+	return true
+
 func reset_camera() -> void:
 	if kind == "machine":   # from the south bank: the cut-away hall in front, the fall behind it on the left, the village on the right
 		_g_target = Vector3(_ph.x + 7.0, 0.0, _ph.z - 10.0); _g_yaw = deg_to_rad(-14.0); _g_pitch = deg_to_rad(9.0); _g_dist = 64.0

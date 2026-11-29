@@ -74,6 +74,10 @@ static func mark(pl: Node3D, at: Vector3, kind: String, size := 1.0) -> Node3D:
 			var b := MeshInstance3D.new(); var bs := SphereMesh.new(); bs.radius = 0.9 * size; bs.height = 1.8 * size; b.mesh = bs
 			b.material_override = _unshaded(Color(1.0, 0.12, 0.08), 8.0); b.position = Vector3(0, 1.0 * size, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(b)
 			var lt := OmniLight3D.new(); lt.light_color = Color(1.0, 0.2, 0.12); lt.light_energy = 10.0; lt.omni_range = 14.0 * size; lt.omni_attenuation = 1.0; lt.position = b.position; m.add_child(lt)
+		"vent":   # a thermal unit that tripped: the boiler's safety valves lift and blow off steam (a white column), the trip lamp red
+			_smoke(m, size * 1.3, Color(0.86, 0.88, 0.92, 0.55), 0.0)
+			var b2 := MeshInstance3D.new(); var bs2 := SphereMesh.new(); bs2.radius = 0.9 * size; bs2.height = 1.8 * size; b2.mesh = bs2
+			b2.material_override = _unshaded(Color(1.0, 0.12, 0.08), 8.0); b2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(b2)
 		"hot":
 			_ember(m, size, Color(1.0, 0.3, 0.08), 4.0, low)
 			_smoke(m, size * 0.6, Color(0.12, 0.11, 0.11, 0.35), 0.03)
