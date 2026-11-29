@@ -14,6 +14,8 @@ uniform float scale = 1.0;
 uniform float night = 0.0;
 uniform bool use_sky_col = false;   // 1.18: the bay passes the sky's own horizon colour, so the far sea meets the sky without a hard line
 uniform vec3 sky_col : source_color = vec3(0.52, 0.68, 0.86);
+uniform vec4 bed_rect = vec4(0.0);   // 11-29 (C34): the sea bed mesh's world xz extent (x0, z0, x1, z1); towards its border the water fades to open-sea depth, so its edge never shows. Unset (0) on rivers
+uniform float bed_fade = 0.35;   // the outer part of the ellipse (0..1) over which the water deepens to open sea
 uniform int ssr_steps = 0;      // 1.18: >0 marches the reflected ray through the depth buffer, so land, homes and lamps show in the water (high and medium)
 uniform float surf = 0.0;       // 1.18: >0 draws surf lines running in to the shore (the bay)
 
@@ -54,6 +56,12 @@ void fragment() {
 	vec4 ndc = vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
 	vec4 vw = INV_PROJECTION_MATRIX * ndc; vw.xyz /= vw.w;
 	float thick = clamp(VERTEX.z - vw.z, 0.0, 400.0);
+	if (bed_rect.z > bed_rect.x) {
+		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec2 c = (bed_rect.xy + bed_rect.zw) * 0.5; vec2 hw = (bed_rect.zw - bed_rect.xy) * 0.5;
+		float e = length((wp.xz - c) / hw);   // an ellipse inside the bed: the shelf is round, not the mesh's rectangle
+		thick = mix(thick, 400.0, smoothstep(1.0 - bed_fade, 1.0, e));
+	}
 	float k = 1.0 - exp(-thick * 0.09);
 	vec3 col = mix(shallow, deep, k);
 	float foam = (1.0 - smoothstep(0.0, 1.6, thick)) * (0.55 + 0.45 * texture(wave_b, uv * 9.0 + TIME * 0.05).r);

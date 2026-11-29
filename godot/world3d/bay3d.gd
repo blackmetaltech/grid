@@ -495,6 +495,8 @@ func _water_mat() -> ShaderMaterial:
 	wm.set_shader_parameter("scale", 0.35)   # a bay: small ripples
 	wm.set_shader_parameter("ssr_steps", 28 if quality == "high" else (16 if quality == "medium" else 0))
 	wm.set_shader_parameter("surf", 1.0)
+	var span := Vector2(float(_hf_nx), float(_hf_nz)) * _hf_cell   # C34: the sea bed ends at the terrain mesh; fade to open sea over its outer quarter
+	wm.set_shader_parameter("bed_rect", Vector4(_hf_o.x, _hf_o.y, _hf_o.x + span.x, _hf_o.y + span.y)); wm.set_shader_parameter("bed_fade", 0.35)
 	_water_mats.append(wm)
 	return wm
 
@@ -917,6 +919,21 @@ func lamp_report() -> Dictionary:
 # Camera: orbit / pan / zoom for WorldView (same interface as Province3D)
 # --------------------------------------------------------------------------------------------------------------------
 func _map_m() -> Vector2: return Vector2(float(_W), float(_H)) * tm
+
+## 11-29 hand play (C35): the report shows the homes the night was for. A player who panned or zoomed away from them saw a report over open
+## sea; when the hamlets' centre is off the free part of the view (or the camera is far out), aim at it at no more than the opening distance.
+func report_focus() -> bool:
+	if title or cam == null or (model.get("towns", []) as Array).is_empty(): return false
+	var tc := Vector2.ZERO
+	for tw in model.towns: tc += ((tw.pos as Vector2) + Vector2(0.5, 0.5)) * tm
+	tc /= float((model.towns as Array).size())
+	var p3 := Vector3(tc.x, maxf(ground(tc.x, tc.y), 0.0), tc.y)
+	var vs := get_viewport().get_visible_rect().size
+	if not cam.is_position_behind(p3) and _g_dist <= _dist_default * 1.4:
+		var sp := cam.unproject_position(p3)
+		if sp.x > vs.x * 0.05 and sp.x < vs.x * 0.62 and sp.y > vs.y * 0.1 and sp.y < vs.y * 0.85: return false
+	_g_target = p3; _g_dist = minf(_g_dist, _dist_default)
+	return true
 
 func reset_camera() -> void:
 	var mm := _map_m()
