@@ -246,12 +246,12 @@ func _phasor_pic() -> Array:
 	var an: Array = stops.phasor.anglesDeg
 	var i1: Dictionary = app.b.q("primer", ["phasor", float(an[an.size() - 1])])
 	var kI := float(last.get("iA", 0.0)) / maxf(0.001, float(i1.get("iA", 1.0)))
-	var L := 0.42 * kI; var ang := float(last.get("angleDeg", 0.0)); var r := _box_ratio()
-	var o := [0.08, 0.58]
+	var L := 0.5 * kI; var ang := float(last.get("angleDeg", 0.0)); var r := _box_ratio()
+	var o := [0.06, 0.45]
 	var tip := [float(o[0]) + L * cos(deg_to_rad(ang)) * r, float(o[1]) + L * sin(deg_to_rad(ang))]
 	_put(out, "pi", {"len": L, "deg": -ang})
 	_put(out, "ps", {"phase": ang, "amp": 0.3 + 0.6 * kI})
-	_put(out, "pl", {"p": [minf(0.33, float(tip[0]) + 0.05), minf(0.93, float(tip[1]) + 0.1)]})
+	_put(out, "pl", {"p": [minf(0.33, float(tip[0]) + 0.06), minf(0.9, float(tip[1]) + 0.1)]})
 	out.append({"t": "curve", "pts": [tip, [tip[0], float(o[1]) + 0.035]], "dash": true, "col": "limit", "w": 1.5})
 	out.append({"t": "curve", "pts": [[o[0], float(o[1]) + 0.035], [tip[0], float(o[1]) + 0.035]], "col": "power", "w": 5.0})
 	return out
