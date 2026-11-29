@@ -24,12 +24,18 @@ var chips_b: Array = []
 var last: Dictionary = {}   ## the engine's answer now on screen (tests read it)
 var sliders: Array = []
 var chips: Array = []
+signal refreshed   ## after every redraw from the engine (tests check each stop)
+var pid := ""      ## the primer this demo belongs to: its picture at the demo step is the drawing the demo drives
+var legend: HBoxContainer
 
 func setup(a: CbApp, kd: String, pic_h: float) -> void:
 	app = a; kind = kd
 	add_theme_constant_override("separation", 8)
 	stops = app.b.q("primer", ["stops"])
+	if pid == "":
+		for id in PrimerData.PRIMERS: if str(PrimerData.PRIMERS[id].get("demo", "")) == kind: pid = str(id); break
 	pic = PrimerDiagram.new(); pic.custom_minimum_size = Vector2(0, pic_h); pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL; add_child(pic)
+	legend = PrimerDiagram.legend_row(); add_child(legend)
 	match kind:
 		"cable":
 			li = mini(3, (stops.cable.lengthsM as Array).size() - 1); si = mini(2, (stops.cable.sizesMm2 as Array).size() - 1)
@@ -40,8 +46,8 @@ func setup(a: CbApp, kd: String, pic_h: float) -> void:
 			chips = _chips("PrimerVolt", T("PRIMER_SEND_V"), vs.map(func(v): return T("PRIMER_V") % _n(float(v), 0)), func(i: int): vi = i; refresh())
 		"alternator":
 			ia = 1; ib = 1
-			chips = _chips("PrimerRpm", T("PRIMER_SPEED"), (stops.alternator.rpm as Array).map(func(v): return T("PRIMER_RPM") % _n(float(v), 0)), func(i: int): ia = i; refresh())
-			chips_b = _chips("PrimerPoles", T("PRIMER_POLES"), (stops.alternator.poles as Array).map(func(v): return _n(float(v), 0)), func(i: int): ib = i; refresh())
+			chips = _chips("PrimerRpm", T("PRIMER_SPEED_RPM"), (stops.alternator.rpm as Array).map(func(v): return _n(float(v), 0)), func(i: int): ia = i; refresh())
+			chips_b = _chips("PrimerPoles", T("PRIMER_POLES"), (stops.alternator.poles as Array).map(func(v): return _n(float(v), 0)), func(i: int): ib = i; refresh(), (chips[0] as Control).get_parent())   # one row with the speed chips: the card fits 1280x800
 		"phasor":
 			ia = 0
 			chips = _chips("PrimerAngle", T("PRIMER_ANGLE"), (stops.phasor.anglesDeg as Array).map(func(v): return T("PRIMER_DEG") % _n(float(v), 0)), func(i: int): ia = i; refresh())
@@ -64,7 +70,7 @@ func setup(a: CbApp, kd: String, pic_h: float) -> void:
 			k = 2; sliders.append(_slider("PrimerDemand", (stops.merit.demandMW as Array).size(), k, func(v: int): k = v; refresh()))
 	readout = PaperKit.lbl("", 18, "sans", PaperKit.INK, true); readout.name = "PrimerReadout"; add_child(readout)
 	refresh()
-	if kind in ["phasor", "capbank"]: pic.resized.connect(refresh)   # these pictures depend on the box's shape
+	if kind == "phasor": pic.resized.connect(refresh)   # this picture depends on the box's shape
 
 static func T(key: String) -> String: return TranslationServer.translate(key)
 
@@ -72,13 +78,15 @@ static func _n(x: float, d: int) -> String:
 	return ("%." + str(d) + "f") % x
 
 ## A row of chips; the chosen one is lit (refresh dims the others).
-func _chips(nm: String, caption: String, labels: Array, cb: Callable) -> Array:
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); add_child(row)
-	var cap := PaperKit.lbl(caption, 17, "sans", PaperKit.INK); cap.custom_minimum_size.x = 210; row.add_child(cap)
+func _chips(nm: String, caption: String, labels: Array, cb: Callable, into: HBoxContainer = null) -> Array:
+	var row := into
+	if row == null: row = HBoxContainer.new(); row.add_theme_constant_override("separation", 8); add_child(row)
+	var cap := PaperKit.lbl(caption, 17, "sans", PaperKit.INK); cap.custom_minimum_size.x = 0 if kind == "alternator" else 210; row.add_child(cap)
 	var out: Array = []
 	for i in labels.size():
 		var b := PaperKit.btn(str(labels[i]), false, func(): cb.call(i), 17)
-		b.name = "%s%d" % [nm, i]; b.custom_minimum_size = Vector2(84, 44); row.add_child(b); out.append(b)
+		b.name = "%s%d" % [nm, i]; b.custom_minimum_size = Vector2(52 if kind == "alternator" else 84, 44); row.add_child(b); out.append(b)
+		b.set_deferred("focus_mode", Control.FOCUS_ALL)   # pass 3: a chip takes the keyboard focus too (Up from the card reaches it), not only the pad's
 	return out
 
 static func _lit(list: Array, at: int) -> void:
@@ -89,6 +97,7 @@ func _slider(nm: String, n: int, at: int, cb: Callable) -> HSlider:
 	var cap := PaperKit.lbl("", 17, "sans", PaperKit.INK); cap.custom_minimum_size.x = 250; cap.name = nm + "Caption"; row.add_child(cap)
 	var s := HSlider.new(); s.name = nm; s.min_value = 0; s.max_value = n - 1; s.step = 1; s.value = at; s.focus_mode = Control.FOCUS_ALL
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.custom_minimum_size.y = 40; s.tick_count = n; s.ticks_on_borders = true
+	s.add_theme_stylebox_override("focus", GridTheme.focus_sb())   # the pad / keyboard focus is visible on a slider too
 	s.value_changed.connect(func(v: float): cb.call(int(round(v))))
 	row.add_child(s)
 	s.set_meta("caption", cap)
@@ -159,65 +168,93 @@ func refresh() -> void:
 			(sliders[0].get_meta("caption") as Label).text = T("PRIMER_DEMAND") % _n(d, 0)
 			readout.text = T("PRIMER_MERIT_OUT") % [_n(d, 0), _n(float(last.lambda), 1)] if bool(last.get("ok", false)) else T("PRIMER_FAIL")
 			pic.set_prims(_merit_pic())
+	PrimerDiagram.fill_legend(legend, pic.prims)
+	refreshed.emit()
 
-## The cable drawn at its length (share of the longest stop) and thickness (rank of its size), the lamp as bright as the engine says.
+## Pass 3 (11-30): the demo continues the card's own drawing. _base() is the primer's picture at its demo step (PrimerDiagram.resolve), without
+## the parts marked "nodemo" and with each part's "demo" fields merged; the functions below change only the values of the keyed parts ("k")
+## from the engine's answer, and add at most a marker or two in the same layout.
+func _base() -> Array:
+	var out: Array = []
+	for p0 in PrimerDiagram.resolve(PrimerCard.pic_of(pid), PrimerCard.demo_step(pid)).prims:
+		var p: Dictionary = (p0 as Dictionary).duplicate(true)
+		if bool(p.get("nodemo", false)): continue
+		if p.has("demo"): p.merge(p.demo, true); p.erase("demo")
+		out.append(p)
+	return out
+
+static func _put(list: Array, key: String, fields: Dictionary) -> void:
+	for p in list: if str((p as Dictionary).get("k", "")) == key: (p as Dictionary).merge(fields, true)
+
+## Cable: the card's top cable runs as long as the length stop and as thick as the size stop; the charge moves as fast as the current; the
+## lamp glows as the engine says. Under it two bars: the voltage left at the lamp (share of the source's) and the heat lost (share of what was sent).
 func _cable_pic() -> Array:
+	var out := _base()
 	var ls: Array = stops.cable.lengthsM; var ss: Array = stops.cable.sizesMm2
-	var f := float(last.get("lengthM", ls[0])) / float(ls[ls.size() - 1])
-	var x1 := 0.14 + 0.72 * f
+	var ok := bool(last.get("ok", false))
+	var x1 := 0.3 + 0.56 * float(last.get("lengthM", ls[0])) / float(ls[ls.size() - 1])
 	var w := 1.5 + 7.0 * float(si) / maxf(1.0, float(ss.size() - 1))
-	var g := float(last.get("glow", 0.0)) if bool(last.get("ok", false)) else 0.0
-	return [
-		{"t": "wire", "pts": [[0.12, 0.38], [x1, 0.38]], "w": w, "col": "live"},
-		{"t": "wire", "pts": [[0.12, 0.62], [x1, 0.62]], "w": w, "col": "dim"},
-		{"t": "source", "p": [0.08, 0.5], "label": T("PRIMER_SOURCE")},
-		{"t": "lamp", "p": [x1 + 0.04, 0.5], "glow": g, "label": T("PRIMER_LAMP")},
-	]
+	var ref: Dictionary = app.b.q("primer", ["cable", float(ls[0]), float(ss[ss.size() - 1])])
+	var kI := clampf(float(last.get("iA", 0.0)) / maxf(0.001, float(ref.get("iA", 1.0))), 0.0, 1.0) if ok else 0.0
+	_put(out, "c1", {"pts": [[0.11, 0.24], [x1, 0.24]], "w": w})
+	_put(out, "c2", {"pts": [[0.11, 0.36], [x1, 0.36]], "w": w})
+	_put(out, "cf", {"pts": [[0.11, 0.24], [x1, 0.24], [x1, 0.36], [0.11, 0.36]], "speed": 0.01 + 0.09 * kI, "n": 16})
+	_put(out, "cl", {"p": [x1 + 0.04, 0.3], "glow": float(last.get("glow", 0.0)) if ok else 0.0})
+	var xm := (0.11 + x1) * 0.5   # the core labels stay over the cable as it shortens (the lamp's name never lands on them)
+	_put(out, "co", {"p": [xm, 0.12]}); _put(out, "cb", {"p": [xm, 0.48]})
+	var vs := float(last.get("vLampV", 0.0)) / maxf(0.001, float(last.get("vSourceV", 1.0))) if ok else 0.0
+	var sent := float(last.get("vSourceV", 0.0)) * float(last.get("iA", 0.0))
+	var lost := float(last.get("lossW", 0.0)) / maxf(0.001, sent) if ok else 0.0
+	out.append({"t": "bar", "p": [0.36, 0.84], "h": 0.04 + 0.26 * vs, "w": 0.05, "label": T("PRIMER_V_LAMP"), "col": "volt"})
+	out.append({"t": "bar", "p": [0.64, 0.84], "h": 0.04 + 0.26 * lost, "w": 0.05, "label": T("PRIMER_LOST"), "col": "power"})
+	return out
 
-## The cable with the current drawn as a band as wide as the engine's current (share of the largest), the cable as hot as its loss share.
+## Volts: the card's top line stays as it was drawn (small push, big flow); the bottom line, between its raise and lower boxes, carries the
+## chosen voltage: the charge moves as fast as the engine's current (share of the lowest voltage's) and the cable glows with its loss.
 func _volts_pic() -> Array:
+	var out := _base()
 	var vs: Array = stops.volts.voltsV
 	var i0: Dictionary = app.b.q("primer", ["volts", float(vs[0])])
-	var imax := maxf(0.001, float(i0.get("iA", 1.0)))
-	var k := clampf(float(last.get("iA", 0.0)) / imax, 0.05, 1.0)
+	var k := clampf(float(last.get("iA", 0.0)) / maxf(0.001, float(i0.get("iA", 1.0))), 0.04, 1.0)
 	var hot := clampf(float(last.get("lossPct", 0.0)) / 50.0, 0.0, 1.0)
-	return [
-		{"t": "source", "p": [0.08, 0.5], "label": T("PRIMER_SENDING")},
-		{"t": "wire", "pts": [[0.12, 0.5], [0.84, 0.5]], "w": 4, "col": "hot" if hot > 0.2 else "live"},
-		{"t": "arrow", "from": [0.22, 0.3], "to": [0.62, 0.3], "w": 1.5 + 8.5 * k, "label": T("PRIMER_CURRENT"), "col": "red" if hot > 0.2 else "teal"},
-		{"t": "bar", "p": [0.72, 0.86], "h": 0.04 + 0.3 * hot, "w": 0.05, "label": T("PRIMER_HEAT"), "col": "red"},
-		{"t": "box", "r": [0.85, 0.42, 0.09, 0.16], "label": T("PRIMER_LOAD")},
-	]
+	_put(out, "vw", {"col": "power" if hot > 0.2 else "struct", "w": 2.0 + 5.0 * k})
+	_put(out, "vf", {"n": 4 + int(round(14.0 * k)), "speed": 0.06 + 0.3 * k})
+	_put(out, "vl", {"text": T("PRIMER_PUSH_FLOW") if k > 0.5 else T("PRIMER_PUSH_FLOW_HI")})
+	_put(out, "vh", {"text": T("PRIMER_HOT_CABLE") if hot > 0.2 else T("PRIMER_COOL_CABLE"), "col": "power" if hot > 0.2 else "ok"})
+	return out
 
-## The generator and its wave over a fixed time window: more cycles for a higher frequency, taller for a higher peak; the rms line under the peak.
+## Alternator: the card's wave over the same window: more cycles for a higher frequency, taller for a higher peak; the peak and rms lines move with it.
 func _alt_pic() -> Array:
+	var out := _base()
 	var fmax := 0.0; var pmax := 0.0
 	for r in stops.alternator.rpm: for p in stops.alternator.poles:
 		var e: Dictionary = app.b.q("primer", ["alternator", float(r), float(p)]); fmax = maxf(fmax, float(e.fHz)); pmax = maxf(pmax, float(e.peakV))
 	var cyc := 0.6 + 5.4 * float(last.get("fHz", 0.0)) / maxf(1.0, fmax)
 	var amp := 0.15 + 0.85 * float(last.get("peakV", 0.0)) / maxf(1.0, pmax)
-	var mid := 0.47; var half := 0.36 * amp
-	return [
-		{"t": "gen", "p": [0.1, 0.45], "label": T("PRIMER_GENERATOR")},
-		{"t": "axes", "r": [0.24, 0.08, 0.72, 0.78], "x": T("PRIMER_TIME"), "y": ""},
-		{"t": "sine", "r": [0.24, mid - 0.36, 0.72, 0.72], "cycles": cyc, "amp": amp, "col": "sodium"},
-		{"t": "curve", "pts": [[0.24, mid - half], [0.96, mid - half]], "dash": true, "col": "sodium"},
-		{"t": "curve", "pts": [[0.24, mid - half / sqrt(2.0)], [0.96, mid - half / sqrt(2.0)]], "col": "teal", "w": 2.0},
-		{"t": "label", "p": [0.3, mid - half - 0.07], "text": T("PRIMER_PEAK"), "col": "sodium"},
-		{"t": "label", "p": [0.9, mid - half / sqrt(2.0) + 0.07], "text": T("PRIMER_RMS"), "col": "teal"},
-	]
+	var mid := 0.45; var half := 0.31 * amp
+	var yp := mid - half; var yr := mid - half / sqrt(2.0)
+	_put(out, "as", {"cycles": cyc, "amp": amp})
+	_put(out, "ap", {"pts": [[0.44, yp], [0.94, yp]], "lp": [0.9, yp - 0.07]})
+	_put(out, "ar", {"pts": [[0.44, yr], [0.94, yr]], "lp": [0.9, yr + 0.08]})
+	return out
 
-## Voltage along the axis, current turned behind it by the angle and as long as the engine's line current; its useful part drawn under it.
+## Phasor: the card's arrows; the current arrow turns behind the voltage by the chosen angle and is as long as the engine's line current
+## (share of the widest angle's); the current wave shifts and grows the same way. The useful part (the current along the voltage) is drawn
+## under the voltage arrow in the power colour, with a dashed drop from the current's tip: it stays the same length while the current grows.
 func _phasor_pic() -> Array:
-	var i0: Dictionary = app.b.q("primer", ["phasor", float(stops.phasor.anglesDeg[stops.phasor.anglesDeg.size() - 1])])
-	var L := 0.75 * float(last.get("iA", 0.0)) / maxf(0.001, float(i0.get("iA", 1.0)))
-	var ang := float(last.get("angleDeg", 0.0)); var o := [0.2, 0.3]
-	return [
-		{"t": "phasor", "p": o, "len": 0.6, "deg": 0, "label": T("PRIMER_VOLTAGE"), "col": "sodium", "lp": [0.2 + 0.6 * _box_ratio() + 0.08, 0.2]},
-		{"t": "phasor", "p": o, "len": L, "deg": -ang, "label": T("PRIMER_CURRENT_I"), "col": "teal", "lp": [minf(0.9, 0.2 + L * cos(deg_to_rad(ang)) * _box_ratio() + 0.1), minf(0.9, 0.3 + L * sin(deg_to_rad(ang)) + 0.1)]},
-		{"t": "curve", "pts": [[0.2, 0.3], [0.2 + L * cos(deg_to_rad(ang)) * (_box_ratio()), 0.3]], "col": "amber", "w": 6.0},
-		{"t": "label", "p": [0.62, 0.12], "text": T("PRIMER_P"), "col": "amber"},
-	]
+	var out := _base()
+	var an: Array = stops.phasor.anglesDeg
+	var i1: Dictionary = app.b.q("primer", ["phasor", float(an[an.size() - 1])])
+	var kI := float(last.get("iA", 0.0)) / maxf(0.001, float(i1.get("iA", 1.0)))
+	var L := 0.42 * kI; var ang := float(last.get("angleDeg", 0.0)); var r := _box_ratio()
+	var o := [0.08, 0.58]
+	var tip := [float(o[0]) + L * cos(deg_to_rad(ang)) * r, float(o[1]) + L * sin(deg_to_rad(ang))]
+	_put(out, "pi", {"len": L, "deg": -ang})
+	_put(out, "ps", {"phase": ang, "amp": 0.3 + 0.6 * kI})
+	_put(out, "pl", {"p": [minf(0.33, float(tip[0]) + 0.05), minf(0.93, float(tip[1]) + 0.1)]})
+	out.append({"t": "curve", "pts": [tip, [tip[0], float(o[1]) + 0.035]], "dash": true, "col": "limit", "w": 1.5})
+	out.append({"t": "curve", "pts": [[o[0], float(o[1]) + 0.035], [tip[0], float(o[1]) + 0.035]], "col": "power", "w": 5.0})
+	return out
 
 ## The box's height over its width: a phasor's length is measured in box heights, x in box widths.
 func _box_ratio() -> float:
@@ -225,126 +262,112 @@ func _box_ratio() -> float:
 	var s := pic.size - Vector2(PrimerDiagram.PAD, PrimerDiagram.PAD) * 2.0
 	return s.y / maxf(1.0, s.x)
 
-## The power triangle at the line: P along, Q up (falls with each step), S the slanted side; all scaled to the engine's numbers.
+## Capacitor bank: the card's triangle; P stays, Q (what the line still carries) shrinks with each step, S follows; scaled to the engine's numbers.
 func _cap_pic() -> Array:
+	var out := _base()
 	var c0: Dictionary = app.b.q("primer", ["capbank", 0.0])
-	var sc := 0.62 / maxf(1.0, float(c0.get("sLineVA", 1.0)))
-	var p := float(last.get("pW", 0.0)) * sc; var q := float(last.get("qLineVar", 0.0)) * sc
-	var r := _box_ratio(); var x0 := 0.12; var y0 := 0.8
-	var out: Array = [
-		{"t": "arrow", "from": [x0, y0], "to": [x0 + p * r, y0], "label": "", "col": "sodium"},
-		{"t": "label", "p": [x0 + p * r * 0.5, y0 + 0.1], "text": T("PRIMER_P"), "col": "sodium"},
-		{"t": "arrow", "from": [x0, y0], "to": [x0 + p * r, y0 - q], "label": "", "col": "teal"},
-		{"t": "label", "p": [x0 + p * r * 0.3, y0 - q * 0.5 - 0.14], "text": T("PRIMER_S"), "col": "teal"},
-		{"t": "bar", "p": [0.82, 0.86], "h": 0.06 + 0.66 * float(k) / maxf(1.0, float(stops.capbank.steps)), "w": 0.06, "label": T("PRIMER_CAPS") % str(k), "col": "amber"},
-	]
-	if absf(q) > 0.03: out.append({"t": "arrow", "from": [x0 + p * r, y0], "to": [x0 + p * r, y0 - q], "label": "", "col": "blue"})
-	if absf(q) > 0.03: out.append({"t": "label", "p": [x0 + p * r + 0.08, y0 - q * 0.5], "text": T("PRIMER_Q"), "col": "blue"})
+	var q0 := maxf(1.0, absf(float(c0.get("qLineVar", 1.0))))
+	var hq := clampf(0.6 * float(last.get("qLineVar", 0.0)) / q0, -0.08, 0.6)
+	var y := 0.82 - hq
+	_put(out, "rq", {"to": [0.76, y], "lp": [0.8, (0.82 + y) * 0.5], "label": "Q" if absf(hq) > 0.06 else ""})
+	_put(out, "rs", {"to": [0.76, y], "lp": [0.52, minf(0.7, (0.82 + y) * 0.5 - 0.1)]})
+	_put(out, "rc", {"text": T("PRIMER_Q_HERE")})
 	return out
 
-## A voltage scale: the band as two dashed lines, the night and the peak as two bars at their per-unit height.
+## Tap changer: the card's day curve, raised or lowered by the tap; night and peak at the engine's far-end per unit, against the band.
 func _tap_pic() -> Array:
-	var lo := 0.8; var hi := 1.12
-	var y := func(pu: float) -> float: return 0.86 - 0.76 * clampf((pu - lo) / (hi - lo), 0.0, 1.0)
+	var out := _base()
 	var b0 := float(last.bandPu[0]) if last.has("bandPu") else 0.94; var b1 := float(last.bandPu[1]) if last.has("bandPu") else 1.06
-	var hn := 0.86 - float(y.call(float(last.get("nightPu", lo)))); var hp := 0.86 - float(y.call(float(last.get("peakPu", lo))))
-	return [
-		{"t": "curve", "pts": [[0.1, y.call(b1)], [0.75, y.call(b1)]], "dash": true, "col": "amber"},
-		{"t": "curve", "pts": [[0.1, y.call(b0)], [0.75, y.call(b0)]], "dash": true, "col": "amber"},
-		{"t": "label", "p": [0.86, (float(y.call(b0)) + float(y.call(b1))) * 0.5], "text": T("PRIMER_BAND"), "col": "amber"},
-		{"t": "bar", "p": [0.3, 0.86], "h": hn, "w": 0.09, "label": T("PRIMER_NIGHT"), "col": "blue"},
-		{"t": "bar", "p": [0.55, 0.86], "h": hp, "w": 0.09, "label": T("PRIMER_PEAKLOAD"), "col": "sodium"},
-		{"t": "transformer", "p": [0.08, 0.5], "label": T("PRIMER_TAPN") % ("%+d" % int(last.get("tap", 0)) if int(last.get("tap", 0)) != 0 else "0"), "lp": [0.1, 0.7]},
-	]
+	var y := func(pu: float) -> float: return clampf(0.62 - 0.28 * (pu - b0) / maxf(0.001, b1 - b0), 0.16, 0.82)
+	var n := float(y.call(float(last.get("nightPu", 1.0)))); var p := float(y.call(float(last.get("peakPu", 1.0)))); var m := (n + p) * 0.5
+	_put(out, "tc", {"pts": [[0.38, n], [0.5, n], [0.62, m], [0.74, p], [0.84, m], [0.94, n]]})
+	out.append({"t": "label", "p": [0.44, n - 0.08], "text": T("PRIMER_NIGHT"), "col": "volt"})
+	out.append({"t": "label", "p": [0.74, minf(0.8, p + 0.08)], "text": T("PRIMER_PEAKLOAD"), "col": "volt"})
+	return out
 
-## The frequency after the trip from the engine's trace; the lowest point marked; the nominal as a dashed line.
+## Inertia: the engine's frequency trace after the trip on the card's axes; the nominal dashed at the top, the lowest point marked.
 func _inertia_pic() -> Array:
-	var f0 := float(stops.inertia.f0)
-	var lowest := f0
+	var out := _base()
+	var f0 := float(stops.inertia.f0); var lowest := f0
 	for h in stops.inertia.hS: lowest = minf(lowest, float(app.b.q("primer", ["inertia", float(h)]).nadirHz))
 	var span := maxf(0.05, f0 - lowest) * 1.15
 	var tr: Dictionary = last.get("trace", {"t": [], "f": []}); var ts: Array = tr.t; var fs: Array = tr.f
 	var tmax := float(ts[ts.size() - 1]) if ts.size() > 0 else 1.0
-	var x0 := 0.1; var w := 0.82; var ytop := 0.18; var ybot := 0.8
+	var x0 := 0.32; var w := 0.6; var ytop := 0.24; var ybot := 0.78
 	var fy := func(f: float) -> float: return ytop + (ybot - ytop) * clampf((f0 - f) / span, 0.0, 1.0)
 	var pts: Array = []
 	for i in ts.size(): pts.append([x0 + w * float(ts[i]) / tmax, fy.call(float(fs[i]))])
 	var tn := float(last.get("tNadirS", 0.0)); var nd := float(last.get("nadirHz", f0))
-	return [
-		{"t": "axes", "r": [x0, 0.08, w, 0.78], "x": T("PRIMER_AFTER"), "y": T("PRIMER_FREQ")},
-		{"t": "curve", "pts": [[x0, ytop], [x0 + w, ytop]], "dash": true, "col": "dim"},
-		{"t": "label", "p": [0.85, ytop - 0.07], "text": T("PRIMER_NOMINAL"), "col": "dim"},
-		{"t": "curve", "pts": pts, "col": "teal"},
-		{"t": "arrow", "from": [x0 + w * tn / tmax + 0.06, fy.call(nd) + 0.12], "to": [x0 + w * tn / tmax + 0.005, fy.call(nd) + 0.02], "label": "", "col": "red"},
-		{"t": "label", "p": [minf(0.85, x0 + w * tn / tmax + 0.12), fy.call(nd) + 0.15], "text": T("PRIMER_LOWEST"), "col": "red"},
-	]
+	var xn := x0 + w * tn / tmax
+	_put(out, "ic", {"pts": pts, "label": T("PRIMER_FREQ"), "lp": [0.86, ytop + 0.1]})
+	out.append({"t": "curve", "pts": [[x0, ytop], [x0 + w, ytop]], "dash": true, "col": "limit"})
+	out.append({"t": "label", "p": [0.5, ytop - 0.08], "text": T("PRIMER_NOMINAL"), "col": "limit"})
+	out.append({"t": "arrow", "from": [xn + 0.05, float(fy.call(nd)) + 0.1], "to": [xn + 0.005, float(fy.call(nd)) + 0.015], "label": "", "col": "bad"})
+	out.append({"t": "label", "p": [minf(0.84, xn + 0.1), float(fy.call(nd)) + 0.13], "text": T("PRIMER_LOWEST"), "col": "bad"})
+	return out
 
-## Source, its impedance, the bus and the fault; a bar of the fault current against the breaker's limit.
+## Fault: the card's grid, generator, bus and fault; the source impedance box as wide as the chosen impedance; the bus-to-fault wire as thick
+## as the engine's fault current (share of the largest); the fault current bar against the breaker's limit (dashed), red when it is above.
 func _fault_pic() -> Array:
+	var out := _base()
 	var kmax := 0.0
 	for z in stops.fault.zOhm: kmax = maxf(kmax, float(app.b.q("primer", ["fault", float(z)]).faultKA))
-	var h := 0.7 * float(last.get("faultKA", 0.0)) / maxf(0.001, kmax); var hb := 0.7 * float(last.get("breakerKA", 0.0)) / maxf(0.001, kmax)
+	var h := 0.3 * float(last.get("faultKA", 0.0)) / maxf(0.001, kmax); var hb := 0.3 * float(last.get("breakerKA", 0.0)) / maxf(0.001, kmax)
 	var big := bool(last.get("tooBig", false))
-	return [
-		{"t": "source", "p": [0.07, 0.42], "label": T("PRIMER_SOURCE")},
-		{"t": "wire", "pts": [[0.1, 0.42], [0.2, 0.42]], "w": 3, "col": "live"},
-		{"t": "box", "r": [0.2, 0.36, 0.12, 0.12], "label": T("PRIMER_ZSRC")},
-		{"t": "wire", "pts": [[0.32, 0.42], [0.56, 0.42]], "w": 3 + 6.0 * h, "col": "hot"},
-		{"t": "breaker", "p": [0.44, 0.42], "open": false, "label": T("PRIMER_BUS"), "lp": [0.44, 0.24]},
-		{"t": "arrow", "from": [0.6, 0.2], "to": [0.57, 0.4], "label": "", "col": "red"},
-		{"t": "label", "p": [0.6, 0.12], "text": T("PRIMER_FAULTPT"), "col": "red"},
-		{"t": "bar", "p": [0.78, 0.86], "h": h, "w": 0.07, "label": T("PRIMER_FAULT_I"), "col": "red" if big else "teal"},
-		{"t": "curve", "pts": [[0.72, 0.86 - hb], [0.95, 0.86 - hb]], "dash": true, "col": "amber"},
-		{"t": "label", "p": [0.89, 0.86 - hb - 0.07], "text": T("PRIMER_BREAKER_MAX"), "col": "amber"},
-	]
+	var zmax := 0.0
+	for z in stops.fault.zOhm: zmax = maxf(zmax, float(z))
+	_put(out, "fz", {"r": [0.22, 0.22, 0.04 + 0.1 * float(last.get("zOhm", 0.0)) / maxf(0.001, zmax), 0.08]})
+	_put(out, "fw", {"w": 3.0 + 9.0 * h / 0.3, "col": "power"})
+	_put(out, "fb", {"h": maxf(0.02, h), "col": "bad" if big else "amp"})
+	_put(out, "fl", {"pts": [[0.83, 0.86 - hb], [0.97, 0.86 - hb]], "lp": [0.73, 0.86 - hb]})
+	return out
 
-## Both relays' times at every stop (from the engine), on a time-current plot; the chosen fault current marked with its two times.
+## Relay: both relays' times from the engine at every stop on the card's axes; the chosen fault current dashed, the margin between the two times.
 func _relay_pic() -> Array:
-	var amps: Array = stops.relay.ampsA; var tmax := 0.0; var near_pts: Array = []; var up_pts: Array = []
-	var rows: Array = []
-	for a in amps: var e: Dictionary = app.b.q("primer", ["relay", float(a)]); rows.append(e); if e.get("upS") != null: tmax = maxf(tmax, float(e.upS))
-	var x0 := 0.1; var w := 0.82; var ytop := 0.14; var ybot := 0.82
-	var tx := func(i: int) -> float: return x0 + w * float(i) / float(amps.size() - 1)
-	var ty := func(t: float) -> float: return ybot - (ybot - ytop) * clampf(t / maxf(0.01, tmax), 0.0, 1.0)
+	var out := _base()
+	var amps: Array = stops.relay.ampsA; var tmax := 0.0; var near_pts: Array = []; var up_pts: Array = []; var rows: Array = []
+	for a in amps:
+		var e: Dictionary = app.b.q("primer", ["relay", float(a)]); rows.append(e)
+		if e.get("upS") != null: tmax = maxf(tmax, float(e.upS))
+	var tx := func(i: int) -> float: return 0.18 + 0.48 * float(i) / float(amps.size() - 1)
+	var ty := func(t: float) -> float: return 0.84 - 0.66 * clampf(t / maxf(0.01, tmax), 0.0, 1.0)
 	for i in rows.size():
 		if rows[i].get("nearS") != null: near_pts.append([tx.call(i), ty.call(float(rows[i].nearS))])
 		if rows[i].get("upS") != null: up_pts.append([tx.call(i), ty.call(float(rows[i].upS))])
-	var out: Array = [
-		{"t": "axes", "r": [x0, 0.06, w, 0.76], "x": T("PRIMER_FAULT_I"), "y": T("PRIMER_TTRIP")},
-		{"t": "curve", "pts": near_pts, "col": "teal"},
-		{"t": "curve", "pts": up_pts, "col": "sodium"},
-		{"t": "curve", "pts": [[tx.call(k), ytop], [tx.call(k), ybot]], "dash": true, "col": "dim"},
-		{"t": "label", "p": [tx.call(3) + 0.06, ty.call(float(rows[3].get("nearS", 0.0))) + 0.08], "text": T("PRIMER_NEAR"), "col": "teal"},
-		{"t": "label", "p": [tx.call(3) + 0.06, ty.call(float(rows[3].get("upS", 0.0))) - 0.08], "text": T("PRIMER_UP"), "col": "sodium"},
-	]
+	var j := mini(3, rows.size() - 1)
+	_put(out, "r1", {"pts": near_pts, "lp": [float(tx.call(j)) + 0.07, float(ty.call(float(rows[j].get("nearS", 0.0)))) + 0.08]})
+	_put(out, "r2", {"pts": up_pts, "lp": [float(tx.call(j)) + 0.07, float(ty.call(float(rows[j].get("upS", 0.0)))) - 0.08]})
+	var x := float(tx.call(k))
+	_put(out, "rx", {"pts": [[x, 0.14], [x, 0.84]]})
 	if last.get("nearS") != null and last.get("upS") != null:
-		out.append({"t": "arrow", "from": [tx.call(k), ty.call(float(last.nearS))], "to": [tx.call(k), ty.call(float(last.upS))], "label": "", "col": "amber", "w": 2.0})
+		var y1 := float(ty.call(float(last.nearS))); var y2 := float(ty.call(float(last.upS)))
+		_put(out, "rm", {"from": [x, y1], "to": [x, y2], "lp": [maxf(0.16, x - 0.08), minf(y1, y2) + 0.02], "label": T("PRIMER_MARGIN") if absf(y1 - y2) > 0.04 else ""})
+	else:
+		out = out.filter(func(p): return str(p.get("k", "")) != "rm")
 	return out
 
-## The stair-step stack: each plant a block as wide as its size (MW) and as high as its cost of one more MWh at what it runs (the engine's
-## costPerMWh); the filled part of the width is what it runs; demand a vertical line and the price a dashed level. One height scale for every demand.
+## Merit order: the card's four bars, as high as each plant's cost of one more MWh at what it runs (engine), as wide as its size; a running plant
+## lit, the one that sets the price at full strength, an idle one off; demand where the running total of sizes reaches it; the price dashed.
 func _merit_pic() -> Array:
+	var out := _base()
 	var pl: Array = last.get("plants", []); var total := 0.0
 	for p in pl: total += float(p.pMax)
 	var dem: Array = stops.merit.demandMW; var top := 0.001
 	for p in app.b.q("primer", ["merit", float(dem[dem.size() - 1])]).get("plants", []): top = maxf(top, float(p.costPerMWh))
 	top = maxf(top, float(last.get("lambda", 0.0)))
-	var out: Array = []; var x := 0.08; var span := 0.84; var base := 0.78; var hmax := 0.56
-	var rem := float(last.get("demandMW", 0.0)); var dx := -1.0   # the demand line stands where the running total of sizes reaches the demand
-	for i in pl.size():
+	var x := 0.07; var span := 0.48; var base := 0.84; var hmax := 0.6
+	var rem := float(last.get("demandMW", 0.0)); var dx := -1.0
+	for i in mini(4, pl.size()):
 		var p: Dictionary = pl[i]; var wd := span * float(p.pMax) / maxf(1.0, total) - 0.01
-		var h := hmax * float(p.costPerMWh) / top
-		var run := float(p.mw) / maxf(1.0, float(p.pMax))
-		out.append({"t": "box", "r": [x, base - h, wd, h], "label": T("PRIMER_PLANT_" + str(p.id))})
-		if run > 0.001: out.append({"t": "bar", "p": [x + wd * run * 0.5, base], "h": h, "w": wd * run, "label": "", "named": true, "col": "sodium" if bool(p.marginal) else "teal"})
+		var run := float(p.mw) > 0.001
+		_put(out, "m%d" % i, {"p": [x + wd * 0.5, base], "w": wd, "h": hmax * float(p.costPerMWh) / top, "col": "power" if run else "off", "faint": run and not bool(p.marginal), "label": T("PRIMER_PLANT_" + str(p.id))})
 		if dx < 0.0:
 			if rem <= float(p.pMax) + 0.000001: dx = x + wd * rem / maxf(1.0, float(p.pMax))
 			else: rem -= float(p.pMax)
 		x += wd + 0.01
 	if dx < 0.0: dx = x - 0.01
 	var py := base - hmax * float(last.get("lambda", 0.0)) / top
-	out.append({"t": "curve", "pts": [[0.08, py], [0.92, py]], "dash": true, "col": "sodium"})
-	out.append({"t": "label", "p": [0.06, py - 0.06], "text": T("PRIMER_PRICEL"), "col": "sodium"})
-	out.append({"t": "curve", "pts": [[dx, 0.12], [dx, base + 0.02]], "col": "amber", "w": 3.0})
-	out.append({"t": "label", "p": [clampf(dx, 0.12, 0.88), 0.08], "text": T("PRIMER_DEMANDL"), "col": "amber"})
+	_put(out, "md", {"pts": [[dx, 0.18], [dx, base]], "lp": [clampf(dx, 0.1, 0.5), 0.26]})
+	_put(out, "mp", {"text": T("PRIMER_PRICEL"), "p": [0.68, py]})
+	out.append({"t": "curve", "pts": [[0.07, py], [0.6, py]], "dash": true, "col": "struct", "w": 2.0})
 	return out

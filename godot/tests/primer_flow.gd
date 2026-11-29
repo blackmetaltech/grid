@@ -7,6 +7,10 @@ extends RefCounted
 ## Pass 2 (11-30): Next walks one step at a time and the picture changes at every step (each sentence has its picture); every element in a
 ## picture is labelled; a card's first step has no formula and a formula's symbols were named in words first (this card or an earlier one);
 ## the layout is checked at every step; the chapter 2-8 demos read the engine at every stop.
+## Pass 3 (11-30): one colour per role: every "col" in every picture and every demo stop names a role of PrimerDiagram.ROLES, and a label whose
+## words name one quantity (voltage, current, power, reactive, frequency) carries that quantity's colour (or the failure / fine colour when it
+## says so); each demo keeps the card's own drawing (every part of the step picture is still there, the keyed parts moved by the engine);
+## the demo's labels stay apart and inside at every stop.
 
 static func _frames(app: CbApp, n := 3) -> void:
 	for i in n: await app.get_tree().process_frame
@@ -32,6 +36,8 @@ static func run(app: CbApp) -> void:
 	WorkOrder.auto = true; app.quiet = false
 	GridSettings.reset_progress()
 	_text_rules(app, ck)
+	for id in PrimerData.PRIMERS:
+		for st in PrimerCard.steps_of(str(id)): _roles(ck, PrimerDiagram.resolve(PrimerCard.pic_of(str(id)), st).prims, "%s step %d" % [id, st + 1])
 	# ---- every job that introduces an idea: the card first, once ----
 	for job in PrimerData.JOBS:
 		var want: Array = PrimerData.for_job(str(job))
@@ -93,6 +99,7 @@ static func run(app: CbApp) -> void:
 			await _frames(app, 3)
 		ck.call(not PrimerCard.is_open() and PrimerCodex.is_open(), "primer flow: closing the replay (after its last step) comes back to the Codex")
 	PrimerCodex.close_now(); await _frames(app, 2)
+	await _keys(app, ck)
 	# ---- the demos print the engine's numbers at every stop; the layout holds at both sizes ----
 	for res in [Vector2i(1920, 1080), Vector2i(1280, 800)]:
 		app.get_window().size = res; await _frames(app, 4)
@@ -126,16 +133,55 @@ static func _layout(app: CbApp, ck: Callable, tag: String) -> void:
 		if l is Label and str(l.text) != "": ck.call(pn.get_global_rect().grow(2.0).encloses((l as Control).get_global_rect()), "primer layout %s: '%s' stays on the card" % [tag, str(l.text).left(30)])
 	ck.call(small.is_empty(), "primer layout %s: no text under 16 px %s" % [tag, str(small)])
 	var dg: Array = []; _find(host, func(n): return n is PrimerDiagram, dg)
-	for d in dg:
-		var rs: Array = (d as PrimerDiagram).label_rects()
-		var box := Rect2(Vector2.ZERO, (d as Control).size)
-		for i in rs.size():
-			ck.call(box.grow(2.0).encloses(rs[i].rect), "primer layout %s: diagram label '%s' inside its box" % [tag, rs[i].text])
-			for j in range(i + 1, rs.size()):
-				ck.call(not (rs[i].rect as Rect2).intersects(rs[j].rect), "primer layout %s: diagram labels '%s' and '%s' do not overlap" % [tag, rs[i].text, rs[j].text])
+	for d in dg: _labels_apart(ck, d as PrimerDiagram, tag)
+
+static func _labels_apart(ck: Callable, d: PrimerDiagram, tag: String) -> void:
+	var rs: Array = d.label_rects()
+	var box := Rect2(Vector2.ZERO, d.size)
+	for i in rs.size():
+		ck.call(box.grow(2.0).encloses(rs[i].rect), "primer layout %s: diagram label '%s' inside its box" % [tag, rs[i].text])
+		for j in range(i + 1, rs.size()):
+			ck.call(not (rs[i].rect as Rect2).intersects(rs[j].rect), "primer layout %s: diagram labels '%s' and '%s' do not overlap" % [tag, rs[i].text, rs[j].text])
+
+## The quantity a label's words name ("" for none or more than one): the role its colour must be.
+static func _role_of_words(txt: String) -> String:
+	var s := " " + txt.to_lower().replace("reactive power", "reactive").replace("power angle", "angle").replace("power factor", "factor").replace("power station", "station") + " "
+	var pats := {"volt": "\\b(voltage|volts?|push)\\b|\\bdrop\\b(?! off)", "amp": "\\b(currents?|amps?|flows?)\\b", "power": "\\b(power|heat|watts?|energy|loss|lost)\\b",
+		"reactive": "\\b(reactive|var|q)\\b", "freq": "\\b(frequency|hz|cycles?)\\b"}
+	var hit: Array = []
+	for r in pats: if RegEx.create_from_string(str(pats[r])).search(s) != null: hit.append(r)
+	return str(hit[0]) if hit.size() == 1 else ""
+
+## Every colour names a role, and a label naming one quantity wears its colour.
+static func _roles(ck: Callable, prims: Array, tag: String) -> void:
+	var fail := RegEx.create_from_string("(?i)\\b(sags?|falls?|collapse|too|over|trips?|dark|broken|fault|dips?|overloads?)\\b")
+	var fine := RegEx.create_from_string("(?i)\\b(spare|held|balanced|inside|cleared)\\b")
+	for p0 in prims:
+		var p: Dictionary = p0
+		if not p.has("col"): continue
+		var c := str(p.col)
+		var txt := str(p.get("text", p.get("label", "")))
+		ck.call(PrimerDiagram.ROLES.has(c), "primer colour %s: '%s' (%s '%s') names a role" % [tag, c, str(p.get("t", "")), txt])
+		var want := _role_of_words(txt)
+		if want != "": ck.call(c == want or (c == "bad" and fail.search(txt) != null) or (c == "ok" and fine.search(txt) != null), "primer colour %s: '%s' is drawn in %s, the colour of %s" % [tag, txt, c, want])
 
 ## Each stop of the demo: the readout prints exactly the engine's numbers for that stop.
 static func _demo(app: CbApp, ck: Callable, dm: PrimerDemo, tag: String) -> void:
+	# the demo continues the card's drawing: every unkeyed part of the step picture is there unchanged, every keyed part is there (moved)
+	var now := str(dm.pic.prims)
+	for p in dm._base():
+		var k := str((p as Dictionary).get("k", ""))
+		if k == "": ck.call(dm.pic.prims.has(p), "primer demo %s: the card's %s '%s' is still drawn" % [tag, str(p.get("t", "")), str(p.get("text", p.get("label", "")))])
+		else: ck.call(dm.pic.prims.any(func(q): return str(q.get("k", "")) == k and str(q.get("t", "")) == str(p.get("t", ""))), "primer demo %s: the card's keyed part %s is driven" % [tag, k])
+	ck.call(dm.pic.custom_minimum_size.y >= clampf(app.vs_h() * 0.26, 170.0, 300.0) - 0.5, "primer demo %s: the picture is as tall as the steps' (%.0f)" % [tag, dm.pic.custom_minimum_size.y])
+	_roles(ck, dm.pic.prims, "demo " + tag)
+	ck.call(now != "", "primer demo %s: it draws" % tag)
+	var each := func(): _roles(ck, dm.pic.prims, "demo " + tag); _labels_apart(ck, dm.pic, "demo " + tag)   # every stop: colours by role, labels apart and inside
+	dm.refreshed.connect(each)
+	_demo_stops(app, ck, dm, tag)
+	dm.refreshed.disconnect(each)
+
+static func _demo_stops(app: CbApp, ck: Callable, dm: PrimerDemo, tag: String) -> void:
 	match dm.kind:
 		"cable":
 			var ls: Array = dm.stops.cable.lengthsM; var ss: Array = dm.stops.cable.sizesMm2
@@ -241,3 +287,69 @@ static func _text_rules(app: CbApp, ck: Callable) -> void:
 				for m in sym.search_all(st): ck.call(named.has(m.get_string(1)), "primer text %s: the symbol %s is named in words before its formula ('%s')" % [id, m.get_string(1), st.left(50)])
 			else:
 				for m in sym.search_all(st): named[m.get_string(1)] = true
+
+static func _press(app: CbApp, e: InputEvent) -> void:
+	Input.parse_input_event(e); await _frames(app, 2)
+	var up: InputEvent = e.duplicate(); up.set("pressed", false); Input.parse_input_event(up); await _frames(app, 3)
+
+static func _k(app: CbApp, k: Key) -> void:
+	var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = true
+	await _press(app, e)
+
+static func _j(app: CbApp, b: JoyButton) -> void:
+	var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = true; e.device = 0
+	await _press(app, e)
+
+static func _focus_name(app: CbApp) -> String:
+	var f := app.get_viewport().gui_get_focus_owner()
+	return str(f.name) if f != null else ""
+
+## Pass 3 (11-30): keyboard and pad on the card. Right / Page Down / RB step on, Left / Page Up / LB step back, Enter presses Next when no
+## button has focus; with a button focused the arrows walk the focus and Enter presses that button, and the focus stays on it across the
+## step; Up from the footer reaches the demo's controls (a slider moves with the arrows, a chip answers A); the focus is visible; Esc and B skip.
+static func _keys(app: CbApp, ck: Callable) -> void:
+	var pad0 := CbKit.pad_mode; var padon0 := CbPad.enabled
+	CbKit.pad_mode = false; CbPad.enabled = true; CbPad.setup_input_map()   # controllers reach the game only with the pad on (CB_PAD=1 / Settings)
+	PrimerCard.open(app, ["cable_resistance"], Callable(), true); await _frames(app, 4)
+	app.get_viewport().gui_release_focus(); await _frames(app, 1)
+	await _k(app, KEY_RIGHT); ck.call(PrimerCard.step == 1, "primer keys: Right steps on (%d)" % PrimerCard.step)
+	await _k(app, KEY_LEFT); ck.call(PrimerCard.step == 0, "primer keys: Left steps back (%d)" % PrimerCard.step)
+	await _k(app, KEY_PAGEDOWN); ck.call(PrimerCard.step == 1, "primer keys: Page Down steps on (%d)" % PrimerCard.step)
+	await _j(app, JOY_BUTTON_RIGHT_SHOULDER); ck.call(PrimerCard.step == 2 and PrimerCard.demo != null, "primer keys: pad RB steps on, to the demo (%d)" % PrimerCard.step)
+	await _j(app, JOY_BUTTON_LEFT_SHOULDER); ck.call(PrimerCard.step == 1, "primer keys: pad LB steps back (%d)" % PrimerCard.step)
+	app.get_viewport().gui_release_focus()
+	await _k(app, KEY_ENTER); ck.call(PrimerCard.step == 2, "primer keys: Enter with nothing focused presses Next (%d, focus %s)" % [PrimerCard.step, _focus_name(app)])
+	# keyboard mode has no button focus (the shell's rule); Up takes the focus to the demo's slider, the arrows move its stop
+	await _k(app, KEY_UP)
+	var sl: HSlider = app.get_viewport().gui_get_focus_owner() as HSlider
+	ck.call(sl != null, "primer keys: Up with nothing focused reaches the demo's slider (%s)" % _focus_name(app))
+	if sl != null:
+		ck.call(sl.get_theme_stylebox("focus") is StyleBoxFlat, "primer keys: the focused slider shows a focus frame")
+		var v0 := sl.value; var t0 := PrimerCard.demo.readout.text
+		await _k(app, KEY_LEFT if sl.value >= sl.max_value else KEY_RIGHT)
+		ck.call(sl.value != v0 and PrimerCard.demo.readout.text != t0 and PrimerCard.step == 2, "primer keys: an arrow on the slider moves its stop and the readout follows, the card stays (%s -> %s)" % [str(v0), str(sl.value)])
+		await _k(app, KEY_DOWN)
+		ck.call(app.get_viewport().gui_get_focus_owner() is HSlider and PrimerCard.step == 2, "primer keys: Down walks to the next slider, the card stays (%s)" % _focus_name(app))
+	await _k(app, KEY_ESCAPE); ck.call(not PrimerCard.is_open(), "primer keys: Esc skips the card")
+	# pad: a chip demo answers the D-pad and A; B skips
+	CbKit.pad_mode = true
+	PrimerCard.open(app, ["phasor"], Callable(), true); await _frames(app, 4)
+	for st in PrimerCard.steps_of("phasor") - 1: await _j(app, JOY_BUTTON_RIGHT_SHOULDER)
+	await _frames(app, 2)
+	ck.call(PrimerCard.demo != null and _focus_name(app) == "PrimerNext", "primer pad: at the demo the focus is on Next (%s)" % _focus_name(app))
+	var fo := app.get_viewport().gui_get_focus_owner()
+	ck.call(fo != null and fo.get_theme_stylebox("focus") is StyleBoxFlat, "primer pad: the focused button shows a focus frame")
+	var chip := ""
+	for i in 8:
+		await _j(app, JOY_BUTTON_DPAD_UP)
+		if _focus_name(app).begins_with("PrimerAngle"): chip = _focus_name(app); break
+	ck.call(chip != "", "primer pad: D-pad up reaches the demo's chips (%s)" % _focus_name(app))
+	if chip != "":
+		await _j(app, JOY_BUTTON_DPAD_RIGHT)
+		var want := int(_focus_name(app).trim_prefix("PrimerAngle"))
+		await _j(app, JOY_BUTTON_A)
+		ck.call(PrimerCard.demo != null and PrimerCard.demo.ia == want, "primer pad: A on a chip sets the demo (%d, wanted %d)" % [PrimerCard.demo.ia if PrimerCard.demo != null else -1, want])
+	await _j(app, JOY_BUTTON_B); ck.call(not PrimerCard.is_open(), "primer pad: B skips the card")
+	CbKit.pad_mode = pad0; CbPad.enabled = padon0; CbPad.setup_input_map()
+	if PrimerCard.is_open(): PrimerCard.close_now()
+	await _frames(app, 2)

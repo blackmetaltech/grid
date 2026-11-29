@@ -15,6 +15,7 @@ static var _done: Callable
 static var _replay := false
 static var body: VBoxContainer
 static var demo: PrimerDemo = null
+const KEYS := preload("res://ui/primers/primer_keys.gd")
 
 static func T(key: String) -> String: return TranslationServer.translate(key)
 
@@ -44,6 +45,7 @@ static func open(app: CbApp, list: Array, on_done: Callable = Callable(), replay
 	var d := PaperKit.sheet(app, "primer", w, 0.0, 0.55 if PaperKit.glass else 0.8, 20.0 if PaperKit.compact(app) else 26.0)
 	_d = d
 	var host: PaperHost = d.host; host.closer = func(): close(app)
+	var keys: Node = KEYS.new(); keys.name = "PrimerKeys"; keys.set("app", app); host.add_child(keys)   # arrows, Page Up / Down, pad LB / RB
 	var vb: VBoxContainer = d.vb; vb.add_theme_constant_override("separation", 8)
 	body = VBoxContainer.new(); body.add_theme_constant_override("separation", 8); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.add_child(body)
 	_page(app)
@@ -95,6 +97,8 @@ static func back(app: CbApp) -> void:
 static func _page(app: CbApp) -> void:
 	var glass_was := PaperKit.glass
 	PaperKit.glass = GridTheme.look2
+	var fo := app.get_viewport().gui_get_focus_owner()
+	var had := str(fo.name) if fo != null and body.is_ancestor_of(fo) else ""   # keep the keyboard / pad focus on the same button across the rebuild
 	for c in body.get_children(): body.remove_child(c); c.queue_free()
 	demo = null; pic = null
 	var id := str(ids[page]); var pr: Dictionary = PrimerData.get_primer(id)
@@ -103,18 +107,19 @@ static func _page(app: CbApp) -> void:
 	var kick := PaperKit.lbl(T("PRIMER_KICKER_AGAIN") if _replay else (T("PRIMER_KICKER_BASICS") if bool(pr.get("found", false)) else T("PRIMER_KICKER")), 16, "mono", Color(PaperKit.INK, 0.65)); kick.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(kick)
 	if ids.size() > 1: head.add_child(PaperKit.lbl(T("PRIMER_PAGE") % [page + 1, ids.size()], 16, "mono", Color(PaperKit.INK, 0.65)))
 	var title := PaperKit.lbl(str(pr.get("title", id)), 26 if compact else 32, "title", PaperKit.INK, true); title.name = "PrimerTitle"; body.add_child(title)
-	var pic_h := clampf(app.vs_h() * 0.3, 170.0, 300.0)
+	var pic_h := clampf(app.vs_h() * (0.26 if str(pr.get("demo", "")) != "" else 0.3), 170.0, 300.0)   # pass 3: a demo card a little lower, so it fits 1280x800 with its legend and controls
 	if str(pr.get("demo", "")) != "" and step >= demo_step(id):
-		demo = PrimerDemo.new(); demo.name = "PrimerDemo"; demo.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_child(demo)
-		demo.setup(app, str(pr.demo), pic_h * (0.72 if str(pr.demo) == "alternator" else 1.0))   # two rows of chips: a shorter picture keeps the card inside 1280x800
+		demo = PrimerDemo.new(); demo.name = "PrimerDemo"; demo.size_flags_horizontal = Control.SIZE_EXPAND_FILL; demo.pid = id; body.add_child(demo)
+		demo.setup(app, str(pr.demo), pic_h)   # pass 3: the demo's picture is the steps' picture, at the same size
 		pic = demo.pic
 	else:
 		pic = PrimerDiagram.new(pic_of(id), step); pic.name = "PrimerDiagram"; pic.custom_minimum_size = Vector2(0, pic_h); pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_child(pic)
+		var lg := PrimerDiagram.legend_row(); body.add_child(lg); PrimerDiagram.fill_legend(lg, pic.prims)   # names the colours when two quantities meet
 		var dk := str(pr.get("demo", ""))
 		if dk != "":   # art director 11-30: keep the card the same height on the steps before its demo (the demo's controls come in later)
-			var rows := 2 if dk == "alternator" else 1
+			var rows := 1
 			var sp := Control.new(); sp.name = "PrimerDemoRoom"; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			sp.custom_minimum_size.y = maxf(0.0, rows * 52.0 + 60.0 - (pic_h * 0.28 if dk == "alternator" else 0.0)); body.add_child(sp)
+			sp.custom_minimum_size.y = rows * 52.0 + 60.0; body.add_child(sp)
 	var steps: Array = pr.get("steps", [])
 	for i in steps.size():
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); body.add_child(row)
@@ -131,7 +136,8 @@ static func _page(app: CbApp) -> void:
 	var nxt := PaperKit.btn((T("PRIMER_CLOSE") if _replay else T("PRIMER_GO")) if last else T("PRIMER_NEXT"), true, func(): next(app), 20)
 	nxt.name = "PrimerNext"; nxt.custom_minimum_size.x = 180; foot.add_child(nxt)
 	(_d.host as PaperHost).primary = nxt
-	if CbKit.pad_mode: nxt.call_deferred("grab_focus")
+	if had == "PrimerBack" and not bk.disabled: bk.call_deferred("grab_focus")
+	elif CbKit.pad_mode or had != "": nxt.call_deferred("grab_focus")
 	PaperKit.glass = glass_was
 
 static func host_node() -> Control: return _d.host if is_open() else null

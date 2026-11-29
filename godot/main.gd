@@ -102,6 +102,14 @@ func game_camera(spec: String) -> void:
 			if not PrimerCard.is_open(): PrimerCard.open(self, [f[0]], Callable(), false)
 			PrimerCard.go(self, 0, int(f[1]) if f.size() > 1 else 0)
 			return
+		elif part.begins_with("pdemo="):   # QA (11-30, pass 3): move the open primer demo's control ("pdemo=slider/stop" or "pdemo=chip/index"), as a drag would
+			var f := part.substr(6).split("/")
+			var dm := PrimerCard.demo
+			if dm != null and f.size() >= 2:
+				var si := int(f[0]); var v := int(f[1])
+				if dm.sliders.size() > si: (dm.sliders[si] as HSlider).value = v
+				elif dm.chips.size() > v: (dm.chips[v] as Button).pressed.emit()
+			return
 		elif part == "campr":   # QA (11-30): print the rendered camera's pitch, yaw and eye distance to its target (the angle must hold while panning)
 			var lk = grid_world.look3d if grid_world != null else null
 			if lk != null and lk.get("cam") != null:
@@ -165,6 +173,13 @@ func game_build_chrome(r: Control) -> void:
 		var t := Timer.new(); t.wait_time = every; t.autostart = true; add_child(t)
 		var n := [0]
 		t.timeout.connect(func(): n[0] += 1; get_viewport().get_texture().get_image().save_png("%s/%04d.png" % [dir, n[0]]))
+	if OS.has_environment("CB_PRIMERFLOW"):   # QA (11-30): the concept primer flow alone (tests/primer_flow.gd, also part of the smoke), for a quick run
+		get_tree().create_timer(1.0).timeout.connect(func():
+			var pf = load("res://tests/primer_flow.gd")
+			if pf == null: get_tree().quit(2); return
+			await pf.run(self)
+			print("PRIMER-FLOW OK" if CbSmoke.fails == 0 else "PRIMER-FLOW FAIL %d" % CbSmoke.fails)
+			get_tree().quit(0 if CbSmoke.fails == 0 else 1))
 	if OS.has_environment("CB_TEXTAUDIT"):   # 1.9: the text-size audit (tests/text_flow.gd, loaded by path: tests/ is not exported)
 		get_tree().create_timer(1.0).timeout.connect(func():
 			var tf = load("res://tests/text_flow.gd")
