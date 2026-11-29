@@ -1870,7 +1870,7 @@ func _update_dynamic() -> void:
 				var rc := Color(0.3, 0.85, 0.95).lerp(Color(1.0, 0.68, 0.15), smoothstep(0.35, 0.7, ld)).lerp(Color(1.0, 0.16, 0.08), smoothstep(0.8, 1.0, ld))
 				m.set_shader_parameter("tint", Color(rc, 1.0))
 			if float(l.get("loading", 0.0)) > 1.0 or float(l.get("overload", 0.0)) > 0.0:   # 1128c: an overloaded line is plainly red
-				m.set_shader_parameter("tint", Color(1.0, 0.16, 0.08, 1.0)); pw = maxf(pw, 2.6); m.set_shader_parameter("inflate", 0.0044 if gen else 0.0026)
+				m.set_shader_parameter("tint", Color(1.0, 0.16, 0.08, 1.0)); pw = maxf(pw, 1.9); m.set_shader_parameter("inflate", 0.0030 if gen else 0.0012)   # sweep 8 manager: a fat bloomed red bar hid the line (WO-16/18 reports); red and thinner
 			elif gen: m.set_shader_parameter("inflate", lerpf(0.0008, 0.0032, clampf(ld, 0.0, 1.0)))   # r3 (P03): at map distance 25 % and 69 % differ by a visible width (3 and 6 px at 4.5 km)
 			else: m.set_shader_parameter("inflate", lerpf(0.00035, 0.0016, clampf(ld, 0.0, 1.0)))
 			m.set_shader_parameter("power", pw)
@@ -2157,7 +2157,15 @@ func _fail_generic(_f: Dictionary) -> bool:
 		for t in live: if low.is_empty() or float(t.v) < float(low.v): low = t
 		if low.is_empty() or float(low.v) >= 0.95: return false
 		pts.append(tile_to_world((low.pos as Vector2) + Vector2(0.5, 0.5)))
-	FailStage.frame(self, pts, 19.0, NAN, 420.0, 9000.0, 0.9)   # 11-29 (sweep 7: map height, a tiny subject): lower, closer, the subject fills more of the free view
+	var yaw := NAN
+	if not worst.is_empty():   # sweep 8 manager: look across the failed line, so both its ends sit side by side (along it, the near end left the frame)
+		var lp2: Array = worst.pts
+		var la := tile_to_world((lp2[0] as Vector2) + Vector2(0.5, 0.5)); var lb := tile_to_world((lp2[lp2.size() - 1] as Vector2) + Vector2(0.5, 0.5))
+		var dv := Vector2(lb.x - la.x, lb.z - la.z).normalized()
+		var y1 := rad_to_deg(atan2(dv.y, -dv.x)); var y2 := y1 + 180.0
+		var cur := rad_to_deg(_g_yaw)
+		yaw = y1 if absf(wrapf(y1 - cur, -180.0, 180.0)) <= absf(wrapf(y2 - cur, -180.0, 180.0)) else y2
+	FailStage.frame(self, pts, 24.0, yaw, 700.0, 9000.0, 0.62)   # sweep 8 manager: both ends of the failed line and the towns it feeds in frame (was 19 deg, 420 m, fill 0.9: one end and a red bar)   # 11-29 (sweep 7: map height, a tiny subject): lower, closer, the subject fills more of the free view
 	if REPORT_YAW.has(lvl): _g_yaw += deg_to_rad(float(REPORT_YAW[lvl]))
 	if not dead.is_empty(): ShiftReport.set_shed_hold(true)
 	return true
