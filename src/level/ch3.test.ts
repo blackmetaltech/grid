@@ -78,7 +78,7 @@ describe('L07 The Lagging Mill: the power triangle', () => {
     const e = run(play('L07', []));
     expect(e.state.status).toBe('lost');
     const l = info(e).lesson as string;
-    const m = l.match(/the loads asked for P = ([\d.]+) MW of real power and Q = ([\d.]+) MVAr of reactive power\. S = √\(P² \+ Q²\) = ([\d.]+) MVA and the power factor cos φ = P ÷ S = ([\d.]+), so the current is I = S ÷ \(√3 · V\) = (\d+) A at ([\d.]+) pu, against (\d+) A of rating\./)!;
+    const m = l.match(/the loads asked for P = ([\d.]+) MW of real power and Q = ([\d.]+) MVAr of reactive power\. S = √\(P² \+ Q²\) = ([\d.]+) MVA and the power factor cos φ = P ÷ S = ([\d.]+), so the current is (\d+) A at ([\d.]+) pu, against (\d+) A of rating\./)!;
     expect(m, l).not.toBeNull();
     const [p, q, s, pf, i, v, rated] = m.slice(1).map(Number) as [number, number, number, number, number, number, number];
     near(s, Math.hypot(p, q), 0.01); near(pf, p / s, 0.01); near(i, s * 1000 / (Math.sqrt(3) * 11 * v), 0.01); expect(rated).toBe(115);
@@ -89,7 +89,7 @@ describe('L07 The Lagging Mill: the power triangle', () => {
     const e = run(play('L07', specOf('L07')!.lesson));
     expect(e.state.status).toBe('won');
     const l = info(e).lesson as string;
-    const m = l.match(/Your (\d+) kVAr of capacitors supplied ([\d.]+) MVAr of that Q right at the mill, so the feeder carried only Q = ([\d.]+) MVAr: S = ([\d.]+) MVA, power factor ([\d.]+), so I = S ÷ \(√3 · V\) = (\d+) A at ([\d.]+) pu/)!;
+    const m = l.match(/Your (\d+) kVAr of capacitors supplied ([\d.]+) MVAr of that Q right at the mill, so the feeder carried only Q = ([\d.]+) MVAr: S = ([\d.]+) MVA, power factor ([\d.]+), so the current is (\d+) A at ([\d.]+) pu/)!;
     expect(m, l).not.toBeNull();
     expect(Number(m[1])).toBe(900); near(Number(m[2]), 0.9 * 0.96 ** 2 * 1.0, 0.08); expect(Number(m[6])).toBeLessThan(115); expect(Number(m[5])).toBeGreaterThan(0.94);
     near(Number(m[4]), Math.hypot(e.state.metrics.track.peakLoadMW!, Number(m[3])), 0.01); near(Number(m[6]), Number(m[4]) * 1000 / (Math.sqrt(3) * 11 * Number(m[7])), 0.01);

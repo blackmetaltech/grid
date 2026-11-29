@@ -159,7 +159,7 @@ func _initialize() -> void:
 	while str(T.b.g.get("status", "playing")) == "playing" and n < 60: T.b.act("tick", [1]); n += 1; sync.call()
 	T.check(str(T.b.g.status) == "lost" and str(T.b.g.block.verdictKey) == "level.lost.islandNoBattery" and int(T.b.g.clock.block) == 84, "the cable-only island is dark at 21:00 (%s, %s, block %s)" % [str(T.b.g.status), str(T.b.g.block.get("verdictKey", "")), str(T.b.g.clock.block)])
 	var li2: Dictionary = T.b.q("levelInfo")
-	T.check(str(li2.lesson).contains("No battery stood on the island") and str(li2.lesson).contains("Q = V²"), "the lesson reads in the player's numbers: %s" % str(li2.lesson).left(120))
+	T.check(str(li2.lesson).contains("No battery stood on the island") and str(li2.lesson).contains("A flows in the cable with nothing switched on"), "the lesson reads in the player's numbers: %s" % str(li2.lesson).left(120))
 	T.check(str(li2.tryHint).begins_with("From the cut at 21:00") and str(li2.tryHint).contains("inverter must give at least"), "the try hint names what carries the island: %s" % str(li2.tryHint))
 	T.check(not ins.vil.blank or true, "voltmeter after the loss")
 	T.check(ins.bat_k == 1.0 and ins.vil.caption == "ISLAND", "after the cut the gauge is full size, and the voltmeter is the island's (%s)" % ins.vil.caption)

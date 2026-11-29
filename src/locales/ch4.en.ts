@@ -75,13 +75,13 @@ export const EN_CH4: Record<string, string> = {
 
   // ---- L12 Over the Hill ----
   'level.L12.title': 'Over the Hill',
-  'level.L12.brief': 'Highfell Falls hydro (two 100 MW units, inertia constant 3 s) sends 200 MW over two 300 km 220 kV circuits to the city. At 19:30 one circuit trips. One circuit can carry the power, so heat is not the limit: the angle is. Keep the plant in step through the swing. The AVR is still on its night set-point.',
+  'level.L12.brief': 'Highfell Falls hydro (two 100 MW units) sends 200 MW over two 300 km 220 kV circuits to the city. At 19:30 one circuit trips. One circuit can carry the power, so heat is not the limit: the angle is. Keep the plant in step through the swing. The AVR is still on its night set-point.',
   'level.L12.place': 'Hydro Valley · Highfell Falls, 18:00',
   'level.L12.story1': 'ADA: Year seven. Highfell Falls has water and no neighbours. The city is 300 km away over the hill, and a long wire has a lot of reactance.',
   'level.L12.story2': 'TOBI: P = E V sin δ ÷ X. When a circuit goes, X doubles and the sine curve drops. The rotor has to find a new angle before it overshoots the top of the curve. Lose that race and the plant slips a pole.',
-  'level.L12.lesson': 'With the AVR at {vref} pu the internal emf was E′ = {E} pu. Before the trip X = {xpre} pu, so P_max = E′V ÷ X = {pmaxpre} pu and the unit ran at δ = {d0}°. One circuit later X = {xpost} pu and P_max fell to {pmaxpost} pu against P_m = {pm} pu ({mw} MW): the new balance sits at δ = {dpost}°, and the first swing peaked at {peak}° against the unstable limit of {du}°. Excitation raises E′ and series compensation ({pct} %) lowers X: both lift the curve.',
+  'level.L12.lesson': 'With the AVR at {vref} pu the internal emf was E′ = {E} pu. Before the trip X = {xpre} pu, so P_max = E′V ÷ X = {pmaxpre} pu and the unit ran at δ = {d0}°. One circuit later X = {xpost} pu and P_max fell to {pmaxpost} pu against P_m = {pm} pu ({mw} MW): the new balance sits at δ = {dpost}°, and the first swing peaked at {peak}° against the unstable limit of {du}°. A stronger field (the AVR set-point) raises E′ and series compensation ({pct} %) lowers X: both lift the curve.',
   'coach.L12.excite': 'Raise the AVR set-point: the night value is too low for 200 MW.',
-  'coach.L12.excite.why': 'More excitation means a higher internal emf E′, so a taller P-δ curve and more room to swing.',
+  'coach.L12.excite.why': 'A higher AVR set-point strengthens the rotor\'s field and raises the internal emf E′, so a taller P-δ curve and more room to swing.',
   'coach.L12.margin': 'Check P_max after the trip: it must stay clear of the 2.0 pu the plant sends.',
   'coach.L12.margin.why': 'If P_max after the trip is below P_m there is no angle where the power balances and the rotor runs away.',
   'coach.L12.run': 'Press Run: one circuit trips at 19:30.',
