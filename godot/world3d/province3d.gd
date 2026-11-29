@@ -1913,7 +1913,7 @@ func report_focus() -> bool:
 		var m := 0
 		for e in Array(t.get("energies", [])): if float(e) <= 0.0: m += 1
 		if m > most: most = m; best = str(t.id)
-	if most == 0: return _focus_overload() or _focus_line_end() or _focus_subject()
+	if most == 0: return _focus_overload() or _focus_line_end() or _focus_subject() or _focus_towns()
 	if _town_geo.has(best):
 		var g: Dictionary = _town_geo[best]; var c: Vector2 = g.c
 		var f := Vector2(cos(float(g.rot)), sin(float(g.rot)))   # the first shed wedge starts on the main street: that ray is the boundary
@@ -1934,6 +1934,34 @@ func report_focus() -> bool:
 	if _big_centre.x >= INF: return false
 	_g_target = Vector3(_big_centre.x, ground(_big_centre.x, _big_centre.y), _big_centre.y)
 	_g_dist = minf(_g_dist, 900.0)
+	return true
+
+const TOWNS_REPORT := ["L28"]   # 11-29 sweep 6 (C31): the finale's report kept the player's camera and cut Eastgate, the town it names, at the bottom edge
+
+## The weakest live town (lowest voltage) and its two nearest neighbours in one frame, at the player's heading, clear of the report panel
+## on the right (the towns in the left two thirds).
+func _focus_towns() -> bool:
+	if not TOWNS_REPORT.has(str(model.get("level", ""))): return false
+	var weak := {}
+	for t in model.get("towns", []):
+		var v := float(t.get("v", 0.0))
+		if v > 0.0 and (weak.is_empty() or v < float(weak.get("v", 9.0))): weak = t
+	if weak.is_empty(): return false
+	var w0 := tile_to_world((weak.pos as Vector2) + Vector2(0.5, 0.5))
+	var others: Array = []
+	for t in model.get("towns", []):
+		if t == weak or float(t.get("v", 0.0)) <= 0.0: continue
+		var q := tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5)); others.append([Vector2(q.x - w0.x, q.z - w0.z).length(), q])
+	others.sort_custom(func(a, b): return a[0] < b[0])
+	var pts: Array = [w0]
+	for k in mini(2, others.size()): pts.append(others[k][1])
+	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
+	for q in pts: lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.z)); hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.z))
+	var c := (lo + hi) * 0.5
+	_g_pitch = deg_to_rad(30.0); _g_dist = maxf((hi - lo).length() * 1.5, 1200.0) * _aspect_k()
+	var rt := Vector2(cos(_g_yaw), -sin(_g_yaw))
+	c += rt * (0.07 * 2.0 * _g_dist * tan(deg_to_rad(34.8)))
+	_g_target = Vector3(c.x, maxf(ground(c.x, c.y), 0.0), c.y)
 	return true
 
 const SUBJECT_REPORT := ["L14"]   # jobs whose report frames the subject towns with the substation that feeds them (the feeders between them are the point)
