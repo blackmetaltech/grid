@@ -206,4 +206,4 @@ func _draw_panel_body() -> void:
 				_chip(h.rect, ("−%d MW" % int(arg)) if int(arg) > 0 else "0 MW", _short(pr2) if int(arg) > 0 else "", int(b.reduceMW) == int(arg), id, arg, not lock)
 	_text(_semi(), 11, inner.position + Vector2(0, 150.0), T("C4_PEAKS2"), Color(GridTheme.TEXT, 0.7))
 	var sw: Dictionary = q.swing; var ok := bool(sw.stable)
-	_text(_mono(), 11, inner.position + Vector2(0, 168.0), ("✓ " if ok else "✗ ") + T("C4_CHK_SYNC") % _f(float(sw.peak), 0) + "   " + ("✓ " if bool(q.ok) and float(sw.peak) <= 70.0 and ok else "· ") + T("C4_CHK_70"), _good(ok))
+	_text(_mono(), 11, inner.position + Vector2(0, 168.0), ("✓ " if ok else "✗ ") + T("C4_CHK_SYNC") % _f(float(sw.peak), 0) + "   " + ("✓ " if bool(q.ok) and float(sw.peak) <= 70.0 and ok else "· ") + T("C4_CHK_70") + "   " + ("✓ " if bool(q.ok) and float(sw.peak) <= 60.0 and ok else "· ") + T("C4_CHK_60"), _good(ok))   # 1128c B27: lamp 3 is a first swing <= 60 deg (l12 peakDeltaStarDeg)
