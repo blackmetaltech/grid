@@ -142,7 +142,7 @@ static func camera(scn: String) -> Array:   # [target, yaw deg, pitch deg, dist 
 	match scn:
 		"l32": return [Vector3(40.0, 0.0, 30.0), 48.0, 19.0, 330.0]    # 11-29 class 4: from the tie end, the spurs coming towards the camera
 		"l33": return [Vector3(-90.0, 0.0, 30.0), -78.0, 15.0, 230.0]  # low along the trunk from the recloser at the head
-		"l36": return [Vector3(-40.0, 0.0, 0.0), -8.0, 24.0, 330.0]    # from the south, high: the whole feeder as the exam's diagram
+		"l36": return [Vector3(-60.0, 0.0, 0.0), -8.0, 19.0, 250.0]    # from the south: the whole feeder as the exam's diagram; 11-29 (sweep 7: "the exam shows nothing") lower and closer, left of the sheet
 		"l35": return [Vector3(30.0, 0.0, 10.0), 30.0, 22.0, 300.0]    # from the far end, the PV roofs near
 		"l34": return [Vector3(-12.0, 0.0, 0.0), -30.0, 14.0, 105.0]   # 11-28: the village comes out from behind the charts
 	return [Vector3(-20.0, 0.0, 10.0), -38.0, 17.0, 345.0]
@@ -682,6 +682,14 @@ static func fail_focus(s: Stage3D, _f: Dictionary) -> bool:
 			if pts.is_empty(): return false
 			if s.anchors.has("end") and kind == "miscoordination": pts.append(s.anchors.end)
 			FailStage.frame(s, pts, 16.0, -60.0, 70.0, 260.0, 0.8)
+			return true
+		"l36":   # 11-29 (C): the exam's feeder: the far village (its lamp at the drop the answers give) near, the lane back to the head behind it
+			var vs: Array = d.get("village", [])
+			if vs.size() < 2: return false
+			var pts: Array = []
+			for i in [vs.size() - 1, vs.size() - 2, 0]:
+				var vg: Dictionary = vs[i]; pts.append(Vector3(float(vg.cx), s.ground(float(vg.cx), float(vg.cz)), float(vg.cz)))
+			FailStage.frame(s, pts, 16.0, 60.0, 80.0, 240.0, 0.9)
 			return true
 		"l34":   # the survivor overheated and its protection tripped: the hot unit burns
 			if not bool(q.get("overheat", false)) or (d.bays as Array).size() < 2: return false

@@ -2094,6 +2094,15 @@ func fail_focus(f: Dictionary) -> bool:
 	var lv := str(model.get("level", ""))
 	if FREQ_SHED.has(lv): return _fail_freq(f)
 	if lv == "L22": return _fail_share(f)
+	if lv == "L28" and _focus_towns():   # 11-29 (C): the finale keeps its town frame (C31) and marks what failed in it: lines out of service tripped, overloaded lines hot
+		for l in model.lines:
+			var hot := float(l.get("loading", 0.0)) > 1.0
+			if bool(l.get("in_service", true)) and not hot: continue
+			var lp: Array = l.pts
+			var mid := tile_to_world((lp[lp.size() / 2] as Vector2) + Vector2(0.5, 0.5)) if lp.size() > 2 else (tile_to_world((lp[0] as Vector2) + Vector2(0.5, 0.5)) + tile_to_world((lp[lp.size() - 1] as Vector2) + Vector2(0.5, 0.5))) * 0.5
+			FailStage.mark(self, Vector3(mid.x, ground(mid.x, mid.z) + 30.0, mid.z), "hot" if hot else "trip", 10.0)
+		for t in model.towns: if float(t.get("v", 0.0)) <= 0.0: ShiftReport.set_shed_hold(true)
+		return true
 	if TOWNS_REPORT.has(lv) or SUBJECT_REPORT.has(lv) or LINE_END_FOCUS.has(lv): return false   # these keep their own report frames
 	for t in model.towns:   # shed sectors in a live town: report_focus frames the boundary (WO-17)
 		if float(t.get("v", 0.0)) > 0.0:
