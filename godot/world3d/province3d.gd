@@ -1431,10 +1431,13 @@ func _build_plant(u: Dictionary) -> void:
 	clad.set_shader_parameter("base", Color(0.46, 0.50, 0.53) if big else Color(0.58, 0.60, 0.61)); clad.set_shader_parameter("grime", _tex("rock_rough")); _lamp_mats.append(clad)
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.34, 0.33, 0.31); dark.roughness = 1.0   # 11-28b audit: the yard read as a pale untextured slab
 	dark.albedo_texture = _tex("rock_albedo"); dark.uv1_triplanar = true; dark.uv1_scale = Vector3.ONE * 0.04
-	var pad := MeshInstance3D.new(); var pbm := BoxMesh.new(); pbm.size = Vector3(300, 0.6, 210); pad.mesh = pbm; pad.position = Vector3(20, 0.3, 0); n.add_child(pad)
+	# 11-29 (sweep 7: "a small box plant on a huge empty slab"): the pad fits the plant. Coal and nuclear keep 300 x 210 m; a gas plant
+	# 200 x 140 m, its near edge where the lines end (PLANT_EDGE), sunk so its edges do not float on a slope
+	var pdx := 300.0 if big else 200.0; var pdz := 210.0 if big else 140.0; var pcx := -PLANT_EDGE + pdx * 0.5
+	var pad := MeshInstance3D.new(); var pbm := BoxMesh.new(); pbm.size = Vector3(pdx, 6.0, pdz); pad.mesh = pbm; pad.position = Vector3(pcx, 0.6 - 3.0, 0); n.add_child(pad)
 	var ym := ShaderMaterial.new(); ym.shader = load("res://world3d/shaders/yard.gdshader"); pad.material_override = ym   # 1128c: slabs, stains, tracks (the flat box went black at night)
-	for cx in [-128.0, 168.0]:   # 1128c: yard floodlights at the pad corners (the plant stood unlit at night)
-		for cz in [-102.0, 102.0]:
+	for cx in [pcx - pdx * 0.5 + 2.0, pcx + pdx * 0.5 - 2.0]:   # 1128c: yard floodlights at the pad corners (the plant stood unlit at night)
+		for cz in [-pdz * 0.5 + 3.0, pdz * 0.5 - 3.0]:
 			Kit3D.flood_mast(n, Vector3(cx, 0.6, cz), Vector3(20.0, 0.0, 0.0), quality, 28.0, "plant")
 			_night_lights.append(_beacon(n, Vector3(cx, 29.0, cz), Color(1.0, 0.8, 0.5), 1.7, 0.0055))   # the mast head as a lamp from the map camera; 11-29 (art review): softer, they blew out to white orbs
 	var hall_l := 110.0 if big else 70.0
@@ -1471,7 +1474,8 @@ func _build_plant(u: Dictionary) -> void:
 				var g := Gradient.new(); g.set_color(0, Color(0.8, 0.82, 0.86, 0.6)); g.set_color(1, Color(0.8, 0.82, 0.86, 0.0)); var gt := GradientTexture1D.new(); gt.gradient = g; sm2.color_ramp = gt
 				win.add_child(steam)   # the steam stops with the unit
 		var heap := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 3.0; hc.bottom_radius = 36.0; hc.height = 20.0; hc.radial_segments = 24; heap.mesh = hc   # 1128c: a pile, not a flat black disc on the new yard
-		var coal := Assets3D.pbr("gravel", Color(0.30, 0.29, 0.29), 0.9); coal.uv1_triplanar = true; coal.uv1_scale = Vector3.ONE * 0.15; heap.material_override = coal   # 11-29 (C28): a lumpy dark-grey pile; the flat near-black read as a hole in the yard at night; heap.position = Vector3(-40, 10, -75); n.add_child(heap)
+		var coal := Assets3D.pbr("gravel", Color(0.30, 0.29, 0.29), 0.9); coal.uv1_triplanar = true; coal.uv1_scale = Vector3.ONE * 0.15; heap.material_override = coal   # 11-29 (C28): a lumpy dark-grey pile; the flat near-black read as a hole in the yard at night
+		heap.position = Vector3(-40, 10, -75); n.add_child(heap)   # 11-29: these two statements sat inside the comment above, so the pile was never added
 	else:
 		for k in 2:   # heat-recovery boilers and their stacks
 			var hr := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(18, 30, 26); hr.mesh = hb; hr.material_override = clad; hr.position = Vector3(hall_l * 0.5 + 14.0, 15, -18.0 + 36.0 * k); n.add_child(hr)
@@ -1479,7 +1483,36 @@ func _build_plant(u: Dictionary) -> void:
 			st.position = Vector3(hall_l * 0.5 + 30.0, 31, -18.0 + 36.0 * k); n.add_child(st)
 			if quality != "low": win.add_child(_smoke(Vector3(hall_l * 0.5 + 30.0, 63.0, -18.0 + 36.0 * k)))
 			_warn.append(_beacon(n, Vector3(hall_l * 0.5 + 30.0, 64.5, -18.0 + 36.0 * k), Color(1.0, 0.1, 0.06), 2.2, 0.006))
+		_gas_yard(n, pcx, pdx, pdz)
 	_unit_lights.append([str(u.id), win, lit])
+
+## 11-29 (sweep 7, class 5): a gas plant's yard is a working site: the step-up switchyard on the line side, the gas receiving station and
+## two fuel tanks, the admin block and a workshop (CC0 Kenney kit), a fence with a gate, lamp posts along the internal road, cars and a van.
+func _gas_yard(n: Node3D, pcx: float, pdx: float, pdz: float) -> void:
+	var im := Look3D.industry_mat(Color(0.80, 0.82, 0.84))
+	var steel := StandardMaterial3D.new(); steel.vertex_color_use_as_albedo = true; steel.roughness = 0.5; steel.metallic = 0.3
+	var x0 := pcx - pdx * 0.5
+	for k in 2:   # generator step-up transformers and the gantry the lines land on
+		var t := MeshInstance3D.new(); t.mesh = Props3D.transformer(); t.material_override = steel; t.scale = Vector3.ONE * 1.6; t.position = Vector3(x0 + 34.0, 0.6, -14.0 + 28.0 * k); n.add_child(t)
+	var g := MeshInstance3D.new(); g.mesh = Props3D.gantry(); g.material_override = steel; g.scale = Vector3.ONE * 1.4; g.position = Vector3(x0 + 12.0, 0.6, 0); n.add_child(g)
+	_yard_kit_at(n, Vector3(x0 + 22.0, 0.6, 0), steel)
+	Assets3D.industry(n, "building-e", Vector3(x0 + 70.0, 0.6, pdz * 0.5 - 24.0), PI, Vector3(13.0, 9.0, 13.0), im)   # admin and control
+	Assets3D.industry(n, "building-h", Vector3(pcx + 40.0, 0.6, pdz * 0.5 - 20.0), PI, Vector3(16.0, 12.0, 16.0), im)   # workshop
+	for k in 2:
+		Assets3D.industry(n, "detail-tank-large", Vector3(pcx + 30.0 + 20.0 * k, 0.6, -pdz * 0.5 + 18.0), 0.0, Vector3(9.0, 8.0, 9.0), im)
+	for k in 3:
+		Assets3D.industry(n, "detail-tank", Vector3(x0 + 64.0 + 9.0 * k, 0.6, -pdz * 0.5 + 14.0), PI * 0.5, Vector3(7.0, 7.0, 7.0), im)   # gas receiving: filters and heaters
+	Kit3D.fence(n, Rect2(x0 + 1.0, -pdz * 0.5 + 1.0, pdx - 2.0, pdz - 2.0), func(_x, _z): return 0.6, [Vector2(x0 + 100.0, pdz * 0.5 - 1.0)])
+	for k in 5: Kit3D.street_lamp(n, Vector3(x0 + 50.0 + 28.0 * k, 0.6, pdz * 0.5 - 40.0), PI, quality, "plant", 8.0)
+	Assets3D.car(n, Vector3(x0 + 84.0, 0.6, pdz * 0.5 - 8.0), PI * 0.5, quality)
+	Assets3D.car(n, Vector3(x0 + 90.0, 0.6, pdz * 0.5 - 8.0), PI * 0.5, quality)
+	Kit3D.van(n, Vector3(pcx + 22.0, 0.6, pdz * 0.5 - 30.0), 0.0)
+	Assets3D.strip(n, func(_x, _z): return 0.6, Vector2(x0 + 100.0, pdz * 0.5 - 4.0), Vector2(x0 + 100.0, -pdz * 0.5 + 30.0), 7.0, "asphalt", Color(0.7, 0.7, 0.7), "PlantRoad")
+
+## The breaker bays and busbars of a yard (_yard_kit) at `at` inside `parent`.
+func _yard_kit_at(parent: Node3D, at: Vector3, steel: Material) -> void:
+	var y := Node3D.new(); y.position = at; parent.add_child(y)
+	_yard_kit(y, steel)
 
 static var _ct_mesh: ArrayMesh
 ## A hyperbolic cooling tower, 115 m tall, as a lathe: r(y) = r_throat * sqrt(1 + ((y - y_throat) / c)^2).
@@ -2024,6 +2057,7 @@ func fail_focus(f: Dictionary) -> bool:
 	if bool(f.get("won", true)): return false
 	var lv := str(model.get("level", ""))
 	if FREQ_SHED.has(lv): return _fail_freq(f)
+	if lv == "L22": return _fail_share(f)
 	if TOWNS_REPORT.has(lv) or SUBJECT_REPORT.has(lv) or LINE_END_FOCUS.has(lv): return false   # these keep their own report frames
 	for t in model.towns:   # shed sectors in a live town: report_focus frames the boundary (WO-17)
 		if float(t.get("v", 0.0)) > 0.0:
@@ -2135,6 +2169,20 @@ func _fail_freq(f: Dictionary) -> bool:
 	var far := pts[pts.size() - 1] as Vector3
 	FailStage.frame(self, pts, 21.0, (FailStage.yaw_towards(far, pc) + 10.0) if pts.size() > 1 else NAN, 700.0 * ps, 6000.0, 0.8)   # from beyond the dark wedge towards the plant: the wedge near, the tripped plant behind it
 	ShiftReport.set_shed_hold(true)
+	return true
+
+## WO-22 (exam): the droops set the wrong share of the step: both machines in one frame, a heat glow on the hall of G1 (the unit the
+## task is about, which took more or less than its 60 %), from the side so both halls and their stacks read.
+func _fail_share(_f: Dictionary) -> bool:
+	var pts: Array = []; var first := Vector3.INF
+	for u in model.get("units", []):
+		if not (str(u.kind) in ["coal", "gas", "biomass", "nuclear", "diesel"]): continue
+		var po := _plant_pose(u); var o: Vector3 = po.origin
+		var pc := Vector3(o.x, ground(o.x, o.z), o.z); pts.append(pc)
+		if first == Vector3.INF: first = pc + Vector3(0, 30.0 * float(po.scale), 0)
+	if pts.is_empty(): return false
+	FailStage.mark(self, first, "hot", 5.0)
+	FailStage.frame(self, pts, 20.0, NAN, 650.0, 4000.0, 0.7)
 	return true
 
 ## Darken the first k sectors of each town in _rep_shed in the current model (presentation while the report is open).
