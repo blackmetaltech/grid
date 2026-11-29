@@ -2100,12 +2100,17 @@ func _fail_generic(_f: Dictionary) -> bool:
 			var q := tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5)); var dd := Vector2(q.x - d0.x, q.z - d0.z).length()
 			if dd < bd: bd = dd; best = t
 		if not best.is_empty(): pts.append(tile_to_world((best.pos as Vector2) + Vector2(0.5, 0.5)))
+	if not pts.is_empty():   # 11-29: a town the failure starved (under 0.95 pu) is the payoff: weight it so the frame leans to it, not to the line's far end
+		for t in live:
+			if float(t.v) < 0.95:
+				var tp := tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5))
+				pts.append(tp); pts.append(tp)
 	if pts.is_empty():
 		var low := {}
 		for t in live: if low.is_empty() or float(t.v) < float(low.v): low = t
 		if low.is_empty() or float(low.v) >= 0.95: return false
 		pts.append(tile_to_world((low.pos as Vector2) + Vector2(0.5, 0.5)))
-	FailStage.frame(self, pts, 27.0 if not REPORT_HOUR.has(lvl) else 18.0, NAN, 700.0 if not REPORT_HOUR.has(lvl) else 260.0, 9000.0, 0.7)
+	FailStage.frame(self, pts, 19.0, NAN, 420.0, 9000.0, 0.9)   # 11-29 (sweep 7: map height, a tiny subject): lower, closer, the subject fills more of the free view
 	if REPORT_YAW.has(lvl): _g_yaw += deg_to_rad(float(REPORT_YAW[lvl]))
 	if not dead.is_empty(): ShiftReport.set_shed_hold(true)
 	return true

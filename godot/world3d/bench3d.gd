@@ -968,7 +968,9 @@ func fail_focus(f: Dictionary) -> bool:
 	var pts: Array = [Vector3(_ph.x, ground(_ph.x, _ph.z), _ph.z), hc]   # the machine and the village it failed, weighed equally
 	if kind == "machine":   # the opening's angle from the south bank (computed frames looked over the gorge edge), a little higher and further
 		_g_target = Vector3(_ph.x + 20.0, 0.0, _ph.z - 12.0); _g_yaw = deg_to_rad(14.0); _g_pitch = deg_to_rad(13.0); _g_dist = 104.0; _clamp_goal()
-	else: FailStage.frame(self, pts, 15.0, -64.0, 120.0, 320.0, 0.85)
+	else:   # 11-29 (sweep 7: a red line over dark fields, the town a speck at its end): from behind the starved town, back along the hot line to the machine
+		pts.append(hc)
+		FailStage.frame(self, pts, 12.0, FailStage.yaw_towards(hc, pts[0]) + 22.0, 100.0, 300.0, 1.05)
 	return true
 
 func reset_camera() -> void:
