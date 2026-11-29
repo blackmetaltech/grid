@@ -161,3 +161,12 @@ one helper at a time; look6 only.
 - Low tier and 4K not re-measured in 1128c.
 - Every command needs `timeout`; the GPU lock `flock -w 120`. A bash call once hung 70 minutes.
 - Do not edit game scripts while a sweep runs: each window loads them fresh (one window caught a parse error).
+
+## 11-29 later (Ingrid, look6 class 1 and 2)
+- Class 1 at the root: one night palette in Look3D.grade and the three _sky_at functions (moon key, slate ambient 0.5, lighter horizon); water keeps a little sky tone at night; unpowered house materials dim to 0.40/0.43/0.54.
+- Root bug found: Kit3D.flood_mast and the car headlight set their spot transforms in world space, so pools landed on open ground. Fixed with local transforms.
+- Class 2: godot/world3d/fail_stage.gd (FailStage). facts() reads the engine state once; each place's fail_focus() picks points, frame() aims, mark() adds burn/trip/vent/hot/arc/ghost. Covered: bay (WO-01..03), bench (WO-04, WO-06), WO-10, province freq shed (WO-19..21), province generic (lines and dead towns), WO-24..27, ch8 (WO-31..35). Not covered by their own focus: WO-11, WO-12, WO-13, WO-22, WO-36 (exam), WO-28 uses the older town focus.
+- Benchmark (Sigrid, art director), WO-23 = 7: WO-19 result 7 (r3); WO-01 result 6.5 (r3); WO-24 result 6 (r3), changed since (dimmed homes, source yard whole), not re-scored.
+- Sweep 7 is result frames only (37 jobs, one shot each); open and mid were not re-shot. Sheets in sweep7/.
+- make test: 1669 passed (the wiki chapter 6 page was stale: regenerated in its own commit).
+- Not done: hand play with the mouse on chapters 2-8, low-tier fps on WO-16 and WO-19, class 5 yard dressing (WO-22, WO-24 plant halls, WO-26), the medium and low bugs (B18, B27, B37, C26, P01, C22, C36, C37 all still open).

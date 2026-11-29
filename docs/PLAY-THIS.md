@@ -18,6 +18,14 @@ Other ways to start:
 - `make run LOW=1` is the low tier on the integrated GPU.
 - `make run CLASSIC=1` is the classic 2D look.
 
+## New today (11-29, later: night and failure reports)
+- Nights are moonlit, not navy: a lit place stands out, a dark one reads dark. Unpowered homes sit darker than the ground.
+- A failed report now goes to what failed and shows it: smoke and fire where a fault struck, a red lamp on a breaker that opened, steam from a unit that tripped (WO-19), a dark wedge of shed homes, the burnt neutral span on WO-10.
+- WO-24: the report looks up the feeder from the lit source yard: R1's red lamp, the dark homes, the fire at F2.
+- Bench village and WO-10 street: house models instead of white boxes.
+- WO-07 and WO-08 are no longer one picture: their reports stand at 17:00 and at midday, from opposite ends of the mill line.
+- Still rough (sweep 7, result frames only): 2 of 37 jobs at 7 or more (WO-19, WO-23). See docs/look2/audit-1128c/sweep7/ and NOTES.
+
 ## New today (11-29, the look on every scene family)
 - Trees: whole CC0 trees (trunk, branches, crowns) everywhere, close up and far. No leaves hanging in the air.
 - Houses: the island hamlet, the chapter 8 villages and the WO-27 estate are now proper house models with lit windows. WO-26 has a city block skyline and real cooling towers.
