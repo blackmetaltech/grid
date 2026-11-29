@@ -170,3 +170,26 @@ one helper at a time; look6 only.
 - Sweep 7 is result frames only (37 jobs, one shot each); open and mid were not re-shot. Sheets in sweep7/.
 - make test: 1669 passed (the wiki chapter 6 page was stale: regenerated in its own commit).
 - Not done: hand play with the mouse on chapters 2-8, low-tier fps on WO-16 and WO-19, class 5 yard dressing (WO-22, WO-24 plant halls, WO-26), the medium and low bugs (B18, B27, B37, C26, P01, C22, C36, C37 all still open).
+
+## 11-29 third pass (Ingrid, items A-H)
+- A: Kenney City Kit (Industrial) 2.0, CC0, recorded in docs/ASSETS.md; eleven models re-exported by tools/blender/kfix.py for the winding contract. Industry shader (shaders/industry.gdshader, Look3D.industry_mat). Mill for WO-07/08 (sheds, boiler house, silos, chimneys, motor yard, cap-bank pad with racks per step, 11 kV spur); WO-11 waterworks; gas plant pad fitted and dressed (WO-22, and every gas plant); WO-26 plant buildings on yards; WO-24 switch house.
+- B: WO-02/03 (bay), WO-06 (bench), province generic frame lower; WO-20 solar farm at dusk (18:30), WO-21 noon from the town with trip marks over roofs, WO-19 night unchanged. WO-05, 14, 17, 18, 28, 29 were not reframed: sweep 8 still scores them 4-5 for camera height.
+- C: fail_focus for WO-11, 12, 13 (stage3d), 22 (_fail_share), 26 (diagonal frame), 28 (towns plus marks on tripped and hot lines), 36 (ch8). WO-25 relies on the older focus.
+- D (helper, Kofi): freqInPlay(spec); dial on P0, WO-19..22, WO-28 only; dial_truth test. C38 in BUGS.
+- E: B27, B37, C26, C36, C37 fixed by Kofi with tests; B18 not reproduced; P01 closed with evidence; C22 scored. C36/C37 not seen on a GPU screen.
+- F: low tier 1080p iGPU. L16 21.7 -> 18.3 ms (incremental sky). L19 21.5 ms, not fixed: a fixed GPU pass, needs a profiler (D11).
+- G: sweep 8, 118 frames, sheets in sweep8/; art director mean 5.04, 1 of 37 at 7 (WO-23). Table in AUDIT.
+- H: hand play with the mouse, WO-05, 09, 12, 16, 20, 24, 31, all passed; log in playtest/PLAYTEST.md. Fixed from it: WO-12 panel star line, WO-20 lesson wording. Open: D06 (WO-09 wire click), D08-D10, D12, D13.
+
+### Next (in order)
+1. Make the failed state visible in the report picture (cause 2): shed towns plainly dark, tripped rooftop PV dark, corridor span down, sagging hamlet dim. This is the teaching gap.
+2. Render bugs D13 (L19 black wedge, L26 smoke balls and floating mark, L07/08 top blob, L20 tower light, jobs-list header clip, Career truncation).
+3. Sink and texture the slabs under the kit buildings (WO-07/08 first).
+4. Camera height on the 17 jobs in cause 1; WO-12 and WO-02 report cameras.
+5. D06 WO-09 wire click; D11 low-tier profiler.
+
+### Manager's short list after sweep 8 (done 11-29, shots in fixes/)
+1. Province line-failure frame looks across the failed line (both ends in frame), pitch 24, fill 0.62; overload glow thinner (no bloom bar). Checked WO-18, WO-16, P0. Not reshot: WO-14 (SUBJECT_REPORT), WO-17 (shed-sector frame), WO-28 (town frame): they do not use the generic frame; only the thinner glow reaches them. There is no DoF in the game; the "blur" was the glow's bloom.
+2. Mill works on level ground (GenField flattens the works site); fence with a gate on the access road; grass bank helper (_berm) at works and plant pads. Not done: WO-26 (stage ch7), WO-35 (ch8), WO-03 (bay) pads are other scenes and were not touched; P0/WO-19-21 plant pads already sit on GenField flats (the berm is a safety net).
+3. WO-12 report frames the powerhouse and the tripped circuit; WO-02 frames the worst hamlet.
+4. Jobs list "more" cue: solid band and a longer fade; the Chapter 2 header no longer reads as cut.

@@ -85,4 +85,9 @@ Severity: high = blocks play, wrong result, crash, data loss. med = visible glit
 | D11 | low tier | L19 1080p iGPU: 21.5 ms frame (GPU 19.3 ms), about 46 fps; not pixel-bound (scale 0.7..1.0 same), every switchable cost off leaves 16.6 ms. L16 improved 21.7 to 18.3 ms by the incremental sky. | med | 7543685 message | open: needs a GPU profiler |
 | D12 | WO-17 | Report says "At 15:00" but the report scene is night. | low | sweep8/L17-3result | open |
 | D13 | several | Art-director render bugs from sweep 8: dark blob top of L07/L08 results; black wedge on L19 slab; light blowing out L20 cooling tower inside; opaque grey smoke balls and a floating trip mark on L26; near-plane black object L24 open; white rectangles across L20 result; floating lines by L03 school; DoF tree blocking L08 result; Chapter 2 header clipped under "more" in the jobs list; Career help line truncated. | med | AUDIT sweep 8 section | open |
+| D14 | WO-16, WO-18, P0 | Line-failure report: a fat bloomed red bar, one end of the line off frame. | med | sweep8 L16/L18 | fixed 1ebe87b (fixes/L16, L18, P0) |
+| D15 | WO-07/08 | Mill on a raised grey table downhill. | med | sweep8 L07 | fixed c30dc9b: terrain flattened under the works, fence, gate (fixes/L07) |
+| D16 | WO-12, WO-02 | Report cameras too far (powerhouse a speck; whole island). | med | sweep8 L12/L02 | fixed 32d619a (fixes/L12, L02) |
+| D17 | Jobs list | Chapter 2 header half cut under "more". | low | sweep8 TITLE-2jobs | fixed 04b21b9 (fixes/TITLE-2jobs) |
+| D18 | flows | text_flow ran 6792 checks, under its recorded minimum 6919 (first full run after C38). Likely cause: the dial is hidden on 30 jobs, about 120 screen instances; not proven. Floor not lowered. | med | flows log 11-29 | open: manager to rule |
 
