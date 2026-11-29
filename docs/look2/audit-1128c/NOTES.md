@@ -296,5 +296,13 @@ Manager on the WO-01 shot: one static picture for four steps, unexplained bars, 
 6. Keys and pad (done): primer_keys.gd. Right / Page Down / Enter (nothing focused) next, Left / Page Up back, Up to the demo's first
    control; pad RB / LB, D-pad, A, B (with the pad on). Keyboard mode has no button focus by the shell's rule; sliders and chips take it.
    primer_flow tests both.
+7. Reviews (done). Art director on the reshot sheets: 7/10 (was 6/10). Her findings fixed in a3a968c: dimmed demo controls instead
+   of an empty band before the demo step, fault feed in current teal, red only for faults, Ferranti curve in voltage with its band,
+   alternatives solid at half strength instead of dashed (dash is limits only), water grey-blue, merit demo keeps the card's bars,
+   inertia step one has its axes, instructions out of the plots. Not re-scored after the fixes. Educator on the changed cards: fixed in
+   90048e1 (reactive power is energy in and back out each cycle; motor_start no longer names the starter, the WO-11 coach asks for the
+   dip first; AVR defined in the WO-12 brief; inner voltage E' matches the card; the relay watches the current; governor, SVC,
+   apparent power and capacitance reworded; active power named). Term test now also scans the card steps (37 terms). 36 sheets
+   reshot after both (68a97b5).
 Remaining: labels against lines in the layout test (old item 3); faint future parts (4); symbol set (5); watch the owner on the six
 cards before WO-01 (8). Not checked: touch on the cards, the classic look of the cards.

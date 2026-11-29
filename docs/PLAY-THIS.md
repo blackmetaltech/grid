@@ -24,7 +24,8 @@ Other ways to start:
 - The live demo on a card's last step is the same drawing the steps built, at the same size, now moved by the control (the cable gets longer and thinner, the arrows of the phasor turn, the triangle shrinks with each capacitor step).
 - The reactive power card starts with a full picture: supply, motor, its field coil and the pump it turns.
 - Star and delta: line voltage and phase voltage are drawn first; motor starting is now its own card before WO-11.
-- Words before their card: the WO-05 lesson no longer uses √3 or power factor, the WO-09 brief says "a fault" (three phases come at WO-10), "relay" is named on the first card, "feeder" on the junction card, and WO-12 and WO-30 no longer use words from later cards. A test now checks this for 30 terms.
+- Words before their card: the WO-05 lesson no longer uses √3 or power factor, the WO-09 brief says "a fault" (three phases come at WO-10), "relay" is named on the first card, "feeder" on the junction card, and WO-12 and WO-30 no longer use words from later cards. A test now checks this for 37 terms, in the job texts and on the cards.
+- Looked at again: the art director scored the cards 7/10 (6/10 before) and her notes are fixed; an educator read the changed cards and her notes are fixed.
 - Keys on the cards: Right / Page Down / Enter for Next, Left / Page Up for Back, Up to reach the demo's slider or chips, Esc to skip. Pad: RB / LB step, D-pad and A work the demo, B skips (with the pad on).
 
 Try in ten minutes: `make run SAVE=fresh`, take the night shift, step through the cards before WO-01 with the Right arrow, press Up on the cable card and move the slider with the arrows. `make run LEVEL=L07` shows the phasor and capacitor demos; `LEVEL=L11` the new star/delta and motor cards.
