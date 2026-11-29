@@ -950,6 +950,14 @@ func fail_focus(f: Dictionary) -> bool:
 		all.append(p3)
 		if home_brightness(model, int(h.ti), int(h.k)) < 0.98 or not home_warm(model, int(h.ti)): pts.append(p3)
 	if pts.is_empty(): pts = all
+	if str(model.get("level", "")) == "L02":   # sweep 8 (manager): most homes miss the limit a little, so the frame took the whole island; keep the hamlet that sagged most
+		var worst_ti := -1; var wb := INF
+		for h in _homes:
+			var hb := home_brightness(model, int(h.ti), int(h.k))
+			if hb < wb: wb = hb; worst_ti = int(h.ti)
+		var sag: Array = []
+		for h in _homes: if int(h.ti) == worst_ti: sag.append((h.light as Node3D).get_parent().global_position)
+		if not sag.is_empty(): pts = sag
 	if not _porch.is_empty(): pts.append((_porch.light as Node3D).get_parent().global_position)
 	elif str(model.get("level", "")) == "L01":   # art round 3: the hut never placed stands as a pale outline on the nearest beach peg (off the report frame: framing it too pushed the hamlet to a speck; seen on Look around)
 		var hp: Vector2 = WorldModel.l01_hut_pos(120.0) + Vector2(0.5, 0.5)

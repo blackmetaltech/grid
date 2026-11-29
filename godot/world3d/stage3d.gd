@@ -917,10 +917,13 @@ func _fail_l11(f: Dictionary) -> bool:
 func _fail_l12(f: Dictionary) -> bool:
 	if bool(f.get("won", true)) or q.is_empty(): return false
 	var pts: Array = []
-	for k in ["plant", "line", "city"]: if anchors.has(k): pts.append(anchors[k])
+	for k in ["plant", "line"]: if anchors.has(k): pts.append(anchors[k])   # sweep 8 (manager): the city made the powerhouse a speck; the plant and the tripped circuit fill the frame
 	if anchors.has("line"): FailStage.mark(self, anchors.line, "trip", 2.5)
 	if anchors.has("plant") and not bool((q.swing as Dictionary).get("stable", true)): FailStage.mark(self, anchors.plant + Vector3(0, 6.0, 0), "vent", 2.0)
-	FailStage.frame(self, pts, 16.0, NAN, 160.0, 900.0, 0.8)
+	if anchors.has("plant"):   # weighted: the powerhouse is the subject, the tripped span beside it
+		for _w in 3: pts.append(anchors.plant)
+	var yaw := FailStage.yaw_towards(anchors.plant, anchors.line) + 80.0 if anchors.has("plant") and anchors.has("line") else NAN
+	FailStage.frame(self, pts, 18.0, yaw, 60.0, 320.0, 0.6)
 	return true
 
 ## WO-13 (exam): the predictions missed; the machine and its exciter are what the phasors describe. Frame them close, the field glowing at
