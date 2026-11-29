@@ -71,6 +71,7 @@ var _g_target := Vector3.ZERO
 var _g_yaw := 0.0
 var _g_pitch := deg_to_rad(38.0)
 var _g_dist := 3000.0
+const LOW_SCALE := 0.8   # the low tier's 3D render scale (FSR 1 up to the window); CB_SCALE3D overrides it for measurement
 const PITCH_MIN := deg_to_rad(8.0)
 const PITCH_MAX := deg_to_rad(84.0)
 const DIST_MIN := 60.0
@@ -135,7 +136,7 @@ func _make_env() -> void:
 	env.glow_enabled = quality != "low"
 	if quality == "low":   # integrated GPUs: ambient from a fixed colour set by the clock (no sky radiance updates), no reflections
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-		env.sky.process_mode = Sky.PROCESS_MODE_QUALITY; env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL; env.sky.radiance_size = Sky.RADIANCE_SIZE_32   # 11-29: QUALITY redid the whole radiance map at every clock change (about 0.5 ms on the iGPU), and low uses neither sky ambient nor reflections
 	env.glow_intensity = 0.7; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true
@@ -182,7 +183,7 @@ func _make_env() -> void:
 		get_viewport().msaa_3d = Viewport.MSAA_2X
 		get_viewport().use_taa = true
 	else:   # low: the 3D view renders at 60 % and is scaled up; the UI stays at full resolution
-		get_viewport().scaling_3d_scale = 0.8   # 11-28: was 0.6; at 0.6 the conductors were sub-pixel and striped; the iGPU has the headroom (L16 11 ms at 0.6)
+		get_viewport().scaling_3d_scale = float(OS.get_environment("CB_SCALE3D")) if OS.has_environment("CB_SCALE3D") else LOW_SCALE   # 11-28: was 0.6; at 0.6 the conductors were sub-pixel and striped
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; get_viewport().fsr_sharpness = 0.35   # FSR 1 upscale with sharpening, not a bilinear blur
 		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA   # 11-28 (Sigrid): with no AA the lattice towers and thin lines aliased into zebra stripes on the closer chapter 5-6 cameras
 
@@ -1242,6 +1243,7 @@ func _smoke(at: Vector3) -> GPUParticles3D:
 	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.albedo_texture = _soft_dot(); q.material = m
 	p.draw_pass_1 = q
+	if _perf_off.has("smoke"): p.emitting = false; p.visible = false
 	return p
 
 var _dot: Texture2D
