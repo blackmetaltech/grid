@@ -210,6 +210,15 @@ func _to_local(wp: Vector2, wv = null) -> Vector2:
 	if wv == null: wv = app.get("grid_world")
 	return get_global_transform_with_canvas().affine_inverse() * ((wv as Control).get_global_transform_with_canvas() * wp)
 
+## The instrument cluster (clock, gauges) is an obstacle for the chips: a chip anchored behind it steps aside (1128c C36: WO-23 'T1, T2: Z = ...' sat behind the clock).
+func _pin_obstacles() -> void:
+	var ch = app.get("chrome") if app != null else null
+	var ins = ch.get("instruments") if ch != null else null
+	if ins == null or not (ins as Control).visible or (ins as Control).size.x < 8.0: return
+	var r: Rect2 = ins.cluster_rect()
+	var to_local := get_global_transform_with_canvas().affine_inverse()
+	_pins.append(Rect2(to_local * r.position, r.size).grow(2.0))
+
 func _pins_hit(r: Rect2) -> bool:
 	for c in _pins: if (c as Rect2).grow(4.0).intersects(r): return true
 	return false
@@ -349,6 +358,7 @@ func _draw() -> void:
 	if panel.size.x < 1.0: layout()   # the first layout came before the chrome was built
 	if _look3():   # the 3D place is the stage: charts and the panel stay, in glass
 		_pins.clear(); _top_y = TOP
+		_pin_obstacles()
 		if not GridTheme.charts_folded or _exam_sheet(): _draw_stage()   # 11-28b: V folds the charts away
 		_draw_panel()
 		return
