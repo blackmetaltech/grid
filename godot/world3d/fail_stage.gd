@@ -78,6 +78,14 @@ static func mark(pl: Node3D, at: Vector3, kind: String, size := 1.0) -> Node3D:
 			_smoke(m, size * 1.3, Color(0.86, 0.88, 0.92, 0.55), 0.0)
 			var b2 := MeshInstance3D.new(); var bs2 := SphereMesh.new(); bs2.radius = 0.9 * size; bs2.height = 1.8 * size; b2.mesh = bs2
 			b2.material_override = _unshaded(Color(1.0, 0.12, 0.08), 8.0); b2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(b2)
+		"ghost":   # what the job asked for and was never built: a pale outline where it would stand (WO-01's battery hut on its peg)
+			var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gm.albedo_color = Color(0.75, 0.88, 1.0, 0.22); gm.emission_enabled = true; gm.emission = Color(0.6, 0.8, 1.0); gm.emission_energy_multiplier = 0.6; gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			for spec in [[Vector3(4.2, 2.6, 3.0), Vector3(0, 1.3, 0)], [Vector3(4.6, 0.2, 3.4), Vector3(0, 2.7, 0)]]:
+				var g := MeshInstance3D.new(); var gb := BoxMesh.new(); gb.size = (spec[0] as Vector3) * size; g.mesh = gb; g.material_override = gm
+				g.position = (spec[1] as Vector3) * size; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(g)
+			var peg := MeshInstance3D.new(); var pc := CylinderMesh.new(); pc.top_radius = 0.12 * size; pc.bottom_radius = 0.12 * size; pc.height = 4.5 * size; peg.mesh = pc
+			peg.material_override = _unshaded(Color(1.0, 0.75, 0.3), 3.0); peg.position = Vector3(2.6 * size, 2.25 * size, 1.9 * size); m.add_child(peg)
 		"hot":
 			_ember(m, size, Color(1.0, 0.3, 0.08), 4.0, low)
 			_smoke(m, size * 0.6, Color(0.12, 0.11, 0.11, 0.35), 0.03)

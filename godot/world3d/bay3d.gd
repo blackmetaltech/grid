@@ -951,6 +951,10 @@ func fail_focus(f: Dictionary) -> bool:
 		if home_brightness(model, int(h.ti), int(h.k)) < 0.98 or not home_warm(model, int(h.ti)): pts.append(p3)
 	if pts.is_empty(): pts = all
 	if not _porch.is_empty(): pts.append((_porch.light as Node3D).get_parent().global_position)
+	elif str(model.get("level", "")) == "L01":   # art round 3: the hut never placed stands as a pale outline on the nearest beach peg (off the report frame: framing it too pushed the hamlet to a speck; seen on Look around)
+		var hp: Vector2 = WorldModel.l01_hut_pos(120.0) + Vector2(0.5, 0.5)
+		var gx := hp.x * tm; var gz := hp.y * tm
+		FailStage.mark(self, Vector3(gx, ground(gx, gz) - 0.1, gz), "ghost", _bs() * 1.7)
 	var c := Vector3.ZERO
 	for p in pts: c += p
 	c /= float(pts.size())

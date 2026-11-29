@@ -820,8 +820,9 @@ static func fail_focus(s: Stage3D, f: Dictionary) -> bool:
 				for hp in d.sec_houses[k]: pts.append(hp)
 			if int(bad.get("dark_from", 9)) > 0:   # one lit house before the dark ones: the boundary
 				pts.append((d.sec_houses[int(bad.dark_from) - 1] as Array)[2])
-			if s.anchors.has("source"): pts = [s.anchors.source, fp.position]   # art round 2: compose source-to-fault only, so the lit head sits near left and the dark track runs to the fire
-			FailStage.frame(s, pts, 15.0, -62.0, 90.0, 220.0, 0.82)   # along the feeder from its head, on the homes' side: the tripped relay near, the cut homes along the track, the fault behind
+			if s.anchors.has("source"): pts = [s.anchors.source, s.anchors.source.lerp(fp.position, 0.4), fp.position]   # art round 2: compose source-to-fault only, so the lit head sits near left and the dark track runs to the fire
+			FailStage.frame(s, pts, 10.0, -60.0, 80.0, 165.0, 0.95)   # along the feeder from its head, on the homes' side: the tripped relay near, the cut homes along the track, the fault behind
+			if s.anchors.has("source"): s._g_target += Vector3(s.anchors.source.x - fp.position.x, 0.0, s.anchors.source.z - fp.position.z).normalized() * 22.0; s._clamp_goal()   # the report sheet pushes the view right: keep the source yard whole
 			return true
 		"l25":   # the plant slipped a pole: its breaker opened late, the unit tripped out of step
 			if not bool(d.get("rev", false)): return false
