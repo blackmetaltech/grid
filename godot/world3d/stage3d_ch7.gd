@@ -530,6 +530,10 @@ static func _dress_l24(s: Stage3D) -> void:
 	var wb := s._box(hut, Vector3(0.0, 0.3, 1.82), Vector3(2.6, 0.9, 0.06), wm, "Window"); wb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Kit3D._reg(null, wm, 0.0, 5.0, "site")
 	Kit3D.flood_mast(s._root, Vector3(sx - 9.0, s.ground(sx - 9.0, sz + 6.5), sz + 6.5), Vector3(sx, s.ground(sx, sz), sz), s.quality, 9.0, "site", 12.0)
+	# 11-29 (class 5): the source yard is a working site: the switch house beside it (CC0 kit, lit while the source is on) and the crew's van
+	var sim := Look3D.industry_mat(Color(0.78, 0.76, 0.72)); d["src_ind"] = sim
+	Assets3D.industry(s._root, "building-h", Vector3(sx - 4.0, s.ground(sx - 4.0, sz - 16.0) - 0.1, sz - 16.0), 0.0, Vector3(6.0, 6.0, 6.0), sim)
+	Kit3D.van(s._root, Vector3(sx + 14.0, s.ground(sx + 14.0, sz + 9.0) + 0.05, sz + 9.0), 1.2)
 	s.anchors["source"] = Vector3(sx, s.ground(sx, sz), sz)
 	for k in 4:   # the pads: gravel, chain-link with a gate on the track side, a utility box
 		var kn: Node3D = d.kiosk[k].node
@@ -602,10 +606,17 @@ static func _build_l26(s: Stage3D) -> void:
 	for id in PLANTS:
 		var sd: Array = spec[id]; var p: Vector3 = sd[0]
 		var n := Node3D.new(); n.name = "Plant_" + id; n.position = Vector3(p.x, s.ground(p.x, p.z), p.z); s._root.add_child(n)
-		var w := 16.0 if id != "ocgt" else 9.0; var dd := 12.0; var h := 14.0 if id.begins_with("coal") else 9.0
-		s._box(n, Vector3(0, h * 0.5, 0), Vector3(w, h, dd), s._clad_mat(Color(0.58, 0.60, 0.60), 0.9, 7.5), "Hall")
+		var h := 14.0 if id.begins_with("coal") else 9.0
 		var wm := s._emit_mat(Color(1.0, 0.85, 0.55), 0.0); wm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		for k in 4: s._box(n, Vector3(-w * 0.35 + w * 0.23 * float(k), h * 0.6, dd * 0.5 + 0.05), Vector3(2.0, 2.4, 0.1), wm, "Window")
+		# 11-29 (sweep 7: "plant halls still boxes"): each plant is a CC0 Kenney industrial building on its own fenced gravel yard with its
+		# step-up transformer; its glass is lit while the engine dispatches it (_plant_set). The stacks and steam stay as they were.
+		var im := Look3D.industry_mat(Color(0.80, 0.82, 0.83)); im.set_shader_parameter("lit", 0.0)
+		var kit: Array = {"coalsub": ["building-l", Vector3(9.0, 8.0, 9.0)], "coalsc": ["building-r", Vector3(8.0, 11.0, 11.0)], "ccgt": ["building-c", Vector3(9.0, 7.0, 7.0)], "ocgt": ["building-h", Vector3(8.0, 9.0, 8.0)]}[id]
+		var yard_r := Rect2(-14.0, -11.0, 28.0, 24.0)
+		Assets3D.strip(n, func(x, z): return s.ground(n.position.x + x, n.position.z + z) - n.position.y, Vector2(-14.0, 1.0), Vector2(14.0, 1.0), 24.0, "gravel", Color(0.5, 0.48, 0.46), "Yard")
+		Kit3D.fence(n, yard_r, func(x, z): return s.ground(n.position.x + x, n.position.z + z) - n.position.y, [Vector2(0.0, 13.0)])
+		Assets3D.industry(n, str(kit[0]), Vector3(-2.0, 0.0, -1.0), 0.0, kit[1] as Vector3, im)
+		var tx := s._inst(n, Props3D.transformer(), s._vc_mat(0.55), "StepUp", Vector3(9.0, 0.1, 7.0)); tx.scale = Vector3.ONE * 0.8
 		var puffs: Array = []
 		for k in int(sd[1]):
 			var sx := (-3.0 + 6.0 * float(k)) if int(sd[1]) > 1 else 2.0
@@ -615,7 +626,7 @@ static func _build_l26(s: Stage3D) -> void:
 			var ctw := MeshInstance3D.new(); ctw.name = "CoolingTower"; ctw.mesh = Province3D._cooling_tower_mesh(); var ctm := Assets3D.pbr("concrete", Color(0.80, 0.80, 0.78), 0.95).duplicate() as StandardMaterial3D; ctm.cull_mode = BaseMaterial3D.CULL_DISABLED; ctm.uv1_triplanar = true; ctm.uv1_scale = Vector3.ONE * 0.6; ctw.material_override = ctm
 			ctw.scale = Vector3.ONE * (22.0 / 115.0); ctw.position = Vector3(14.0, -0.2, -4.0); n.add_child(ctw)   # the province's hyperbolic tower (115 m) at 22 m
 			puffs.append(_plume(s, n, Vector3(14.0, 24.0, -4.0), 6.0, "TowerSteam"))
-		d.plants[id] = {"node": n, "win": wm, "puffs": puffs, "share": 0.0}
+		d.plants[id] = {"node": n, "win": wm, "ind": im, "puffs": puffs, "share": 0.0}
 		s.anchors[id] = n.position + Vector3(0, float(sd[2]) + 10.0, 0)
 	# hydro on its shelf: a reservoir, a penstock and a powerhouse at the foot
 	s._water(13.2, Rect2(74.0, -118.0, 52.0, 52.0), Vector2(0, 0))
@@ -753,6 +764,7 @@ static func _plant_max(q: Dictionary, id: String) -> float:
 static func _plant_set(p: Dictionary, share: float) -> void:
 	p["share"] = share
 	(p.win as StandardMaterial3D).emission_energy_multiplier = 3.0 if share > 0.02 else 0.0
+	if p.has("ind"): (p.ind as ShaderMaterial).set_shader_parameter("lit", 1.0 if share > 0.02 else 0.15)
 	for pf in p.puffs:
 		(pf as MeshInstance3D).visible = share > 0.02
 		((pf as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("power", 0.4 * share)
@@ -834,7 +846,7 @@ static func fail_focus(s: Stage3D, f: Dictionary) -> bool:
 		"l26":   # the corridor tripped on overload: the trip on the line, the plants and the load area at its ends
 			if s.q.get("trip") == null: return false
 			FailStage.mark(s, s.anchors.corridor, "trip", 3.0)
-			FailStage.frame(s, [s.anchors.corridor, s.anchors.city, s.anchors.control], 20.0, NAN, 120.0, 420.0, 0.85)
+			FailStage.frame(s, [s.anchors.coalsc, s.anchors.ccgt, s.anchors.corridor, s.anchors.city], 22.0, FailStage.yaw_towards(s.anchors.coalsc, s.anchors.city) - 38.0, 120.0, 330.0, 1.15)   # 11-29 (sweep 7): low along the row, the plants left, the tripped corridor in the middle, the city right; no empty foreground
 			return true
 		"l27":   # the breaker could not break the fault: fire at the board, the estate dark
 			if not bool(d.get("failed", false)) or not s.anchors.has("board"): return false
