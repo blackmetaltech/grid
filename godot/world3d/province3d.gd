@@ -648,7 +648,7 @@ func _build_layout() -> void:
 	for c in _root_infra.get_children(): c.queue_free()
 	_house_mm.clear(); _house_map.clear(); _town_lamps.clear(); _yard_lights.clear(); _yard_wins.clear(); _battery = {}; _lighthouse = {}; _unit_lights.clear()
 	_town_inst.clear(); _town_lampmm.clear(); _wave.clear(); _warn.clear(); _night_lights.clear(); _lamp_mats.clear()
-	_town_geo.clear(); _subst.clear(); _edge_sig.clear()
+	_town_geo.clear(); _subst.clear(); _edge_sig.clear(); _works = {}
 	if _edge_root != null: _edge_root.queue_free(); _edge_root = null
 	var hmat := ShaderMaterial.new(); hmat.shader = load("res://world3d/shaders/house.gdshader"); _hmat = hmat
 	hmat.set_shader_parameter("roof_far", PackedVector3Array(Assets3D.ROOF_TINTS_FAR))
@@ -706,7 +706,7 @@ func _build_layout() -> void:
 		var names := {}
 		for t in model.towns: names[str(t.id)] = str(t.get("name", ""))
 		for cc in tg.centres:
-			if "Mill" in str(names.get(str(cc[1]), "")): _build_works(cc[0], cc[2], (field as GenField).town_edge(tg.centres.find(cc), cc[2]))
+			if "Mill" in str(names.get(str(cc[1]), "")): _build_works(cc[0], cc[2], (field as GenField).town_edge(tg.centres.find(cc), cc[2]), str(cc[1]))
 		for cc in tg.centres:
 			_build_hall(cc[0], cc[2], int(counts.get(str(cc[1]), 1)))
 			if int(counts.get(str(cc[1]), 1)) > best: best = int(counts.get(str(cc[1]), 1)); _big_centre = cc[0]
@@ -1090,72 +1090,144 @@ func _build_water_tower(c: Vector2) -> void:
 	var cap := MeshInstance3D.new(); var cn := CylinderMesh.new(); cn.top_radius = 0.6; cn.bottom_radius = 6.8; cn.height = 3.0; cap.mesh = cn; cap.material_override = steel; cap.position = Vector3(0, 32.5, 0); n.add_child(cap)
 	var bk := MeshInstance3D.new(); var bs := SphereMesh.new(); bs.radius = 0.8; bs.height = 1.6; bk.mesh = bs; bk.material_override = _glow_mat(Color(1.0, 0.12, 0.08), 6.0); bk.position = Vector3(0, 34.4, 0); n.add_child(bk); _warn.append(bk)
 
-## 1.17 (manager, Sigrid): the mill as a place. Beyond the mill town's edge, along its main street: three weaving sheds with saw-tooth roofs,
-## an engine house with two brick chimneys, a yard of bales, and a rail siding running out across the fields. Presentation only; the engine's
-## mill is the load on its bus.
-func _build_works(c: Vector2, rot: float, edge: float) -> void:
+## 1.17 (manager, Sigrid): the mill as a place. Beyond the mill town's edge, along its main street. 11-29 (sweep 7: "the mill does not
+## exist"): the sheds, the boiler house, the store and the silos are the CC0 Kenney industrial kit (Look3D.industry_mat, lit while the mill
+## bus is live in working hours); between the town and the sheds stand the motor yard (the 11 kV incomer, its transformer and the big
+## induction motors whose magnetising current the job is about) and the fenced cap-bank pad, where the engine's bank is drawn when the
+## player places one (_sync_mill_bank). A yard of sacks, a rail siding, floodlights, an access road and parked lorries. Presentation only.
+var _works := {}
+func _build_works(c: Vector2, rot: float, edge: float, town_id := "") -> void:
+	rot += PI * 0.5   # 11-29: beside the main street, not on it: the feeder runs in along the street and crossed the sheds
 	var ax := Vector2(cos(rot), sin(rot)); var ay := Vector2(-ax.y, ax.x)
-	var o := c + ax * (edge + 140.0)
+	var o := c + ax * (edge * 0.6 + 190.0)
 	var n := Node3D.new(); n.name = "Works"; n.position = Vector3(o.x, ground(o.x, o.y) - 0.4, o.y); n.rotation.y = -rot; _root_infra.add_child(n)
 	if OS.has_environment("CB_WORKS_AT"): print("WORKS tile=%.1f,%.1f" % [o.x / tm - 0.5, o.y / tm - 0.5])   # QA: where to point CB_CAM
+	var gy := func(lx: float, lz: float) -> float:
+		var w: Vector2 = o + ax * lx + ay * lz
+		return ground(w.x, w.y) - n.position.y
+	var im := Look3D.industry_mat(Color(0.84, 0.80, 0.74))
+	var slate := StandardMaterial3D.new(); slate.albedo_color = Color(0.46, 0.44, 0.45); slate.roughness = 0.8
 	var brick := StandardMaterial3D.new(); brick.albedo_color = Color(0.5, 0.28, 0.22); brick.roughness = 0.95
-	var slate := StandardMaterial3D.new(); slate.albedo_color = Color(0.46, 0.44, 0.45); slate.roughness = 0.8   # 1.18 (manager review): lighter, so each tooth's lit slope reads from above
-	var lit := StandardMaterial3D.new(); lit.albedo_color = Color(0.2, 0.17, 0.12); lit.emission_enabled = true; lit.emission = Color(1.0, 0.78, 0.45); lit.emission_energy_multiplier = 1.6   # the mill runs 06:00-22:00: its windows are lit
-	var roof_lit: StandardMaterial3D = lit.duplicate(); roof_lit.emission_energy_multiplier = 1.1   # panes between bars, so bright skylights no longer read as rods
-	var yard := StandardMaterial3D.new(); yard.albedo_color = Color(0.58, 0.56, 0.52); yard.roughness = 1.0   # 1.19 (CRITIQUE-1.18: a dark slab from above): a pale concrete yard (it was 0.42, near black at night), lit by floodlights
-	var pad := MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(230, 0.5, 170); pad.mesh = pb; pad.material_override = yard; pad.position = Vector3(10, 0.2, 0); n.add_child(pad)
-	for k in 3:   # weaving sheds: long and low, a saw-tooth of north lights
-		var z := -55.0 + 42.0 * k
-		var shed := MeshInstance3D.new(); var sb := BoxMesh.new(); sb.size = Vector3(120, 9, 34); shed.mesh = sb; shed.material_override = brick; shed.position = Vector3(-10, 4.5, z); n.add_child(shed)
-		for t in 8:   # 1.17 (Sigrid): slate saw-teeth, the glazing only on each tooth's steep north face (it read as solar panels)
-			var tooth := MeshInstance3D.new(); var pr := PrismMesh.new(); pr.left_to_right = 0.0; pr.size = Vector3(15, 5, 34); tooth.mesh = pr
-			tooth.material_override = slate; tooth.position = Vector3(-62.5 + 15.0 * t + 7.5, 11.5, z); n.add_child(tooth)
-			for q in 7:   # 1.18 (Sigrid r7-d): panes between dark glazing bars, and dimmer than the walls, so a roof no longer reads as a glowing rod
-				var gl := MeshInstance3D.new(); var gb := BoxMesh.new(); gb.size = Vector3(0.3, 3.2, 3.4); gl.mesh = gb; gl.material_override = roof_lit
-				gl.position = Vector3(-62.5 + 15.0 * t + 0.3, 11.6, -13.8 + 4.6 * q + z); n.add_child(gl)
-		for sd in [-1.0, 1.0]:   # a row of lit windows down each long wall, one per bay
-			for q in 18:
-				var wr := MeshInstance3D.new(); var wb2 := BoxMesh.new(); wb2.size = Vector3(3.6, 2.2, 0.3); wr.mesh = wb2; wr.material_override = lit; wr.position = Vector3(-62.0 + 6.1 * q, 5.0, z + sd * 17.1); n.add_child(wr)
-	for k in 6:   # 1.19: sodium floodlights round the yard, so the works reads as a lit place at night, not a slab
-		var lp := Vector3(-70.0 + 34.0 * k, 0.0, 78.0 if k % 2 == 0 else -80.0)
-		var post := MeshInstance3D.new(); var pc := CylinderMesh.new(); pc.top_radius = 0.25; pc.bottom_radius = 0.35; pc.height = 14.0; post.mesh = pc; post.material_override = slate; post.position = lp + Vector3(0, 7, 0); n.add_child(post)
-		var head := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(2.2, 0.6, 1.2); head.mesh = hb; head.material_override = _glow_mat(Color(1.0, 0.7, 0.35), 3.0); head.position = lp + Vector3(0, 14.2, 0); n.add_child(head)
-		var ol := OmniLight3D.new(); ol.light_color = Color(1.0, 0.72, 0.4); ol.omni_range = 70.0; ol.light_energy = 5.0; ol.omni_attenuation = 1.0; ol.position = lp + Vector3(0, 12.5, 0); n.add_child(ol)
-		_night_lights.append(head); _night_lights.append(ol)
-	var eng := MeshInstance3D.new(); var eb := BoxMesh.new(); eb.size = Vector3(30, 22, 26); eng.mesh = eb; eng.material_override = brick; eng.position = Vector3(75, 11, -20); n.add_child(eng)
-	var er := MeshInstance3D.new(); var epr := PrismMesh.new(); epr.size = Vector3(31, 7, 27); er.mesh = epr; er.material_override = slate; er.position = Vector3(75, 25.5, -20); n.add_child(er)
-	for k in 2:   # two chimneys: the works reads from across the valley
-		var h := 78.0 - 16.0 * k
-		var ch := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 2.4; cy.bottom_radius = 4.6; cy.height = h; ch.mesh = cy
-		ch.material_override = brick; ch.position = Vector3(96 + 14 * k, h * 0.5, -36 + 30 * k); n.add_child(ch)
-		var cap := MeshInstance3D.new(); var cc2 := CylinderMesh.new(); cc2.top_radius = 3.0; cc2.bottom_radius = 2.6; cc2.height = 3.0; cap.mesh = cc2
-		cap.material_override = slate; cap.position = Vector3(96 + 14 * k, h + 1.5, -36 + 30 * k); n.add_child(cap)
-		if quality != "low": n.add_child(_smoke(Vector3(96 + 14 * k, h + 3.0, -36 + 30 * k)))
-	var cotton := StandardMaterial3D.new(); cotton.albedo_color = Color(0.86, 0.82, 0.72); cotton.roughness = 1.0
-	var coal := StandardMaterial3D.new(); coal.albedo_color = Color(0.09, 0.09, 0.1); coal.roughness = 1.0
-	for b in 42:   # stock in the yard: cotton bales in three stacks (1.18: a yard that reads as a works, manager review)
-		var bale := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(4, 3, 4); bale.mesh = bb; bale.material_override = cotton
-		var st := b / 14; var k := b % 14
-		bale.position = Vector3(30 + 32.0 * st + 5.0 * (k % 5), 1.5 + 3.0 * float(k / 5), 52 - 5.0 * float((k / 5) % 2)); n.add_child(bale)
-	var heap := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 1.0; hc.bottom_radius = 14.0; hc.height = 8.0; heap.mesh = hc
-	heap.material_override = coal; heap.position = Vector3(100, 4.0, 10); n.add_child(heap)   # the boiler house's coal heap
+	# the ground: a gravel apron the size of the works, the sheds and yards on concrete
+	var apron := MeshInstance3D.new(); var abm := BoxMesh.new(); abm.size = Vector3(262, 10.0, 160); apron.mesh = abm
+	apron.material_override = _yard_pbr("gravel", Color(0.40, 0.39, 0.37), 1.0); apron.position = Vector3(1, 0.4 - 5.0, 4); n.add_child(apron)
+	var slab := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(196, 10.0, 150); slab.mesh = sbm
+	slab.material_override = _yard_pbr("concrete", Color(0.66, 0.64, 0.61), 1.0); slab.position = Vector3(18, 0.55 - 5.0, 0); n.add_child(slab)
+	# three rows of saw-tooth sheds (three bays each) and the boiler house: the mill floor
+	for row in 3:
+		for bay in 3:
+			Assets3D.industry(n, "building-k", Vector3(-40.0 + 37.0 * bay, 0.5, -48.0 + 40.0 * row), PI * 0.5, Vector3(27.0, 12.0, 36.0), im)   # 35 x 33 m bays, 9 m to the ridge
+	Assets3D.industry(n, "building-m", Vector3(80, 0.5, -38), 0.0, Vector3(20.0, 15.0, 20.0), im)   # the boiler house, 26 x 34 m
+	Assets3D.industry(n, "building-s", Vector3(84, 0.5, 26), PI * 0.5, Vector3(22.0, 10.0, 22.0), im)   # the store, 47 m long
+	for k in 3:   # the paddy silos by the siding
+		Assets3D.industry(n, "detail-tank-large", Vector3(-34.0 + 17.0 * k, 0.5, 64), 0.0, Vector3(10.0, 16.0, 10.0), im)
+	for k in 2:   # the boiler chimneys: the works reads from across the valley
+		var h := 64.0 - 14.0 * k
+		var ch := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 2.2; cy.bottom_radius = 4.0; cy.height = h; ch.mesh = cy
+		ch.material_override = brick; ch.position = Vector3(104 + 12 * k, h * 0.5, -60 + 22 * k); n.add_child(ch)
+		var cap := MeshInstance3D.new(); var cc2 := CylinderMesh.new(); cc2.top_radius = 2.8; cc2.bottom_radius = 2.4; cc2.height = 3.0; cap.mesh = cc2
+		cap.material_override = slate; cap.position = Vector3(104 + 12 * k, h + 1.5, -60 + 22 * k); n.add_child(cap)
+		if quality != "low": n.add_child(_smoke(Vector3(104 + 12 * k, h + 3.0, -60 + 22 * k)))
+	# the motor yard: the 11 kV incomer from the line, a step-down transformer and four large motor sets on plinths (fans and the huller drive)
+	var steel := StandardMaterial3D.new(); steel.vertex_color_use_as_albedo = true; steel.roughness = 0.5; steel.metallic = 0.3
+	var mot := StandardMaterial3D.new(); mot.albedo_color = Color(0.30, 0.42, 0.40); mot.roughness = 0.55; mot.metallic = 0.25   # motor-frame green
+	var plinth := _yard_pbr("concrete", Color(0.7, 0.68, 0.64), 1.0)
+	var my := Node3D.new(); my.name = "MotorYard"; my.position = Vector3(-105, 0.5, -40); n.add_child(my)
+	var mp := MeshInstance3D.new(); var mpb := BoxMesh.new(); mpb.size = Vector3(34, 0.4, 30); mp.mesh = mpb; mp.material_override = plinth; my.add_child(mp)
+	var tr := MeshInstance3D.new(); tr.mesh = Props3D.transformer(); tr.material_override = steel; tr.scale = Vector3.ONE * 1.4; tr.position = Vector3(-9, 0.2, -6); my.add_child(tr)
+	var g := MeshInstance3D.new(); g.mesh = Props3D.gantry(); g.material_override = steel; g.position = Vector3(-9, 0.2, 7); my.add_child(g)
+	for k in 4:
+		var mz := -10.0 + 7.0 * k
+		var pl := MeshInstance3D.new(); var plb := BoxMesh.new(); plb.size = Vector3(7.0, 0.8, 3.4); pl.mesh = plb; pl.material_override = plinth; pl.position = Vector3(7, 0.6, mz); my.add_child(pl)
+		var body := MeshInstance3D.new(); var bc := CylinderMesh.new(); bc.top_radius = 1.25; bc.bottom_radius = 1.25; bc.height = 4.2; bc.radial_segments = 14; body.mesh = bc
+		body.material_override = mot; body.rotation.z = PI * 0.5; body.position = Vector3(6.2, 2.25, mz); my.add_child(body)
+		var tb := MeshInstance3D.new(); var tbb := BoxMesh.new(); tbb.size = Vector3(1.0, 0.9, 1.0); tb.mesh = tbb; tb.material_override = mot; tb.position = Vector3(6.2, 3.8, mz); my.add_child(tb)   # terminal box
+		var cpl := MeshInstance3D.new(); var cpc := CylinderMesh.new(); cpc.top_radius = 0.9; cpc.bottom_radius = 0.9; cpc.height = 2.6; cpl.mesh = cpc
+		cpl.material_override = plinth; cpl.rotation.z = PI * 0.5; cpl.position = Vector3(9.6, 2.0, mz); my.add_child(cpl)   # the driven fan housing
+	Kit3D.fence(my, Rect2(-17, -15, 34, 30), func(_x, _z): return 0.0, [Vector2(17, 0)])
+	# the cap-bank pad: fenced and empty until the player places a bank on the mill bus (drawn by _sync_mill_bank)
+	var bp := Node3D.new(); bp.name = "BankPad"; bp.position = Vector3(-105, 0.5, 18); n.add_child(bp)
+	var bpp := MeshInstance3D.new(); var bpb := BoxMesh.new(); bpb.size = Vector3(26, 0.4, 16); bpp.mesh = bpb; bpp.material_override = plinth; bp.add_child(bpp)
+	Kit3D.fence(bp, Rect2(-13, -8, 26, 16), func(_x, _z): return 0.0, [Vector2(13, 0)])
+	var racks := Node3D.new(); racks.name = "Racks"; bp.add_child(racks)
+	# sacks of paddy and the store yard
+	var sack := StandardMaterial3D.new(); sack.albedo_color = Color(0.80, 0.74, 0.60); sack.roughness = 1.0
+	for b in 36:
+		var bale := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(3.6, 2.4, 3.6); bale.mesh = bb; bale.material_override = sack
+		var stk := b / 12; var k := b % 12
+		bale.position = Vector3(30 + 22.0 * stk + 4.2 * (k % 4), 1.7 + 2.4 * float(k / 4), 60 - 4.2 * float((k / 4) % 2)); n.add_child(bale)
+	for k in 3:
+		Assets3D.industry(n, "shipping-container-a" if k != 1 else "shipping-container-b", Vector3(122, 0.5, 4.0 + 7.0 * k), PI * 0.5, Vector3(7.3, 7.3, 7.3), im)
+	# the access road from the town street to the gate, lorries at the loading doors, a car at the office
+	Assets3D.strip(n, gy, Vector2(-150, -4), Vector2(-60, -4), 8.0, "asphalt", Color(0.8, 0.8, 0.8), "WorksRoad")
+	Kit3D.van(n, Vector3(66, 0.5, 52), PI * 0.5, Color(0.82, 0.62, 0.2))
+	Kit3D.van(n, Vector3(66, 0.5, 44), PI * 0.5, Color(0.72, 0.74, 0.76))
+	Assets3D.car(n, Vector3(-72, 0.5, 8), 0.0, quality)
+	for k in 6:   # sodium floodlights round the yard, so the works reads as a lit place at night, not a slab
+		var lp := Vector3(-120.0 + 46.0 * k, 0.5, 86.0 if k % 2 == 0 else -86.0)
+		Kit3D.flood_mast(n, lp, Vector3(lp.x, 0, 0), quality, 16.0, "plant")
 	var rail := StandardMaterial3D.new(); rail.albedo_color = Color(0.22, 0.2, 0.19); rail.roughness = 0.6; rail.metallic = 0.5
 	var bed := StandardMaterial3D.new(); bed.albedo_color = Color(0.38, 0.34, 0.3); bed.roughness = 1.0
 	for seg in 30:   # the siding: ballast and two rails, 900 m out across the fields, following the ground
 		var x0 := 120.0 + 30.0 * seg
-		var wp := o + ax * x0 + ay * 70.0
-		var gy := ground(wp.x, wp.y) - (n.position.y)
-		var bl := MeshInstance3D.new(); var blm := BoxMesh.new(); blm.size = Vector3(30, 0.6, 4.5); bl.mesh = blm; bl.material_override = bed; bl.position = Vector3(x0, gy + 0.3, 70); n.add_child(bl)
+		var gyy: float = gy.call(x0, 76.0)
+		var bl := MeshInstance3D.new(); var blm := BoxMesh.new(); blm.size = Vector3(30, 0.6, 4.5); bl.mesh = blm; bl.material_override = bed; bl.position = Vector3(x0, gyy + 0.3, 76); n.add_child(bl)
 		for sd in [-0.75, 0.75]:
-			var r := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(30, 0.25, 0.2); r.mesh = rm; r.material_override = rail; r.position = Vector3(x0, gy + 0.75, 70 + sd); n.add_child(r)
-	var slm := MultiMesh.new(); slm.transform_format = MultiMesh.TRANSFORM_3D; var sbm := BoxMesh.new(); sbm.size = Vector3(0.5, 0.25, 2.6); slm.mesh = sbm
-	slm.instance_count = 300
-	for k in 300:   # sleepers every 3 m: it reads as track
-		var x1 := 120.0 + 3.0 * k; var wp1 := o + ax * x1 + ay * 70.0
-		slm.set_instance_transform(k, Transform3D(Basis(), Vector3(x1, ground(wp1.x, wp1.y) - n.position.y + 0.65, 70)))
-	var sli := MultiMeshInstance3D.new(); sli.multimesh = slm; var slmat := StandardMaterial3D.new(); slmat.albedo_color = Color(0.3, 0.22, 0.16); sli.material_override = slmat; n.add_child(sli)
+			var r := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(30, 0.25, 0.2); r.mesh = rm; r.material_override = rail; r.position = Vector3(x0, gyy + 0.75, 76 + sd); n.add_child(r)
 	for w in 3:   # three wagons waiting at the yard end
-		var wg := MeshInstance3D.new(); var wb := BoxMesh.new(); wb.size = Vector3(12, 3.6, 3.0); wg.mesh = wb; wg.material_override = brick; wg.position = Vector3(135 + 13.5 * w, 2.6, 70); n.add_child(wg)
+		var wg := MeshInstance3D.new(); var wb := BoxMesh.new(); wb.size = Vector3(12, 3.6, 3.0); wg.mesh = wb; wg.material_override = brick; wg.position = Vector3(135 + 13.5 * w, 2.6, 76); n.add_child(wg)
+	var pw := o - ax * 105.0
+	# the mill's own 11 kV spur: poles from the mill bus (the town's substation point, where the engine's feeder ends) to the motor yard gantry
+	var gp := o - ax * 114.0 - ay * 33.0
+	var spur := SurfaceTool.new(); spur.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var span := c.distance_to(gp); var npole := maxi(2, int(span / 45.0))
+	var tops: Array = []
+	for k in npole + 1:
+		var q := c.lerp(gp, float(k) / npole)
+		var y0 := ground(q.x, q.y)
+		Props3D._cyl(spur, Vector3(q.x, y0, q.y), Vector3(q.x, y0 + 11.0, q.y), 0.18, 0.14, 6, Color(0.42, 0.36, 0.3))
+		tops.append(Vector3(q.x, y0 + 10.6, q.y))
+	spur.generate_normals()
+	var spm := MeshInstance3D.new(); spm.name = "MillSpur"; spm.mesh = spur.commit(); var spmat := StandardMaterial3D.new(); spmat.vertex_color_use_as_albedo = true; spmat.roughness = 0.8; spm.material_override = spmat; _root_infra.add_child(spm)
+	var wst := SurfaceTool.new(); wst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in tops.size() - 1:
+		for side in [-0.9, 0.0, 0.9]:
+			var off: Vector3 = Vector3(ay.x, 0, ay.y) * float(side)
+			Props3D._cyl(wst, (tops[k] as Vector3) + off, (tops[k + 1] as Vector3) + off, 0.06, 0.06, 4, Color.WHITE)
+	var wmi := MeshInstance3D.new(); wmi.name = "MillSpurWires"; wmi.mesh = wst.commit(); wmi.material_override = _glow_mat(Color(1.0, 0.72, 0.36), 1.0); wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_infra.add_child(wmi)
+	_works = {"node": n, "mat": im, "town": town_id, "racks": racks, "sig": "", "centre": Vector3(o.x, ground(o.x, o.y), o.y), "pad": Vector3(pw.x, ground(pw.x, pw.y), pw.y)}
+
+## The engine's bank on the mill bus as racks of capacitor cans on the pad: one rack per switched step placed (at most four), the cans
+## of the steps the engine has switched in carry a lit lamp on the rack. Rebuilt only when the bank changes.
+func _sync_mill_bank() -> void:
+	if _works.is_empty() or not is_instance_valid(_works.racks): return
+	var tw := {}
+	for t in model.towns: if str(t.id) == str(_works.town): tw = t
+	var sh := {}
+	for h in model.get("shunts", []):
+		if not tw.is_empty() and (h.pos as Vector2).distance_to(tw.pos as Vector2) < 0.6: sh = h
+	var sig := "" if sh.is_empty() else "%d/%d" % [int(sh.steps), int(sh.on)]
+	(_works.mat as ShaderMaterial).set_shader_parameter("lit", 1.0 if not tw.is_empty() and float(tw.get("v", 0.0)) > 0.0 else 0.0)
+	if sig == str(_works.sig): return
+	_works.sig = sig
+	var racks: Node3D = _works.racks
+	for ch in racks.get_children(): ch.queue_free()
+	if sh.is_empty(): return
+	var frame := StandardMaterial3D.new(); frame.albedo_color = Color(0.5, 0.52, 0.54); frame.roughness = 0.5; frame.metallic = 0.3
+	var can := StandardMaterial3D.new(); can.albedo_color = Color(0.86, 0.86, 0.84); can.roughness = 0.4
+	var on_m := _glow_mat(Color(0.4, 1.0, 0.5), 4.0)
+	var steps := clampi(int(sh.steps), 1, 4)
+	for r in steps:
+		var rx := -8.0 + 5.4 * r
+		var fr := MeshInstance3D.new(); var fb := BoxMesh.new(); fb.size = Vector3(3.6, 0.2, 9.0); fr.mesh = fb; fr.material_override = frame; fr.position = Vector3(rx, 2.4, 0); racks.add_child(fr)
+		for leg in [-4.0, 4.0]:
+			var lg := MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(3.4, 2.4, 0.2); lg.mesh = lb; lg.material_override = frame; lg.position = Vector3(rx, 1.2, leg); racks.add_child(lg)
+		for row in 2:
+			for q in 6:
+				var cm := MeshInstance3D.new(); var cb := BoxMesh.new(); cb.size = Vector3(0.9, 1.4, 0.5); cm.mesh = cb; cm.material_override = can
+				cm.position = Vector3(rx - 0.8 + 1.6 * row, 3.2, -3.4 + 1.36 * q); racks.add_child(cm)
+		if r < int(sh.on):
+			var lamp := MeshInstance3D.new(); var lsm := SphereMesh.new(); lsm.radius = 0.3; lsm.height = 0.6; lamp.mesh = lsm; lamp.material_override = on_m; lamp.position = Vector3(rx, 4.4, 4.2); racks.add_child(lamp)
 
 
 ## Chimney smoke: a slow grey plume of soft billboards, drifting with the wind.
@@ -1758,6 +1830,7 @@ func _update_dynamic() -> void:
 		(_lighthouse.lamp as Node3D).visible = lit
 		(_lighthouse.beam as Node3D).visible = lit and n > 0.2
 		(_lighthouse.light as Node3D).visible = lit
+	_sync_mill_bank()
 	_place_trawler(mn)
 
 ## Lights follow the engine's energies building by building: a house switches when the wave front (WAVE_S seconds from the centre to the
@@ -1966,6 +2039,7 @@ const REPORT_YAW := {"L08": 160.0}
 func _fail_generic(_f: Dictionary) -> bool:
 	var lvl := str(model.get("level", ""))
 	if REPORT_HOUR.has(lvl): ShiftReport.set_report_minute(float(REPORT_HOUR[lvl]))
+	if REPORT_HOUR.has(lvl) and not _works.is_empty(): return _fail_mill()
 	var worst := {}; var ws := 0.0
 	for l in model.lines:
 		var sc := 0.0
@@ -2000,6 +2074,23 @@ func _fail_generic(_f: Dictionary) -> bool:
 	FailStage.frame(self, pts, 27.0 if not REPORT_HOUR.has(lvl) else 18.0, NAN, 700.0 if not REPORT_HOUR.has(lvl) else 260.0, 9000.0, 0.7)
 	if REPORT_YAW.has(lvl): _g_yaw += deg_to_rad(float(REPORT_YAW[lvl]))
 	if not dead.is_empty(): ShiftReport.set_shed_hold(true)
+	return true
+
+## 11-29 (sweep 7: a red line over bare fields): WO-07/08 fail at the mill. The report stands low beside the mill town, the motor yard
+## and the bank pad near, the sheds behind: the incomer glows hot where the feeder current (WO-07) or the harmonic distortion (WO-08)
+## lands, the town on the other side of the frame. WO-08 from the town side at its own hour (REPORT_YAW turns it round).
+func _fail_mill() -> bool:
+	var lvl := str(model.get("level", ""))
+	var tw := {}
+	for t in model.towns: if str(t.id) == str(_works.town): tw = t
+	var pad: Vector3 = _works.pad; var wc: Vector3 = _works.centre
+	var pts: Array = [pad, wc]
+	if not tw.is_empty() and _town_geo.has(str(tw.id)):
+		var tc: Vector2 = _town_geo[str(tw.id)].c
+		pts.append(Vector3(tc.x, ground(tc.x, tc.y), tc.y).lerp(pad, 0.55))
+	FailStage.mark(self, pad + Vector3(0, 6.0, 0), "hot", 3.0)
+	var side := FailStage.yaw_towards(pad, wc) + (70.0 if lvl == "L07" else -110.0)
+	FailStage.frame(self, pts, 17.0, side, 320.0, 1400.0, 0.85)
 	return true
 
 ## The first thermal plant (the unit the trip names sits in it on the chapter 6 maps).
@@ -2172,6 +2263,10 @@ func reset_camera() -> void:
 		var spread := 0.0
 		for q in subj: spread = maxf(spread, Vector2(q.x - c.x, q.z - c.z).length())
 		_g_target = Vector3(c.x, maxf(ground(c.x, c.z), 0.0), c.z); _g_dist = maxf(_g_dist * 0.3, maxf(spread * 2.3, 700.0)); _g_pitch = deg_to_rad(25.0)   # 1128c: 3.4 left the subject a third of the frame; art review 2: 2.75 still read as a map
+	if REPORT_HOUR.has(str(model.get("level", ""))) and not _works.is_empty():   # 11-29: WO-07/08 open on the mill with its town behind, not on the town alone
+		var pad: Vector3 = _works.pad; var wc: Vector3 = _works.centre
+		var c2 := pad.lerp(wc, 0.35)
+		_g_target = Vector3(c2.x, maxf(ground(c2.x, c2.z), 0.0), c2.z); _g_yaw = deg_to_rad(FailStage.yaw_towards(pad, wc) + 55.0); _g_pitch = deg_to_rad(18.0); _g_dist = 400.0 * _aspect_k()
 	var lone: Array = JOB_SUBJECT.get(str(model.get("level", "")), [])
 	if SUBSTATION_FOCUS.has(str(model.get("level", ""))) and lone.size() == 1 and _subst.has(str(lone[0])) and _town_geo.has(str(lone[0])):   # WO-17: the city substation is the subject, the core behind it
 		var sp: Vector3 = _subst[str(lone[0])].p; var c: Vector2 = _town_geo[str(lone[0])].c

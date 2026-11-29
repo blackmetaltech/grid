@@ -53,9 +53,21 @@ static func grade(env: Environment, moon: DirectionalLight3D, n: float, d: float
 	for t in terrain:
 		if t is ShaderMaterial: (t as ShaderMaterial).set_shader_parameter("night", n)
 	Kit3D.night(nk)
-	for w in _tree_mats:
+	for w in _tree_mats + _ind_mats:
 		var m = w.get_ref()
 		if m != null: m.set_shader_parameter("night", n)
+
+## 11-29: the material of the Kenney industrial buildings (shaders/industry.gdshader). One per site, so a stage can switch its
+## windows with the site's supply (set_shader_parameter("lit", 0..1)); night is set here by grade().
+static var _ind_mats: Array = []
+static func industry_mat(tint := Color(0.86, 0.84, 0.80)) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://world3d/shaders/industry.gdshader")
+	m.set_shader_parameter("alb", load("res://world3d/assets/industry/Textures/colormap.png"))
+	m.set_shader_parameter("grain", Assets3D.tex("concrete_albedo.jpg"))
+	m.set_shader_parameter("wall_tint", tint)
+	_ind_mats = _ind_mats.filter(func(w): return w.get_ref() != null)
+	_ind_mats.append(weakref(m))
+	return m
 
 ## The shared tree material (bench and bay MultiMeshes; the province makes its own from the same shader). Night is set by grade().
 static var _tree_mats: Array = []

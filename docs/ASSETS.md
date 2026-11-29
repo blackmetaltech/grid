@@ -97,3 +97,18 @@ Licences checked on the pages: Kenney City Kit (Commercial) page and its License
 | tex/sky_day_pano.hdr | Poly Haven | Kloofendal 48d Partly Cloudy (Pure Sky), 2k HDR | Greg Zaal (original), Jarod Guest (sky edits) | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 | 2048x1024 | the province's day sky (world3d/shaders/sky.gdshader turns its sun to the scene's sun) |
 
 The block files were re-cut in Blender with tools/blender/block.py (house.py with the Commercial palette: light-blue glass is window, green on up-facing faces is roof), scaled to about 14-18 m, metre UVs on wall and roof. The windows of the blocks are lit by 3.2 m bays of the wall grid (the glass is long strips); the houses' panes are lit one by one (UV2 pane hash, Assets3D.province_mesh).
+
+## CC0 industrial set (11-29, sweep 8 work: the mill, pump house and plant yards)
+Kenney City Kit (Industrial) 2.0, https://kenney.nl/assets/city-kit-industrial. The asset page states "License: Creative Commons CC0" and the pack's License.txt says "License: (Creative Commons Zero, CC0)" (both checked 11-29). Author: Kenney. Files are the pack's GLB models unchanged (geometry, UVs and the shared colormap); the look is made in code by `world3d/shaders/industry.gdshader` (the purple-grey palette pulled to concrete and steel, a concrete grain from tex/concrete_albedo.jpg, the light-blue glass lit by the site's supply). Loaded by `Assets3D.industry`, material `Look3D.industry_mat`.
+
+| File | Site | Asset | Author | Source URL | Licence | Size | Used for |
+|---|---|---|---|---|---|---|---|
+| assets/industry/building-k.glb | Kenney | City Kit (Industrial) building-k (saw-tooth shed) | Kenney | https://kenney.nl/assets/city-kit-industrial | CC0 1.0 | 0.7k tris | WO-07/08 mill sheds |
+| assets/industry/building-m.glb | Kenney | building-m (saw-tooth hall with stacks) | Kenney | same | CC0 1.0 | 1.7k tris | WO-07/08 boiler house |
+| assets/industry/building-s.glb | Kenney | building-s (long store) | Kenney | same | CC0 1.0 | 0.9k tris | WO-07/08 store, yards |
+| assets/industry/building-c.glb, building-e.glb, building-h.glb, building-l.glb, building-r.glb | Kenney | building-c, -e, -h, -l, -r | Kenney | same | CC0 1.0 | 0.7k-1.9k tris | pump house (h), plant halls and site buildings (c, e, l, r) |
+| assets/industry/detail-tank.glb, detail-tank-large.glb | Kenney | detail-tank, detail-tank-large | Kenney | same | CC0 1.0 | 0.3k, 0.6k tris | mill silos, pump-house tanks, plant fuel tanks |
+| assets/industry/chimney-large.glb, chimney-medium.glb | Kenney | chimney-large, chimney-medium | Kenney | same | CC0 1.0 | 0.2k tris | plant stacks |
+| assets/industry/water-tower.glb | Kenney | water-tower | Kenney | same | CC0 1.0 | 1k tris | pump-house site |
+| assets/industry/shipping-container-a.glb, -b.glb | Kenney | shipping-container-a, -b | Kenney | same | CC0 1.0 | 0.4k tris | yard dressing |
+| assets/industry/Textures/colormap.png | Kenney | City Kit (Industrial) colormap | Kenney | same | CC0 1.0 | 512x512 | albedo of every model above |

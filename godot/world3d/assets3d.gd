@@ -391,6 +391,16 @@ static func prop(parent: Node3D, id: String, at: Vector3, yaw: float, s := 1.0, 
 		if not shadow: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
+## 11-29: one Kenney City Kit (Industrial) model (industry/<id>.glb, a 2 x 2 unit tile) at `at`, turned `yaw`, `sc` = metres per kit unit on
+## each axis (the kit's halls are tall for their footprint: a mill shed is long and low, so y is usually smaller). `mat` from Look3D.industry_mat().
+## Returns the node; the footprint is about 2 sc.x by 2 sc.z m.
+static func industry(parent: Node3D, id: String, at: Vector3, yaw: float, sc: Vector3, mat: Material, shadow := true) -> Node3D:
+	var n := Node3D.new(); n.name = id; n.position = at; n.rotation.y = yaw; n.scale = sc; parent.add_child(n)
+	for e in meshes("industry/" + id):
+		var mi := MeshInstance3D.new(); mi.mesh = e.mesh; mi.transform = e.xf; mi.material_override = mat; n.add_child(mi)
+		if not shadow: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
 ## A Kenney blocky character (people/char_a|e|h, 1.75 m) standing at `at`, facing `yaw`. The file's node offset is dropped: its mesh is already on the ground.
 static func person(parent: Node3D, id: String, at: Vector3, yaw: float, s := 1.0) -> Node3D:
 	var n := Node3D.new(); n.name = "Person"; n.position = at; n.rotation.y = yaw; n.scale = Vector3.ONE * s; parent.add_child(n)
