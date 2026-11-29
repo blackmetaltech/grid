@@ -267,7 +267,9 @@ static func _district_pass(app: CbApp, ck: Callable) -> void:
 	var wh := InputEventMouseButton.new(); wh.button_index = MOUSE_BUTTON_WHEEL_UP; wh.pressed = true; wh.position = Vector2(400, 300); sc.map._gui_input(wh)
 	ck.call(dn._g_dist < d0, "career flow 3D: the wheel zooms the district in")
 	var oy := dn._g_yaw
+	var rp := InputEventMouseButton.new(); rp.button_index = MOUSE_BUTTON_RIGHT; rp.pressed = true; rp.position = Vector2(260, 300); sc.map._gui_input(rp)   # 11-29 camera rule: a drag is a press, motion, release
 	var mo := InputEventMouseMotion.new(); mo.position = Vector2(300, 300); mo.relative = Vector2(40, 0); mo.button_mask = MOUSE_BUTTON_MASK_RIGHT; sc.map._gui_input(mo)
+	rp.pressed = false; rp.position = Vector2(300, 300); sc.map._gui_input(rp)
 	ck.call(not is_equal_approx(dn._g_yaw, oy), "career flow 3D: a right-button drag turns it")
 	sc.pad_walk(1); await _frames(app, 2)
 	ck.call(str(sc.sel.get("type", "")) != "" and sc.map._d3_mode(), "career flow 3D: LB / RB still walk the pickables")

@@ -669,12 +669,14 @@ func _gui_input(e: InputEvent) -> void:
 		if _cam_btn != 0 and mm.button_mask & _btn_mask(_cam_btn) == 0: _cam_end(); _press = false; _rpress = false   # its release never came (a dialog, outside the window)
 		if _cam_btn != 0:
 			_cam_moved += mm.relative.length()
-			if not _cam_live and _cam_moved >= TAP_PX: _cam_live = true   # past the dead zone: from here on, no jump (the wobble is not replayed)
-			elif _cam_live:
+			var rel := mm.relative
+			if not _cam_live and _cam_moved >= TAP_PX:   # past the dead zone: only the motion beyond it moves the camera (the wobble is not replayed, no jump)
+				_cam_live = true; rel = rel * clampf((_cam_moved - TAP_PX) / maxf(rel.length(), 0.001), 0.0, 1.0)
+			if _cam_live:
 				if _l3():
-					if _cam_mode == 1: look3d.pan_px(mm.relative)
-					elif _cam_mode == 2: look3d.orbit_px(mm.relative)
-				elif _cam_mode != 0: _pan += mm.relative; _clamp_pan(); queue_redraw()
+					if _cam_mode == 1: look3d.pan_px(rel)
+					elif _cam_mode == 2: look3d.orbit_px(rel)
+				elif _cam_mode != 0: _pan += rel; _clamp_pan(); queue_redraw()
 		if _rpress: _rpress_moved += mm.relative.length()
 		if _press: _press_moved += mm.relative.length()
 		else: hovered.emit(mm.position)

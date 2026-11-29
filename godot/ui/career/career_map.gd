@@ -648,10 +648,14 @@ func _input3(e: InputEvent) -> void:
 		if _press.x < 0.0: return
 		var held := MOUSE_BUTTON_MASK_LEFT if _orbit_btn in [0, MOUSE_BUTTON_LEFT] else (MOUSE_BUTTON_MASK_RIGHT if _orbit_btn == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_MASK_MIDDLE)
 		if mm.button_mask & held == 0: _press = Vector2(-1, -1); _orbit_btn = 0; return   # its release never came
+		var rel := mm.relative
 		if not _dragged:
-			if mm.position.distance_to(_press) > 8.0: _dragged = true   # past the dead zone; the wobble is not replayed
-		elif _orbit_btn != 0: d3.orbit_px(mm.relative)
-		else: d3.pan_px(mm.relative)
+			var far := mm.position.distance_to(_press)
+			if far <= 8.0: accept_event(); return
+			_dragged = true   # past the dead zone: only the motion beyond it moves the camera (the wobble is not replayed, no jump)
+			rel = rel * clampf((far - 8.0) / maxf(rel.length(), 0.001), 0.0, 1.0)
+		if _orbit_btn != 0: d3.orbit_px(rel)
+		else: d3.pan_px(rel)
 		accept_event()
 	elif e is InputEventMagnifyGesture:
 		d3.zoom_at((e as InputEventMagnifyGesture).position + org, (e as InputEventMagnifyGesture).factor); accept_event()
