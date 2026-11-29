@@ -8,6 +8,7 @@ import { studyL25 } from './swing';
 import { studyL26, PLANTS } from './merit';
 import { studyL27, examQuestions } from './exam';
 import type { Ch7Id, Ch7State } from './state';
+import { t } from '../../i18n';
 
 type Params = Record<string, string | number>;
 export type Ch7Fail = 'breakerFail' | 'miscoordination' | 'nuisance' | 'blind' | 'conductorBurnt' | 'outOfStep' | 'congestion' | 'imbalance' | 'dispatch' | 'noPrediction';
@@ -68,7 +69,7 @@ function raw(c: Ch7State): Omit<Study, 'track' | 'actuals'> & { track: Record<st
     Object.assign(base, { capex: 0, score: cost, ensMWh: st.ensMWh });
     base.track = { corridorLoading: st.maxFlowMW / SC.l26.corridorMW, costUSD: st.costUSD, costVsOptPct: opt ? (st.costUSD / opt - 1) * 100 : 0, lambdaS20: st.lam20.s ?? 0, lambdaG20: st.lam20.g ?? 0, ensMWh: st.ensMWh };
     base.actuals = { lambda20: st.lam20.s ?? 0 };
-    if (st.kind === 'congestion') Object.assign(base, { ok: false }, fail('congestion', { time: hhmm(st.trip!.block / 4), flow: Math.round(Math.abs(st.trip!.flowMW)), limit: SC.l26.corridorMW, ens: Math.round(st.ensMWh) }));
+    if (st.kind === 'congestion') Object.assign(base, { ok: false }, fail('congestion', { time: hhmm(st.trip!.block / 4), flow: Math.round(Math.abs(st.trip!.flowMW)), limit: SC.l26.corridorMW, ens: Math.round(st.ensMWh), aftermath: t(Math.round(st.ensMWh) > 0 ? 'level.lost.ch7.congestionDark' : 'level.lost.ch7.congestionServed') }));   // 1128c C26: say what the numbers say (0 MWh not served: the area did not go dark)
     else if (st.kind === 'imbalance') Object.assign(base, { ok: false }, fail('imbalance', { ens: r1(st.ensMWh), surplus: r1(st.surplusMWh), short: st.ensMWh >= st.surplusMWh ? 1 : 0 }));
     return base;
   }

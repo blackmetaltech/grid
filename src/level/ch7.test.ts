@@ -79,6 +79,18 @@ describe('L26 oracle', () => {
     near(E.l26.optCost, SC.l26.optCost!, 1e-9);
   });
 });
+describe('L26 incident report (1128c C26)', () => {
+  it('says what the engine says: no "went dark" when 0 MWh were not served, "went dark" when some were', () => {
+    const spec = specOf('L26')!;
+    const o = runDesign(spec, 'global', spec.naive.actions);
+    expect(o.failKind).toBe('ch7.congestion');
+    const ens = Math.round(o.track.ensMWh ?? NaN);
+    const text = String(o.reason);
+    expect(text).toContain(`(${ens} MWh not served)`);
+    if (ens === 0) { expect(text).not.toMatch(/went dark/); expect(text).toMatch(/local plants carried the load area/); }
+    else expect(text).toMatch(/load area went dark/);
+  });
+});
 describe('L27 oracle', () => {
   it('exam answers = oracles; grown board duty', () => {
     const a = examAnswers(), o = E.l27;
