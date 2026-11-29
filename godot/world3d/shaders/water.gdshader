@@ -63,7 +63,7 @@ void fragment() {
 		thick = mix(thick, 400.0, smoothstep(1.0 - bed_fade, 1.0, e));
 	}
 	float k = 1.0 - exp(-thick * 0.09);
-	vec3 col = mix(shallow, deep, k);
+	vec3 col = mix(mix(shallow, deep * 2.0, night * 0.6), deep, k);   // 11-29 class 1: under the moon the pale shelf read as a disc on the open sea
 	float foam = (1.0 - smoothstep(0.0, 1.6, thick)) * (0.55 + 0.45 * texture(wave_b, uv * 9.0 + TIME * 0.05).r);
 	col = mix(col, vec3(0.85, 0.9, 0.92), foam * 0.5 * (1.0 - night * 0.7));
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
@@ -75,6 +75,7 @@ void fragment() {
 		col = mix(col, vec3(0.92, 0.95, 0.96), sw * (1.0 - night * 0.6));
 	}
 	float rf = clamp(fres * 1.6, 0.0, 0.7);
+	rf = mix(rf, max(rf, 0.42), night);   // 11-29 class 1: at night the open sea read as a black void; it carries the night sky's tone
 	col = mix(col, sky, rf);
 	float refl = 0.0;
 	if (ssr_steps > 0) {

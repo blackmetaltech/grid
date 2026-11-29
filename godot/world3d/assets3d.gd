@@ -410,7 +410,7 @@ static func car(parent: Node3D, at: Vector3, yaw: float, quality: String) -> Nod
 	var sp: SpotLight3D = null
 	if quality != "low":
 		sp = SpotLight3D.new(); sp.light_color = Color(1.0, 0.95, 0.82); sp.spot_range = 26.0; sp.spot_angle = 30.0; sp.shadow_enabled = false
-		n.add_child(sp); sp.position = Vector3(0, 0.7, 1.9); sp.look_at_from_position(sp.position, sp.position + Vector3(0, -0.12, 1.0), Vector3.UP)
+		n.add_child(sp); sp.transform = Transform3D(Basis.looking_at(Vector3(0, -0.12, 1.0).normalized(), Vector3.UP), Vector3(0, 0.7, 1.9))   # 11-29: in the car's frame (look_at_from_position is global: the beam was not on the road)
 	Kit3D._reg(sp, lm, 28.0, 7.0, "car")
 	return n
 

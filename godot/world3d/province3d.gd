@@ -191,6 +191,8 @@ func _sky_at(mn: float) -> Dictionary:
 	var n := WorldMath.night(mn); var d := WorldMath.dusk(mn)
 	var zen := Color(0.20, 0.40, 0.74).lerp(Color(0.02, 0.035, 0.09), n).lerp(Color(0.09, 0.17, 0.42), d * 0.7)   # blue hour: a deep blue zenith
 	var hor := Color(0.70, 0.80, 0.90).lerp(Color(0.06, 0.09, 0.18), n).lerp(Color(0.95, 0.72, 0.52), d * 0.55)   # a peach band, not a red wash
+	var nsk := Look3D.night_sky(Color(0.20, 0.40, 0.74).lerp(Color(0.09, 0.17, 0.42), d * 0.7), Color(0.70, 0.80, 0.90).lerp(Color(0.95, 0.72, 0.52), d * 0.55), n)   # 11-29 class 1: one night palette
+	zen = nsk[0]; hor = nsk[1]
 	return {"n": n, "d": d, "zen": zen, "hor": hor}
 
 func _update_sky(mn: float) -> void:
@@ -253,6 +255,9 @@ func _tp(label: String) -> void:
 
 func set_model(m: Dictionary) -> void:
 	model = m
+	if not _rep_shed.is_empty():
+		if ShiftReport.is_open(): _apply_rep_shed()
+		else: _rep_shed = {}
 	_tp("")
 	var has_t: bool = m.get("terrain") is Dictionary and not (m.terrain as Dictionary).is_empty()
 	var tid: String = str(m.terrain.id) if has_t else "gen:" + str(m.level)
@@ -1359,7 +1364,7 @@ func _build_plant(u: Dictionary) -> void:
 	for cx in [-128.0, 168.0]:   # 1128c: yard floodlights at the pad corners (the plant stood unlit at night)
 		for cz in [-102.0, 102.0]:
 			Kit3D.flood_mast(n, Vector3(cx, 0.6, cz), Vector3(20.0, 0.0, 0.0), quality, 28.0, "plant")
-			_night_lights.append(_beacon(n, Vector3(cx, 29.0, cz), Color(1.0, 0.8, 0.5), 3.2, 0.009))   # the mast head as a lamp from the map camera
+			_night_lights.append(_beacon(n, Vector3(cx, 29.0, cz), Color(1.0, 0.8, 0.5), 1.7, 0.0055))   # the mast head as a lamp from the map camera; 11-29 (art review): softer, they blew out to white orbs
 	var hall_l := 110.0 if big else 70.0
 	var hall := MeshInstance3D.new(); var hm := BoxMesh.new(); hm.size = Vector3(hall_l, 26, 34); hall.mesh = hm; hall.material_override = clad; hall.position = Vector3(0, 13, 0); n.add_child(hall)
 	var lit := StandardMaterial3D.new(); lit.albedo_color = Color(0.2, 0.17, 0.12); lit.emission_enabled = true; lit.emission = Color(1.0, 0.8, 0.5); lit.emission_energy_multiplier = 2.2
@@ -1935,6 +1940,113 @@ func report_focus() -> bool:
 	_g_target = Vector3(_big_centre.x, ground(_big_centre.x, _big_centre.y), _big_centre.y)
 	_g_dist = minf(_g_dist, 900.0)
 	return true
+
+# --------------------------------------------------------------------------------------------------------------------
+# 11-29 class 2 (FailStage): the failed report goes to what failed and shows it
+# --------------------------------------------------------------------------------------------------------------------
+const FREQ_SHED := ["L19", "L20", "L21"]   # frequency jobs: under-frequency relays shed load, and a unit trips
+var _rep_shed := {}   # town id -> energy sectors drawn dark while the report is open (the engine's shed share of the load, see _fail_shed)
+
+func fail_focus(f: Dictionary) -> bool:
+	if bool(f.get("won", true)): return false
+	var lv := str(model.get("level", ""))
+	if FREQ_SHED.has(lv): return _fail_freq(f)
+	if TOWNS_REPORT.has(lv) or SUBJECT_REPORT.has(lv) or LINE_END_FOCUS.has(lv): return false   # these keep their own report frames
+	for t in model.towns:   # shed sectors in a live town: report_focus frames the boundary (WO-17)
+		if float(t.get("v", 0.0)) > 0.0:
+			for e in Array(t.get("energies", [])): if float(e) <= 0.0: return false
+	return _fail_generic(f)
+
+## The failure the engine left in the grid: a line it took out or ran over its rating (marked hot or tripped at mid-span), dead towns
+## beside a lit neighbour, or else the town with the lowest voltage. Frames them at the player's heading.
+func _fail_generic(_f: Dictionary) -> bool:
+	var worst := {}; var ws := 0.0
+	for l in model.lines:
+		var sc := 0.0
+		if not bool(l.get("in_service", true)): sc = 2.0
+		elif float(l.get("loading", 0.0)) > 1.0: sc = float(l.loading)
+		if sc > ws: ws = sc; worst = l
+	var dead: Array = []; var live: Array = []
+	for t in model.towns: (dead if float(t.get("v", 0.0)) <= 0.0 else live).append(t)
+	var pts: Array = []
+	if not worst.is_empty():
+		var lp: Array = worst.pts
+		var a := tile_to_world((lp[0] as Vector2) + Vector2(0.5, 0.5)); var b := tile_to_world((lp[lp.size() - 1] as Vector2) + Vector2(0.5, 0.5))
+		var mid := tile_to_world((lp[lp.size() / 2] as Vector2) + Vector2(0.5, 0.5)) if lp.size() > 2 else (a + b) * 0.5
+		mid.y = ground(mid.x, mid.z)
+		FailStage.mark(self, mid + Vector3(0, 22.0, 0), "hot" if bool(worst.get("in_service", true)) else "trip", 14.0)
+		pts.append(a); pts.append(b)
+	var k := 0
+	for t in dead:
+		if k >= 2: break
+		pts.append(tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5))); k += 1
+	if not dead.is_empty() and not live.is_empty():   # the nearest lit town: dark against lit
+		var d0 := tile_to_world((dead[0].pos as Vector2) + Vector2(0.5, 0.5)); var best := {}; var bd := INF
+		for t in live:
+			var q := tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5)); var dd := Vector2(q.x - d0.x, q.z - d0.z).length()
+			if dd < bd: bd = dd; best = t
+		if not best.is_empty(): pts.append(tile_to_world((best.pos as Vector2) + Vector2(0.5, 0.5)))
+	if pts.is_empty():
+		var low := {}
+		for t in live: if low.is_empty() or float(t.v) < float(low.v): low = t
+		if low.is_empty() or float(low.v) >= 0.95: return false
+		pts.append(tile_to_world((low.pos as Vector2) + Vector2(0.5, 0.5)))
+	FailStage.frame(self, pts, 27.0, NAN, 700.0, 9000.0, 0.7)
+	if not dead.is_empty(): ShiftReport.set_shed_hold(true)
+	return true
+
+## The first thermal plant (the unit the trip names sits in it on the chapter 6 maps).
+func _main_plant() -> Dictionary:
+	for u in model.get("units", []):
+		if str(u.kind) in ["coal", "nuclear", "gas"]: return u
+	return {}
+
+## WO-19..21: the engine's under-frequency relays shed `shed_mw` of `load_mw` at the event. The report shows that share of the towns'
+## energy sectors dark, as whole wedges in the towns nearest the plant (UFLS opens whole feeders), the plant with its trip mark, and frames both.
+func _fail_freq(f: Dictionary) -> bool:
+	var u := _main_plant()
+	if u.is_empty(): return false
+	var po := _plant_pose(u); var o: Vector3 = po.origin; var ps: float = po.scale
+	var pc := Vector3(o.x, ground(o.x, o.z), o.z)
+	var pts: Array = [pc]
+	_rep_shed = {}
+	var frac := clampf(float(f.get("shed_mw", 0.0)) / maxf(float(f.get("load_mw", 0.0)), 1.0), 0.0, 1.0)
+	if frac > 0.0:
+		var towns: Array = []
+		var total := 0
+		for t in model.towns:
+			var id := str(t.id)
+			if not _town_geo.has(id) or float(t.get("v", 0.0)) <= 0.0: continue
+			var c: Vector2 = _town_geo[id].c
+			towns.append([Vector2(c.x - o.x, c.y - o.z).length(), id, (t.energies as PackedFloat32Array).size()])
+			total += (t.energies as PackedFloat32Array).size()
+		towns.sort_custom(func(a, b): return a[0] < b[0])
+		var left := maxi(1, roundi(frac * float(total)))
+		for tw in towns:
+			if left <= 0: break
+			var k := mini(left, maxi(1, int(tw[2]) / 2))   # at most half a town: the relays take feeders, not whole towns
+			_rep_shed[tw[1]] = k; left -= k
+			var g2: Dictionary = _town_geo[tw[1]]
+			var a2 := float(g2.rot) + (float(k) * 0.5) * TAU / float(maxi(1, int(tw[2])))   # the middle of the dark wedge (sector k spans rot + k * TAU / n)
+			var w2: Vector2 = (g2.c as Vector2) + Vector2(cos(a2), sin(a2)) * float(g2.r) * 0.45
+			if pts.size() < 3: pts.append(Vector3(w2.x, ground(w2.x, w2.y), w2.y))
+		_apply_rep_shed()
+		_update_dynamic()
+		if OS.has_environment("CB_FAIL_LOG"): print("FAIL shed frac=%.3f total=%d rep=%s" % [frac, total, str(_rep_shed)])
+	FailStage.mark(self, pc + Vector3(0, 27.0 * ps, 0), "trip", 6.0 * ps)   # on the turbine hall roof
+	var far := pts[pts.size() - 1] as Vector3
+	FailStage.frame(self, pts, 21.0, (FailStage.yaw_towards(far, pc) + 25.0) if pts.size() > 1 else NAN, 700.0 * ps, 6000.0, 0.8)   # from beyond the dark wedge towards the plant: the wedge near, the tripped plant behind it
+	ShiftReport.set_shed_hold(true)
+	return true
+
+## Darken the first k sectors of each town in _rep_shed in the current model (presentation while the report is open).
+func _apply_rep_shed() -> void:
+	for t in model.towns:
+		var id := str(t.id)
+		if not _rep_shed.has(id): continue
+		var en: PackedFloat32Array = (t.energies as PackedFloat32Array).duplicate()
+		for k in mini(int(_rep_shed[id]), en.size()): en[k] = 0.0
+		t["energies"] = en
 
 const TOWNS_REPORT := ["L28"]   # 11-29 sweep 6 (C31): the finale's report kept the player's camera and cut Eastgate, the town it names, at the bottom edge
 

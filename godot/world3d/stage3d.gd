@@ -832,6 +832,12 @@ func house_rect(i: int) -> Rect2:
 # --------------------------------------------------------------------------------------------------------------------
 # Camera and motion
 # --------------------------------------------------------------------------------------------------------------------
+## 11-29 class 2: the failed report goes to what failed (FailStage), per chapter.
+func fail_focus(f: Dictionary) -> bool:
+	if Stage7.IDS.has(scn): return Stage7.fail_focus(self, f)
+	if Stage8.IDS.has(scn): return Stage8.fail_focus(self, f)
+	return false
+
 ## 1128c: the report frames the consequence: for a stage that names one, the camera moves to it (keeping its angle).
 const REPORT_FOCUS := {"l23": ["feeder", "estate"], "l27": ["board", "estate"], "l24": ["R1", "R2", "R3", "R4"], "l25": ["gen", "breaker", "fault"], "l26": ["corridor", "city", "control"]}
 func report_focus() -> bool:

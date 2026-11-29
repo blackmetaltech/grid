@@ -100,7 +100,7 @@ static func _lamp_mat(c: Color) -> StandardMaterial3D:
 	m.roughness = 0.3; return m
 
 static func _steel() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.46, 0.48, 0.50); m.metallic = 0.6; m.roughness = 0.45; return m
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.46, 0.48, 0.50); m.metallic = 0.2; m.roughness = 0.55; return m   # 11-29: galvanised, matte; at 0.6 metal with no reflection probe it rendered black at night
 
 static func _box(parent: Node3D, c: Vector3, s: Vector3, m: Material, nm := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = s; mi.mesh = bm; mi.material_override = m; mi.position = c
@@ -133,8 +133,10 @@ static func flood_mast(parent: Node3D, at: Vector3, aim: Vector3, quality: Strin
 	if quality != "low":
 		sp = SpotLight3D.new(); sp.light_color = Color(1.0, 0.93, 0.84); sp.spot_range = h * 5.0; sp.spot_angle = 42.0; sp.spot_attenuation = 1.0
 		sp.spot_angle_attenuation = 1.4; sp.shadow_enabled = false; sp.light_specular = 0.4
-		n.add_child(sp); sp.position = Vector3(0, h - 0.3, 0)
-		if dir.length() > 0.1: sp.look_at_from_position(sp.position, sp.position + dir.normalized(), Vector3.UP)
+		n.add_child(sp)
+		# 11-29: in the mast's own frame (look_at_from_position takes global positions: the light sat near the world origin and its pool fell on open ground)
+		var dn := dir.normalized() if dir.length() > 0.1 else Vector3.DOWN
+		sp.transform = Transform3D(Basis.looking_at(dn, Vector3.UP if absf(dn.y) < 0.99 else Vector3.FORWARD), Vector3(0, h - 0.3, 0))
 	glow(n, Vector3(0, h, 0.2), group, quality, -1.0, Color(1.0, 0.86, 0.66), 2.0, 0.0045)   # the mast head as a lamp from the camera, as the province's
 	_reg(sp, lm, energy, 3.0, group)   # Godot falls off as 1/d: 70 gives a lit yard 30-50 m out
 	return n
@@ -142,7 +144,7 @@ static func flood_mast(parent: Node3D, at: Vector3, aim: Vector3, quality: Strin
 ## A street lamp `h` m tall at `at` with its arm toward `yaw` (radians); a warm pool on the ground below.
 static func street_lamp(parent: Node3D, at: Vector3, yaw: float, quality: String, group := "town", h := 7.0) -> Node3D:
 	var n := Node3D.new(); n.name = "StreetLamp"; n.position = at; n.rotation.y = yaw; parent.add_child(n)
-	var st := _steel(); st.albedo_color = Color(0.22, 0.23, 0.24)
+	var st := _steel(); st.albedo_color = Color(0.46, 0.47, 0.48)   # 11-29: a galvanised grey post (dark ones read as black sticks at night, as C20 in the province)
 	_cyl(n, Vector3.ZERO, h, 0.09, st)
 	_box(n, Vector3(0, h, 0.7), Vector3(0.08, 0.08, 1.4), st)
 	var lm := _lamp_mat(Color(1.0, 0.74, 0.42))

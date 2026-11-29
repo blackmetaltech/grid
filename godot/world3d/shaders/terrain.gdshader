@@ -170,6 +170,7 @@ void fragment() {
 	vec3 n = nrm2(grass_n, p) * w.r + pn * paved + nrm2(forest_n, p * 1.3) * (w.g + mud) + nrm2(rock_n, p * 0.6) * w.b + nrm2(sand_n, p * 1.5) * w.a;
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = 0.9 * (1.0 - smoothstep(150.0, 1500.0, vd));   // normal detail only up close: no specular sparkle far away
+	col *= mix(vec3(1.0), vec3(0.80, 0.96, 1.06), smoothstep(0.3, 0.9, night));   // 11-29 class 1: the yellow-olive grass read as khaki under the moon; cooler at night
 	ALBEDO = col * cloud_shade(wpos.xz);
 	ROUGHNESS = max(mix(0.95, 0.75, w.b) * mix(1.0, 0.5, mud), mix(0.0, 0.97, smoothstep(300.0, 2500.0, vd)));
 	SPECULAR = 0.3;

@@ -60,6 +60,12 @@ $(SIDECAR): $(ENGINE_SRC)
 
 sidecar: $(SIDECAR)
 
+# a new class_name needs Godot's class cache rebuilt before the game can run: re-import when any script is newer than the cache
+CLASS_CACHE := godot/.godot/global_script_class_cache.cfg
+$(CLASS_CACHE): $(shell find godot -name '*.gd' -not -path '*/.godot/*' 2>/dev/null)
+	timeout 600 $(GODOT) --headless --path godot --import >/dev/null 2>&1 || true
+	@touch $@
+
 import:
 	timeout 600 $(GODOT) --headless --path godot --import >/dev/null 2>&1 || true
 
@@ -69,7 +75,7 @@ tour-save:
 	@if [ "$(SAVE)" = "tour" ]; then bash scripts/tour-save.sh build/tour-data; fi
 	@if [ "$(SAVE)" = "fresh" ]; then rm -rf build/fresh-data; mkdir -p build/fresh-data; echo "New empty save in build/fresh-data (your own save is not touched)."; fi
 
-run: sidecar tour-save
+run: sidecar $(CLASS_CACHE) tour-save
 	cd godot && env $(RUN_ENV) $(GODOT) --path . --rendering-method forward_plus $(if $(WIN),--resolution $(WIN),)
 
 test:

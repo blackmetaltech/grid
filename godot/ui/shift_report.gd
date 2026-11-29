@@ -80,7 +80,8 @@ static func open(app: CbApp) -> bool:
 		var prow := HFlowContainer.new(); prow.add_theme_constant_override("h_separation", 12); vb.add_child(prow)
 		var again := PaperKit.btn(T("REP_P0_AGAIN"), false, func(): app.start_level("P0", true), 20); again.name = "Retry"; prow.add_child(again)
 		var go := PaperKit.btn(T("REP_P0_GO"), true, func(): app.start_level("L01", true), 20); go.name = "Next"; prow.add_child(go)
-		_hold_now(app)
+		if GridTheme.look2: _frame_for_report(app, w)   # 11-29 class 2: the prologue's report goes to the line that overloaded, like every job's
+		else: _hold_now(app)
 		go.call_deferred("grab_focus")
 		PaperKit.glass = false
 		return true
@@ -141,7 +142,8 @@ static func _frame_for_report(app: CbApp, w: float) -> void:
 	if wv == null: return
 	var l3 = wv.get("look3d")
 	if l3 == null or not is_instance_valid(l3) or not (l3 as Node3D).visible: return
-	if l3.has_method("report_focus") and l3.report_focus(): pass
+	if bool(_d.get("lost", false)) and l3.has_method("fail_focus") and l3.fail_focus(FailStage.facts(app)): pass   # 11-29 class 2: what failed, from the engine
+	elif l3.has_method("report_focus") and l3.report_focus(): pass
 	_hold_now(app)
 	var c3: Camera3D = l3.get("cam")
 	if c3 == null or l3.get("_g_target") == null: return

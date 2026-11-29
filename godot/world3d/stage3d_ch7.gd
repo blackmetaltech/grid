@@ -89,7 +89,7 @@ static func tree_ok(s: Stage3D, x: float, z: float) -> float:
 
 static func camera(scn: String) -> Array:   # [target, yaw deg, pitch deg, dist m]
 	match scn:
-		"l24": return [Vector3(-22.0, 0.0, 2.0), -22.0, 27.0, 100.0]   # 1128c manager: the relays were specks; closer and higher   # 11-28 (Sigrid): the four relays were specks under the chart; closer, centred on them
+		"l24": return [Vector3(-70.0, 0.0, 22.0), -60.0, 18.0, 125.0]   # 11-29: along the feeder from its head: four relays and their homes running away up the valley   # 1128c manager: the relays were specks; closer and higher   # 11-28 (Sigrid): the four relays were specks under the chart; closer, centred on them
 		"l27": return [Vector3(0.0, 0.0, -24.0), 16.0, 25.0, 140.0]   # the three units come down from under the exam card
 		"l25": return [Vector3(30.0, 0.0, 0.0), -34.0, 22.0, 100.0]   # 1128c manager: the generator, its bay and the line large
 		"l26": return [Vector3(62.0, 0.0, -10.0), -6.0, 22.0, 345.0]   # 11-29: the load area (the city) in frame with the plants; it was cut at the right edge
@@ -210,6 +210,11 @@ static func _site_lights(s: Stage3D) -> void:
 		if not s.anchors.has(k): continue
 		var a: Vector3 = s.anchors[k]
 		var m := Vector3(a.x + 7.0, 0.0, a.z + 7.0); m.y = s.ground(m.x, m.z)
+		if s.scn == "l24":   # 11-29: the mast stands at the pad's corner and lights the pad (its pool lay on the open slope)
+			var pc: Vector3 = a - Vector3(2.6, 5.5, 0.5)
+			m = Vector3(pc.x - 6.0, 0.0, pc.z + 4.0); m.y = s.ground(m.x, m.z)
+			Kit3D.flood_mast(s._root, m, pc, s.quality, 9.0, "site", 10.0)
+			continue
 		Kit3D.flood_mast(s._root, m, Vector3(a.x, s.ground(a.x, a.z), a.z), s.quality, 11.0, "site", 9.0 if s.scn == "l26" else 16.0)
 
 static func _build_board(s: Stage3D) -> void:
@@ -484,6 +489,54 @@ static func _build_l24(s: Stage3D) -> void:
 	d["order"] = []
 	d["cur"] = -1
 	s.anchors["fault"] = s.anchors.get("R1", Vector3.ZERO)
+	_dress_l24(s)
+
+## 11-29 (sweep 6: "a feeder with houses"): the customers each section feeds, on the camera side of the valley, their windows on the section's
+## supply (dark when the engine's relays leave that section without supply); a gravel track along the line; each substation pad in gravel behind
+## chain-link with a floodlight on it.
+static func _dress_l24(s: Stage3D) -> void:
+	var d: Dictionary = s.d7
+	var gy := Callable(s, "ground")
+	d["sec_mats"] = []; d["sec_grp"] = []; d["sec_houses"] = []
+	for k in 4:
+		var grp := "l24_s%d" % k
+		var win := Kit3D._lamp_mat(Color(1.0, 0.80, 0.52)); win.albedo_color = Color(0.12, 0.11, 0.09)
+		Kit3D._reg(null, win, 0.0, 5.0, grp)
+		var hm := Assets3D.house_mats(win, grp); (hm.keep as Array).append(win)
+		d.sec_mats.append(hm); d.sec_grp.append(grp)
+		var x0: float = L24_X[k]; var x1: float = L24_X[k + 1]
+		var hs: Array = []
+		for i in 3:
+			var hx := lerpf(x0 + 16.0, x1 - 10.0, float(i) / 2.0) + 3.0 * sin(float(k * 7 + i))
+			var hz := _zc24(hx) + 25.0 + 4.0 * float((k + i) % 2)
+			var hn := Assets3D.house(s._root, (k * 3 + i) % 4, Vector3(hx, s.ground(hx, hz) - 0.1, hz), PI + 0.08 * sin(float(i + k)), hm, s.quality)
+			hn.scale = Vector3.ONE * 0.62
+			hs.append(hn.position)
+		d.sec_houses.append(hs)
+	# the track along the valley, on the houses' side of the line
+	var px := -175.0
+	while px < 175.0:
+		var nx := px + 14.0
+		Assets3D.strip(s._root, gy, Vector2(px, _zc24(px) + 16.0), Vector2(nx, _zc24(nx) + 16.0), 3.6, "gravel", Color(0.55, 0.53, 0.50), "Track")
+		px = nx
+	# the source: the primary substation at the feeder's head (upstream of every relay, so it stays lit whatever opens): a transformer on a lit yard
+	var sx := L24_X[0] - 30.0; var sz := _zc24(sx) + 6.0
+	var sc := Vector2(sx, sz)
+	Assets3D.strip(s._root, gy, sc - Vector2(11.0, 0.0), sc + Vector2(11.0, 0.0), 16.0, "gravel", Color(0.6, 0.58, 0.55), "SourceYard")
+	Kit3D.fence(s._root, Rect2(sc - Vector2(10.0, 7.5), Vector2(20.0, 15.0)), gy, [sc + Vector2(10.0, 0.0)])
+	Kit3D.power_transformer(s._root, Vector3(sx - 2.0, s.ground(sx - 2.0, sz), sz), 0.0, 0.8)
+	var hut := s._box(s._root, Vector3(sx + 5.0, s.ground(sx + 5.0, sz + 4.0) + 1.6, sz + 4.0), Vector3(5.0, 3.2, 3.6), s._mat(Color(0.62, 0.60, 0.56), 0.8), "ControlHut")
+	var wm := Kit3D._lamp_mat(Color(1.0, 0.82, 0.55)); wm.albedo_color = Color(0.1, 0.1, 0.1); (d.get("keep_mats", []) as Array).append(wm); d["src_win"] = wm
+	var wb := s._box(hut, Vector3(0.0, 0.3, 1.82), Vector3(2.6, 0.9, 0.06), wm, "Window"); wb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Kit3D._reg(null, wm, 0.0, 5.0, "site")
+	Kit3D.flood_mast(s._root, Vector3(sx - 9.0, s.ground(sx - 9.0, sz + 6.5), sz + 6.5), Vector3(sx, s.ground(sx, sz), sz), s.quality, 9.0, "site", 12.0)
+	s.anchors["source"] = Vector3(sx, s.ground(sx, sz), sz)
+	for k in 4:   # the pads: gravel, chain-link with a gate on the track side, a utility box
+		var kn: Node3D = d.kiosk[k].node
+		var c := Vector2(kn.position.x, kn.position.z)
+		Assets3D.strip(s._root, gy, c - Vector2(7.0, 0.0), c + Vector2(7.0, 0.0), 10.0, "gravel", Color(0.6, 0.58, 0.55), "Pad")
+		Kit3D.fence(s._root, Rect2(c - Vector2(6.5, 4.5), Vector2(13.0, 9.0)), gy, [c + Vector2(0.0, 4.5)])
+		Assets3D.prop(s._root, "utility_box_01", Vector3(c.x + 5.0, s.ground(c.x + 5.0, c.y - 3.2), c.y - 3.2), 0.0, 1.2)
 
 static func _build_l25(s: Stage3D) -> void:
 	var d: Dictionary = s.d7
@@ -654,6 +707,12 @@ static func apply(s: Stage3D) -> void:
 				order.append({"id": str(f.id), "opener": op, "amps": int(f.amps)})
 			d["order"] = order; d["rev"] = rev
 			for k in 4: _lamp24(d, k, -1)
+			var bad := _bad24(q) if rev and not bool(q.get("ok", true)) else {}
+			d["bad"] = bad
+			var dark_from := int(bad.get("dark_from", 9))
+			for k in 4:
+				var dk := k >= dark_from
+				Kit3D.set_group(str(d.sec_grp[k]), not dk); Assets3D.dim_mats(d.sec_mats[k], dk)
 		"l25":
 			d["rev"] = rev
 			d["clear_s"] = float(q.clearMs) / 1000.0
@@ -709,6 +768,76 @@ static func _lamp24(d: Dictionary, k: int, open: int) -> void:
 # --------------------------------------------------------------------------------------------------------------------
 # Motion: the fault flashes and the replays (the engine's data on a clock)
 # --------------------------------------------------------------------------------------------------------------------
+## L24: what went wrong, from the engine's study (kind, per fault the relays' times). miscoordination: the tightest fault, its own relay `dn` and the
+## upstream relay `up` that also opened; every section from `up` on lost supply. burnt: the faulted section's relay was too slow for its conductor;
+## blind: no relay saw the fault (the first relay clears it in the end); nuisance: a relay opened on load. Returns {} when nothing failed.
+static func _bad24(q: Dictionary) -> Dictionary:
+	var kind := str(q.get("kind", ""))
+	var faults: Array = q.get("faults", [])
+	if faults.is_empty(): return {}
+	var w: Dictionary = {}
+	if kind == "burnt":
+		for f in faults: if bool(f.get("burnt", false)): w = f; break
+	if w.is_empty():
+		for f in faults:
+			if int(f.section) <= 1: continue
+			if w.is_empty() or float(f.get("marginS", 1e9)) < float(w.get("marginS", 1e9)): w = f
+	if w.is_empty(): w = faults[0]
+	var dn := int(w.section) - 1
+	var tm: Array = w.get("times", [])
+	var up := -1; var best := 1e9
+	for j in dn:
+		if j >= tm.size() or tm[j] == null or tm[dn] == null: continue
+		var gap := float(tm[j]) - float(tm[dn])
+		if gap >= 0.0 and gap < best: best = gap; up = j
+	var out := {"kind": kind, "fault": str(w.id), "dn": dn, "up": up}
+	match kind:
+		"miscoordination": out["dark_from"] = up if up >= 0 else dn
+		"blind": out["dark_from"] = 0
+		_: out["dark_from"] = dn
+	return out
+
+## 11-29 class 2 (FailStage): the report goes to the relays that opened, the fault, and the houses that lost supply.
+static func fail_focus(s: Stage3D, f: Dictionary) -> bool:
+	var d: Dictionary = s.d7
+	match s.scn:
+		"l24":
+			var bad: Dictionary = d.get("bad", {})
+			if bad.is_empty(): return false
+			var pts: Array = []
+			var fp: Node3D = d.fault_pos[str(bad.fault)].node
+			FailStage.mark(s, fp.position + Vector3(0, 9.5, 5.0), "burn", 1.2)   # the arc on the line at the fault: fire and smoke where it struck
+			pts.append(fp.position)
+			for k in [int(bad.get("up", -1)), int(bad.dn)]:
+				if k < 0: continue
+				var kn: Node3D = d.kiosk[k].node
+				FailStage.mark(s, kn.position + Vector3(2.6, 2.9, 0.5), "trip", 0.8)
+				pts.append(kn.position)
+			var up := int(bad.get("up", -1))
+			for k in range(maxi(up, 0), int(bad.dn) + 1):   # the healthy homes the upstream relay cut, and the faulted section's
+				for hp in d.sec_houses[k]: pts.append(hp)
+			if int(bad.get("dark_from", 9)) > 0:   # one lit house before the dark ones: the boundary
+				pts.append((d.sec_houses[int(bad.dark_from) - 1] as Array)[2])
+			FailStage.frame(s, pts, 12.0, -66.0, 45.0, 105.0, 1.05)   # along the feeder from its head, on the homes' side: the tripped relay near, the cut homes along the track, the fault behind
+			return true
+		"l25":   # the plant slipped a pole: its breaker opened late, the unit tripped out of step
+			if not bool(d.get("rev", false)): return false
+			FailStage.mark(s, s.anchors.breaker - Vector3(0, 4.0, 0), "trip", 1.4)
+			FailStage.mark(s, s.anchors.gen + Vector3(0, 4.0, 0), "trip", 2.2)
+			FailStage.mark(s, d.fault_at, "burn", 1.6)
+			FailStage.frame(s, [s.anchors.gen, s.anchors.breaker, d.fault_at], 16.0, NAN, 50.0, 140.0, 0.9)
+			return true
+		"l26":   # the corridor tripped on overload: the trip on the line, the plants and the load area at its ends
+			if s.q.get("trip") == null: return false
+			FailStage.mark(s, s.anchors.corridor, "trip", 3.0)
+			FailStage.frame(s, [s.anchors.corridor, s.anchors.city, s.anchors.control], 20.0, NAN, 120.0, 420.0, 0.85)
+			return true
+		"l27":   # the breaker could not break the fault: fire at the board, the estate dark
+			if not bool(d.get("failed", false)) or not s.anchors.has("board"): return false
+			FailStage.mark(s, s.anchors.board, "burn", 1.4)
+			return false   # REPORT_FOCUS frames board and estate
+	return false
+
 static func process(s: Stage3D, dt: float) -> void:
 	var d: Dictionary = s.d7
 	if d.is_empty() or s.q.is_empty(): return
@@ -727,12 +856,15 @@ static func process(s: Stage3D, dt: float) -> void:
 				for f in d.fault_pos: (d.fault_pos[f].flash as MeshInstance3D).visible = false
 				return
 			var order: Array = d.order; var idx := int(t / 2.5) % order.size()
+			if not (d.get("bad", {}) as Dictionary).is_empty() and ShiftReport.is_open():   # 11-29: the report holds on the fault that failed
+				for i in order.size(): if str(order[i].id) == str(d.bad.fault): idx = i
 			var cur: Dictionary = order[idx]
 			for f in d.fault_pos:
 				var fl: MeshInstance3D = d.fault_pos[f].flash
 				fl.visible = str(f) == str(cur.id)
 				if fl.visible: (fl.material_override as ShaderMaterial).set_shader_parameter("power", 2.4 * pulse)
 			for k in 4: _lamp24(d, k, int(cur.opener))
+			if not (d.get("bad", {}) as Dictionary).is_empty() and ShiftReport.is_open() and int(d.bad.get("up", -1)) >= 0: _lamp24(d, int(d.bad.up), int(d.bad.up))   # both relays show open
 			d["cur"] = idx
 			var fp: Node3D = d.fault_pos[str(cur.id)].node
 			s.anchors["fault"] = fp.position + Vector3(0, 7.0, 0)

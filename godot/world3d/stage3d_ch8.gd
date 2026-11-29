@@ -34,7 +34,12 @@ static var _hm: Dictionary = {}
 static var _barn: Array = []
 
 static func sky_minute(scn: String) -> float:
-	return 720.0 if scn == "l35" else 1110.0   # L35 is the feeder at noon; the rest stand at dusk, when the windows are what you read
+	match scn:   # 11-29 class 4: the same lane four times, so each job gets its own hour (the dial and the radio read it, C04)
+		"l35": return 720.0    # the feeder at noon: the roofs export
+		"l33": return 1320.0   # 22:00, deep night: the recloser and the fuse lamps carry the scene
+		"l36": return 435.0    # 07:15, first light: the exam morning
+		"l32": return 1170.0   # 19:30, blue hour
+	return 1110.0   # L31, L34 at dusk, when the windows are what you read
 
 static func zc(x: float) -> float: return 12.0 * sin(x / 75.0) + 5.0 * sin(x / 29.0 + 1.0)   # the lane's centre line
 static func houses_for(customers: int) -> int: return clampi(ceili(float(customers) / HOUSE_CUSTOMERS), 3, 10)
@@ -135,8 +140,10 @@ static func tree_ok(s: Stage3D, x: float, z: float) -> float:
 
 static func camera(scn: String) -> Array:   # [target, yaw deg, pitch deg, dist m]
 	match scn:
-		"l32": return [Vector3(10.0, 0.0, 40.0), -38.0, 18.0, 365.0]
-		"l33": return [Vector3(-5.0, 0.0, 40.0), -38.0, 18.0, 350.0]
+		"l32": return [Vector3(40.0, 0.0, 30.0), 48.0, 19.0, 330.0]    # 11-29 class 4: from the tie end, the spurs coming towards the camera
+		"l33": return [Vector3(-90.0, 0.0, 30.0), -78.0, 15.0, 230.0]  # low along the trunk from the recloser at the head
+		"l36": return [Vector3(-40.0, 0.0, 0.0), -8.0, 24.0, 330.0]    # from the south, high: the whole feeder as the exam's diagram
+		"l35": return [Vector3(30.0, 0.0, 10.0), 30.0, 22.0, 300.0]    # from the far end, the PV roofs near
 		"l34": return [Vector3(-12.0, 0.0, 0.0), -30.0, 14.0, 105.0]   # 11-28: the village comes out from behind the charts
 	return [Vector3(-20.0, 0.0, 10.0), -38.0, 17.0, 345.0]
 
@@ -637,6 +644,50 @@ static func apply(s: Stage3D) -> void:
 		"l34": _apply_l34(s, q, d)
 		"l35": _apply_l35(s, q, d)
 		"l36": _apply_l36(s, q, d)
+
+## 11-29 class 2 (FailStage): the report goes to the part of the feeder that failed and shows it.
+static func fail_focus(s: Stage3D, _f: Dictionary) -> bool:
+	var d: Dictionary = s.d8; var q: Dictionary = s.q
+	if d.is_empty() or q.is_empty(): return false
+	match s.scn:
+		"l31", "l35":   # voltage out of band: the worst village (far end) near, the head of the feeder behind it
+			var tree: Array = q.get("tree", [])
+			if tree.is_empty(): return false
+			var band: Dictionary = q.band; var worst := -1; var wd := 0.0
+			for i in tree.size():
+				var v := float(tree[i].vPeakV) if s.scn == "l31" else float(q.noon.vV[i])
+				var dev := float(band.loV) - v if s.scn == "l31" else v - float(band.get("hiV", 253.0))
+				if dev > wd: wd = dev; worst = i
+			if worst < 0: worst = tree.size() - 1
+			var vg: Dictionary = d.village[worst]
+			var pts: Array = [Vector3(float(vg.cx), s.ground(float(vg.cx), float(vg.cz)), float(vg.cz))]
+			if worst > 0: var v2: Dictionary = d.village[worst - 1]; pts.append(Vector3(float(v2.cx), s.ground(float(v2.cx), float(v2.cz)), float(v2.cz)))
+			FailStage.frame(s, pts, 15.0, 66.0, 70.0, 220.0, 0.8)   # from beyond the far end, looking back up the lane to the head
+			return true
+		"l32":   # the section that costs the most minutes: a fault there and everything past it dark
+			if str(d.get("worst", "")) == "" or not s.anchors.has("blame"): return false
+			var vg: Dictionary = d.village[str(d.worst)]
+			FailStage.mark(s, s.anchors.blame - Vector3(0, 6.0, 0), "burn", 1.6)
+			FailStage.frame(s, [s.anchors.blame, Vector3(float(vg.cx), s.ground(float(vg.cx), float(vg.cz)), float(vg.cz))], 17.0, 40.0, 80.0, 230.0, 0.75)
+			return true
+		"l33":   # the recloser locked out (or a fuse blew): its lamp red, the spur's fault burning, the customers dark
+			var kind := str(d.get("kind", "ok"))
+			var pts: Array = []
+			if kind in ["miscoordination", "nuisance"] and s.anchors.has("recloser"):
+				FailStage.mark(s, s.anchors.recloser, "trip", 1.2); pts.append(s.anchors.recloser)
+			for id in (d.get("state", {}) as Dictionary):
+				if str(d.state[id]) == "open" or kind == "miscoordination":
+					if s.anchors.has(str(id)) and pts.size() < 3:
+						FailStage.mark(s, s.anchors[str(id)] - Vector3(0, 4.0, 0), "burn", 1.4); pts.append(s.anchors[str(id)]); break
+			if pts.is_empty(): return false
+			if s.anchors.has("end") and kind == "miscoordination": pts.append(s.anchors.end)
+			FailStage.frame(s, pts, 16.0, -60.0, 70.0, 260.0, 0.8)
+			return true
+		"l34":   # the survivor overheated and its protection tripped: the hot unit burns
+			if not bool(q.get("overheat", false)) or (d.bays as Array).size() < 2: return false
+			FailStage.mark(s, (d.bays[1] as Node3D).position + Vector3(0, 6.0, 0), "burn", 1.3)
+			return false   # the opening camera already frames the yard and the village
+	return false
 
 static func _apply_l31(s: Stage3D, q: Dictionary, d: Dictionary) -> void:
 	var band: Dictionary = q.band; var tree: Array = q.tree

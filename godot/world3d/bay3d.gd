@@ -126,6 +126,8 @@ func _update_sky(mn: float) -> void:
 	var n := WorldMath.night(mn); var d := WorldMath.dusk(mn)
 	var zen := Color(0.20, 0.40, 0.74).lerp(Color(0.035, 0.06, 0.15), n).lerp(Color(0.09, 0.17, 0.42), d * 0.7)   # 1.18: a moonlit night sky, not a black hole above the sea (Sigrid r7-c)
 	var hor := Color(0.70, 0.80, 0.90).lerp(Color(0.10, 0.14, 0.26), n).lerp(Color(0.95, 0.72, 0.52), d * 0.55)
+	var nsk := Look3D.night_sky(Color(0.20, 0.40, 0.74).lerp(Color(0.09, 0.17, 0.42), d * 0.7), Color(0.70, 0.80, 0.90).lerp(Color(0.95, 0.72, 0.52), d * 0.55), n)   # 11-29 class 1: one night palette
+	zen = nsk[0]; hor = nsk[1]
 	sky_mat.set_shader_parameter("zenith", zen); sky_mat.set_shader_parameter("horizon", hor); sky_mat.set_shader_parameter("ground", hor * 0.35)
 	sky_mat.set_shader_parameter("night", n); sky_mat.set_shader_parameter("dusk", d)
 	sky_mat.set_shader_parameter("sun_glow", Color(1.0, 0.62, 0.32).lerp(Color(1.0, 0.9, 0.75), 1.0 - d))
@@ -570,13 +572,14 @@ func _build_lighthouse() -> void:
 	n.position = Vector3(x, maxf(ground(x, z), 0.0) - 0.3, z); _root_static.add_child(n)
 	var mi := MeshInstance3D.new(); mi.mesh = Props3D.lighthouse()
 	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.7; mi.material_override = mat; n.add_child(mi)
-	var lamp := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.9; sm.height = 1.8; sm.radial_segments = 12; sm.rings = 6; lamp.mesh = sm
+	var lamp := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.3; sm.height = 2.6; sm.radial_segments = 12; sm.rings = 6; lamp.mesh = sm
 	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1.0, 0.92, 0.7)
 	lamp.material_override = lm; lamp.position = Vector3(0, 16.4, 0); lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(lamp)
 	var o := OmniLight3D.new(); o.omni_range = 70.0; o.light_color = Color(1.0, 0.9, 0.7); o.position = Vector3(0, 16.4, 0); n.add_child(o)
 	var halo := MeshInstance3D.new(); var hm := SphereMesh.new(); hm.radius = 7.0; hm.height = 14.0; hm.radial_segments = 12; hm.rings = 6; halo.mesh = hm
 	var hmat := ShaderMaterial.new(); hmat.shader = load("res://world3d/shaders/glow.gdshader"); hmat.set_shader_parameter("tint", Color(1.0, 0.85, 0.55, 0.05)); hmat.set_shader_parameter("power", 1.0)
 	halo.material_override = hmat; halo.position = Vector3(0, 16.4, 0); halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(halo)
+	halo.visible = false   # 11-29 (art review: "a muddy beige disc"): the billboard glow below replaces the haze sphere
 	_lh = {"light": o, "lamp": lm, "halo": hmat}
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -898,10 +901,10 @@ func _update_lights() -> void:
 		mat.emission = WHITE; mat.emission_energy_multiplier = b * 4.0
 		var pm: ShaderMaterial = _porch.pool; pm.set_shader_parameter("tint", Color(WHITE, 1.0)); pm.set_shader_parameter("power", b * 0.9)
 	if not _lh.is_empty():
-		var nn := WorldMath.night(float(model.get("minute", 1080.0)))
+		var nn := WorldMath.night(ShiftReport.night_hold(float(model.get("minute", 1080.0))))   # 11-29: a held night lights the lighthouse too
 		var k := clampf(0.25 + 1.2 * nn, 0.0, 1.4)
 		(_lh.light as OmniLight3D).light_energy = 3.0 * k; (_lh.halo as ShaderMaterial).set_shader_parameter("power", 1.0 * k)
-		(_lh.lamp as StandardMaterial3D).albedo_color = Color(1.0, 0.92, 0.7) * (0.6 + 1.6 * k)
+		(_lh.lamp as StandardMaterial3D).albedo_color = Color(1.0, 0.82, 0.55) * (0.6 + 3.2 * k)   # 11-29: blooms as the one working light at night
 
 ## What the scene's own lights say (tests/bay_lights_truth.gd): per home its brightness, the Light3D's energy and colour; the porch bulb.
 func lamp_report() -> Dictionary:
@@ -933,6 +936,29 @@ func report_focus() -> bool:
 		var sp := cam.unproject_position(p3)
 		if sp.x > vs.x * 0.05 and sp.x < vs.x * 0.62 and sp.y > vs.y * 0.1 and sp.y < vs.y * 0.85: return false
 	_g_target = p3; _g_dist = minf(_g_dist, _dist_default)
+	return true
+
+## 11-29 class 2 (FailStage): a failed night frames the homes that missed the limit (dark or dim), the hut when there is one, from the sea side,
+## so the island and the lit lighthouse stand behind them: the dark hamlet against the one light that works.
+func fail_focus(f: Dictionary) -> bool:
+	if bool(f.get("won", true)) or title or cam == null or _homes.is_empty(): return false
+	var pts: Array = []; var all: Array = []
+	for h in _homes:
+		var p3: Vector3 = (h.light as Node3D).get_parent().global_position
+		all.append(p3)
+		if home_brightness(model, int(h.ti), int(h.k)) < 0.98 or not home_warm(model, int(h.ti)): pts.append(p3)
+	if pts.is_empty(): pts = all
+	if not _porch.is_empty(): pts.append((_porch.light as Node3D).get_parent().global_position)
+	var c := Vector3.ZERO
+	for p in pts: c += p
+	c /= float(pts.size())
+	var yaw := NAN
+	if _lh_pos.x > -1e8: yaw = FailStage.yaw_towards(c, Vector3(_lh_pos.x, 0.0, _lh_pos.y)) - 24.0   # the lighthouse behind the hamlet, left of it (clear of the sheet)
+	FailStage.frame(self, pts, 15.0, yaw, 60.0 * _bs(), _dist_default, 0.95)
+	if _lh_pos.x > -1e8:   # aim a little inland: the hamlet sits low in the frame, the island and lighthouse above it, less open sea
+		var inl := Vector3(_lh_pos.x, 0.0, _lh_pos.y) - Vector3(c.x, 0.0, c.z)
+		_g_target += inl.normalized() * minf(inl.length() * 0.18, _g_dist * 0.22); _clamp_goal()
+	ShiftReport.set_shed_hold(true)
 	return true
 
 func reset_camera() -> void:
