@@ -475,6 +475,7 @@ func _build_l11() -> void:
 		var pl := OmniLight3D.new(); pl.position = Vector3(0, 4.0, 2.0); pl.omni_range = 14.0; pl.light_energy = 2.0; pl.light_color = Color(1.0, 0.86, 0.66); ph.add_child(pl)
 	anchors["pump"] = Vector3(L11_PUMP.x, pg + 8.0, L11_PUMP.z)
 	_water(-0.5, Rect2(70.0, -6.0, 36.0, 24.0), Vector2(0.0, 0.0))
+	_l11_waterworks(ph, pipe)
 	# the bus: three wires on poles behind the buildings, and the yard's lamps
 	var bpoles: Array = []
 	for k in 7: bpoles.append(_pole10(-62.0 + 22.0 * k, -14.0, "BusPole%d" % k, false))
@@ -485,6 +486,37 @@ func _build_l11() -> void:
 	anchors["bus"] = (bpoles[2] as Node3D).position + Vector3(0, L10_H + 2.0, 0)
 	for p in [Vector2(-66.0, 14.0), Vector2(-24.0, 14.0), Vector2(30.0, 14.0), Vector2(46.0, 14.0)]: _lamp_post(p)
 	_trees(_tree_ok11, 300.0, 8.0)
+
+## 11-29 (sweep 7: "pump on a bare slab"): the pump house as a small waterworks. The delivery runs from the pump over the roof to two
+## storage tanks and on to a water tower; a gravel yard round them, a fence, a floodlight, the maintenance van. The tanks and tower are the
+## CC0 Kenney industrial kit (Look3D.industry_mat, lit with the bus). Presentation only.
+var _l11_ind: ShaderMaterial
+func _l11_waterworks(_ph: Node3D, pipe: Material) -> void:
+	_l11_ind = Look3D.industry_mat(Color(0.82, 0.84, 0.86))
+	var o := L11_PUMP
+	var gy := func(x: float, z: float) -> float: return ground(x, z)
+	var yard := Node3D.new(); yard.name = "Waterworks"; _root.add_child(yard)
+	var gravel := _soft_mat("sand", Color(0.46, 0.45, 0.42), 0.3, 0.3, 0.0, 0.2)
+	var yc := Vector3(o.x + 14.0, ground(o.x + 14.0, o.z + 20.0) - 1.4, o.z + 20.0)
+	_box(yard, yc, Vector3(46.0, 3.0, 26.0), gravel, "WaterworksYard")
+	for k in 2:   # two storage tanks, 12 m across
+		Assets3D.industry(yard, "detail-tank-large", Vector3(o.x + 4.0 + 17.0 * k, ground(o.x + 4.0 + 17.0 * k, o.z + 24.0) + 0.1, o.z + 24.0), 0.0, Vector3(8.0, 10.0, 8.0), _l11_ind)
+	Assets3D.industry(yard, "water-tower", Vector3(o.x + 31.0, ground(o.x + 31.0, o.z + 12.0), o.z + 12.0), 0.0, Vector3(11.0, 11.0, 11.0), _l11_ind)
+	# the delivery: up through the roof (the pump house's own riser ends at 6.4 m), along to the tanks and down into each
+	var rz := o.z - 0.5
+	var top := ground(o.x, o.z) + 6.4
+	_beam(_root, Vector3(o.x + 1.8, top, rz), Vector3(o.x + 1.8, top, o.z + 15.0), 0.4, pipe)
+	_beam(_root, Vector3(o.x + 1.8, top, o.z + 15.0), Vector3(o.x + 21.0, top, o.z + 15.0), 0.4, pipe)
+	for k in 2:
+		var tx := o.x + 4.0 + 17.0 * k
+		_beam(_root, Vector3(tx, top, o.z + 15.0), Vector3(tx, top, o.z + 18.5), 0.3, pipe)
+	for k in 6:   # pipe supports
+		var sx := o.x + 1.8 + 3.8 * k
+		_beam(_root, Vector3(sx, ground(sx, o.z + 15.0), o.z + 15.0), Vector3(sx, top, o.z + 15.0), 0.12, pipe)
+	Kit3D.fence(yard, Rect2(o.x - 9.0, o.z + 8.0, 46.0, 25.0), gy, [Vector2(o.x - 9.0, o.z + 20.0)])
+	Kit3D.flood_mast(yard, Vector3(o.x - 8.0, ground(o.x - 8.0, o.z + 9.0), o.z + 9.0), Vector3(o.x + 8.0, 0.0, o.z + 18.0), quality, 12.0, "yard_lamps")
+	Kit3D.van(yard, Vector3(o.x - 14.0, ground(o.x - 14.0, o.z + 14.0) + 0.05, o.z + 14.0), 0.4)
+	anchors["tanks"] = Vector3(o.x + 12.0, ground(o.x + 12.0, o.z + 24.0) + 6.0, o.z + 24.0)
 
 func _tree_ok11(x: float, z: float) -> float:
 	if Rect2(-92.0, -32.0, 150.0, 70.0).has_point(Vector2(x, z)) or Rect2(66.0, -12.0, 44.0, 36.0).has_point(Vector2(x, z)): return 0.0
@@ -754,6 +786,7 @@ func _apply_l11() -> void:
 	for s in _spin:
 		if bool(s.get("pump", false)): s["w"] = 7.0 if bool(q.started) else 0.0
 	if _pump_lamp != null: _pump_lamp.emission_energy_multiplier = 3.0 if bool(q.started) else 0.0
+	if _l11_ind != null: _l11_ind.set_shader_parameter("lit", clampf(lb, 0.0, 1.0))
 
 func _apply_l12() -> void:
 	var n := int(q.circuits); var pct := int((q.build as Dictionary).seriesPct)
@@ -835,6 +868,9 @@ func house_rect(i: int) -> Rect2:
 ## 11-29 class 2: the failed report goes to what failed (FailStage), per chapter.
 func fail_focus(f: Dictionary) -> bool:
 	if scn == "l10": return _fail_l10(f)
+	if scn == "l11": return _fail_l11(f)
+	if scn == "l12": return _fail_l12(f)
+	if scn == "l13": return _fail_l13(f)
 	if Stage7.IDS.has(scn): return Stage7.fail_focus(self, f)
 	if Stage8.IDS.has(scn): return Stage8.fail_focus(self, f)
 	return false
@@ -861,6 +897,40 @@ func _fail_l10(f: Dictionary) -> bool:
 	if pts.size() < 3:
 		for i in range(0, mini(18, _homes.size()), 5): pts.append(Vector3(_house_geo[i].pos.x, 0.0, _house_geo[i].pos.y))
 	FailStage.frame(self, pts, 13.0, NAN, 50.0, 115.0, 1.2)
+	return true
+
+## 11-29 class 2 (C): WO-11. The pump started on the bus and the dip tripped the other motors: the trip lamps sit over the motor hall,
+## the pump house and the bank yard between them in one frame, from the yard side. A bank that burst (over-voltage on its cans) burns.
+func _fail_l11(f: Dictionary) -> bool:
+	if bool(f.get("won", true)) or q.is_empty(): return false
+	var pts: Array = []
+	for k in ["motors", "bank", "pump"]: if anchors.has(k): pts.append(anchors[k])
+	var b = q.get("bank")
+	if b is Dictionary and bool(b.get("burst", false)): FailStage.mark(self, anchors.bank, "burn", 1.4)
+	else:
+		for k in 3: FailStage.mark(self, L11_HALL + Vector3(-9.0 + 9.0 * k, ground(L11_HALL.x, L11_HALL.z) + 9.6, 10.6), "trip", 0.7)
+	FailStage.frame(self, pts, 21.0, NAN, 70.0, 200.0, 0.62)
+	return true
+
+## WO-12: a circuit over the hill tripped and the plant slipped a pole (the engine's swing): the dropped circuit is dark, the city beyond
+## goes dark when the swing is lost. Mark the trip at the line's ridge and frame plant, line and city.
+func _fail_l12(f: Dictionary) -> bool:
+	if bool(f.get("won", true)) or q.is_empty(): return false
+	var pts: Array = []
+	for k in ["plant", "line", "city"]: if anchors.has(k): pts.append(anchors[k])
+	if anchors.has("line"): FailStage.mark(self, anchors.line, "trip", 2.5)
+	if anchors.has("plant") and not bool((q.swing as Dictionary).get("stable", true)): FailStage.mark(self, anchors.plant + Vector3(0, 6.0, 0), "vent", 2.0)
+	FailStage.frame(self, pts, 16.0, NAN, 160.0, 900.0, 0.8)
+	return true
+
+## WO-13 (exam): the predictions missed; the machine and its exciter are what the phasors describe. Frame them close, the field glowing at
+## the night excitation the player set.
+func _fail_l13(f: Dictionary) -> bool:
+	if bool(f.get("won", true)) or q.is_empty(): return false
+	var pts: Array = []
+	for k in ["gen", "exciter"]: if anchors.has(k): pts.append(anchors[k])
+	if pts.is_empty(): return false
+	FailStage.frame(self, pts, 14.0, NAN, 26.0, 90.0, 0.9)
 	return true
 
 ## 1128c: the report frames the consequence: for a stage that names one, the camera moves to it (keeping its angle).
