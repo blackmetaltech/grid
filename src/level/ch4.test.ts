@@ -143,6 +143,15 @@ describe.each(REGIONS)('chapter 4 lesson gates in region %s', (region) => {
     const over = runDesign(spec, region, [{ name: 'setBank', args: [100, 110, 'Y', 250] }, { name: 'setStarter', args: ['yd'] }]);
     expect(over.state.block.verdictKey).toBe('level.lost.b4.pfLead');
   });
+  it('L12 (1128c B27): lamp 3 asks for more than lamp 2 (a first swing under 60 degrees, not 70)', () => {
+    const spec = specOf('L12')!, fz = spec.frozen![region as 'global' | 'in'];
+    expect(spec.thresholds.peakDeltaStarDeg as number).toBeLessThan(spec.thresholds.peakDeltaMaxDeg as number);   // the swing conditions differ (the spend targets may be the same: starB <= starA)
+    expect(fz.starB).toBeLessThanOrEqual(fz.starA);
+    const two = runDesign(spec, region, [{ name: 'setAvrRef', args: [1.05] }, { name: 'setRedispatch', args: [20] }]);
+    expect(two.status).toBe('won'); expect(two.track.peakDeltaDeg).toBeLessThanOrEqual(70); expect(two.track.peakDeltaDeg).toBeGreaterThan(60); expect(two.stars).toBe(2);   // 63 degrees at $240,000: lamps 1 and 2 only
+    const ref = play('L12', 'reference');
+    expect(ref.stars).toBe(3); expect(ref.track.peakDeltaDeg).toBeLessThanOrEqual(60);
+  });
   it('L12: the night set-point loses the plant at 19:30 (P_max after the trip 2.01 pu against 2.0 pu); raising excitation passes; the reference keeps the swing under 70 degrees', () => {
     const n = play('L12', 'naive');
     expect(n.status).toBe('lost'); expect(n.state.block.verdictKey).toBe('level.lost.b4.outOfStep'); expect(n.ticks).toBe(6); expect(n.track.outOfStep).toBe(1);
