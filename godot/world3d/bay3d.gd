@@ -960,7 +960,11 @@ func fail_focus(f: Dictionary) -> bool:
 	c /= float(pts.size())
 	var yaw := NAN
 	if _lh_pos.x > -1e8: yaw = FailStage.yaw_towards(c, Vector3(_lh_pos.x, 0.0, _lh_pos.y)) - 24.0   # the lighthouse behind the hamlet, left of it (clear of the sheet)
-	FailStage.frame(self, pts, 15.0, yaw, 60.0 * _bs(), _dist_default, 0.95)
+	var lv := str(model.get("level", ""))
+	if lv == "L02" or lv == "L03":   # 11-29 (sweep 7: map height, a speck of a target): lower and tighter, the lighthouse still behind
+		FailStage.frame(self, pts, 11.0, yaw, 50.0 * _bs(), _dist_default, 1.3 if lv == "L02" else 2.2)
+	else:
+		FailStage.frame(self, pts, 15.0, yaw, 60.0 * _bs(), _dist_default, 0.95)
 	if _lh_pos.x > -1e8:   # aim a little inland: the hamlet sits low in the frame, the island and lighthouse above it, less open sea
 		var inl := Vector3(_lh_pos.x, 0.0, _lh_pos.y) - Vector3(c.x, 0.0, c.z)
 		_g_target += inl.normalized() * minf(inl.length() * 0.18, _g_dist * 0.22); _clamp_goal()
