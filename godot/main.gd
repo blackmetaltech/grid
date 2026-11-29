@@ -20,7 +20,8 @@ func game_config() -> Dictionary:
 		"screens": {"home": "res://ui/home_blank.gd"},
 		"overlay": [], "full": [],
 		"tick_label": tr("TICK_BUTTON"), "tick_seconds": TICKS_NORMAL.duplicate(),   # a 5-hour bench night (20 blocks) runs 16 s at 2x, 6 s at 4x: no dead air once the build is right
-		"keys": [["Space", tr("KEY_SPACE_DESC")]],
+		"keys": [["Space", tr("KEY_SPACE_DESC")], ["Mouse wheel", tr("KEY_CAM_WHEEL")], ["Left-drag on the ground", tr("KEY_CAM_LEFT")], ["Right-drag or middle-drag", tr("KEY_CAM_RIGHT")],
+			["Shift + left-drag", tr("KEY_CAM_SHIFT")], ["Arrows, Q / E, Page Up / Down, Home / End", tr("KEY_CAM_KEYS")], ["Pad: left stick; right stick", tr("KEY_CAM_PAD")], ["Touch: drag; two fingers", tr("KEY_CAM_TOUCH")]],
 	})
 
 func game_build_world(parent: Node) -> Node:
@@ -226,6 +227,14 @@ func _begin() -> void:
 	if chrome != null and chrome.rtray != null: chrome.rtray.level = ""   # a restart or retry of the same job must not resume the old survey (review 2026-11-10)
 	WorkOrder.close_now()
 	if WorkOrder.auto: WorkOrder.open_fresh(self)
+	call_deferred("_cam_hint")
+
+## The camera controls, once per save, as a line from Tobi in the radio when the first 3D place opens (also in Settings, Controls).
+func _cam_hint() -> void:
+	if chrome == null or chrome.radio == null or grid_world == null or grid_world.look3d == null or not grid_world.look3d.visible: return
+	if GridSettings.seen("cam_hint"): return
+	GridSettings.mark_seen("cam_hint")
+	chrome.radio.say("TOBI", tr("CAM_HINT"), "sys")
 
 ## Core re-applies the drawer cover on every relayout (_cover_of(home) = drawer_w, 68 % of a handheld screen) even though GRID's home drawer is
 ## blank and hidden: the island then fitted into the left third of a 1280x800 screen. Keep the world uncovered whenever no drawer shows.

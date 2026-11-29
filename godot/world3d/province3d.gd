@@ -60,6 +60,7 @@ var _warn: Array = []            # red warning lights on the yard gantries: blin
 var _warn_l: Array = []          # red warning lights on the tower tops
 var _night_lights: Array = []    # 1.19: works floodlights: on at night
 var dist_max := DIST_MAX
+var _rig := CamRig.new()   # the player's camera: angle kept, the eye comes in along its line (cam_rig.gd)
 const WAVE_S := 3.2              # seconds for a wave to cross a town
 
 # camera rig (smoothed toward the goal values)
@@ -2050,7 +2051,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	var k := 1.0 - exp(-dt * 9.0)
 	target = target.lerp(_g_target, k); yaw = lerp_angle(yaw, _g_yaw, k); pitch = lerpf(pitch, _g_pitch, k); dist = lerpf(dist, _g_dist, k)
-	_apply_camera()
+	_rig.tick(dt); _apply_camera()
 	if _ease_clock:
 		_shown_min = move_toward(_shown_min, _target_min, 560.0 * dt)
 		_apply_clock(_shown_min)
@@ -2495,30 +2496,49 @@ func _cam_pos(t: Vector3, y: float, p: float, d: float) -> Vector3:
 
 func _apply_camera() -> void:
 	var pos := _cam_pos(target, yaw, pitch, dist)
-	var floor_y := maxf(ground(pos.x, pos.z), 0.0) + 15.0 + dist * 0.02   # never under the hill in front
-	if pos.y < floor_y: pos.y = floor_y
-	pos = Kit3D.clear_eye(get_world_3d(), target, pos)
+	if _rig.is_user(_g_target, _g_yaw, _g_pitch, _g_dist):
+		pos = _rig.eye(get_world_3d(), target, yaw, pitch, dist, _cam_floor, 15.0, 40.0)
+	else:   # a framing the game set: the guard it was composed with (lift over the hill in front, tilt up past a building)
+		var floor_y := maxf(ground(pos.x, pos.z), 0.0) + 15.0 + dist * 0.02   # never under the hill in front
+		if pos.y < floor_y: pos.y = floor_y
+		pos = Kit3D.clear_eye(get_world_3d(), target, pos)
 	cam.look_at_from_position(pos, target, Vector3.UP)
 	cam.current = true
 
+func _cam_floor(x: float, z: float) -> float: return maxf(ground(x, z), 0.0)
+
+## The player's camera (CamRig): the first touch starts from the frame on the screen, then each gesture writes one thing and marks the goal as theirs.
+func _user_begin() -> void:
+	if _rig.is_user(_g_target, _g_yaw, _g_pitch, _g_dist): return
+	if cam != null and cam.is_inside_tree():
+		var a := CamRig.adopt(target, cam.global_position)
+		yaw = a[0]; pitch = a[1]; dist = a[2]
+	_g_target = target; _g_yaw = yaw; _g_pitch = pitch; _g_dist = dist
+	_clamp_goal()
+
+func _user_end() -> void: _rig.mark(_g_target, _g_yaw, _g_pitch, _g_dist)
+
 ## Drag the ground: `rel` in screen px.
 func pan_px(rel: Vector2) -> void:
+	_user_begin()
 	var s := dist * 0.0012
 	var right := Vector3(cos(yaw), 0, -sin(yaw)); var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	_g_target += (-right * rel.x + fwd * rel.y) * s / maxf(0.35, sin(pitch) * 0.6 + 0.4)
-	_clamp_goal()
+	_clamp_goal(); _user_end()
 
 func orbit_px(rel: Vector2) -> void:
-	_g_yaw -= rel.x * 0.006; _g_pitch += rel.y * 0.004; _clamp_goal()
+	_user_begin()
+	_g_yaw -= rel.x * 0.006; _g_pitch += rel.y * 0.004; _clamp_goal(); _user_end()
 
 ## Zoom by `f` (>1 closer) toward the ground under screen point `sp`.
 func zoom_at(sp: Vector2, f: float) -> void:
+	_user_begin()
 	var g := ground_point(sp)
 	var nd := clampf(_g_dist / f, DIST_MIN, dist_max)
 	if not is_nan(g.x):
 		var k := 1.0 - nd / _g_dist
 		_g_target = _g_target.lerp(g, k * 0.9)
-	_g_dist = nd; _clamp_goal()
+	_g_dist = nd; _clamp_goal(); _user_end()
 
 func center_on_tile(p: Vector2, z := 1.0) -> void:
 	_g_target = tile_to_world(p + Vector2(0.5, 0.5)); _g_dist = clampf(maxf(map_size.x, map_size.y) * 0.95 / z, DIST_MIN, dist_max); _clamp_goal()

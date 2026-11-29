@@ -8,6 +8,7 @@ static var cute := true
 static var path := "user://grid.cfg"
 static var _stars := {}
 static var _passed := {}   ## job id -> true once a shift report said "won" (a pass without lamps still unlocks the next job)
+static var _seen := {}     ## one-time things this save has shown: "cam_hint", "primer:<id>"
 static var _loaded := false
 
 static func load_all() -> void:
@@ -21,13 +22,15 @@ static func load_all() -> void:
 			if st is Dictionary: _stars = st
 			var ps = c.get_value("a", "passed", {})
 			if ps is Dictionary: _passed = ps
+			var sn = c.get_value("a", "seen", {})
+			if sn is Dictionary: _seen = sn
 	var env := OS.get_environment("CB_CUTE")
 	if env != "": cute = env != "0"
 
 static func save_all() -> void:
 	if not CbSettings.persist: return
 	var c := ConfigFile.new()
-	c.set_value("a", "cute", cute); c.set_value("a", "stars", _stars); c.set_value("a", "passed", _passed)
+	c.set_value("a", "cute", cute); c.set_value("a", "stars", _stars); c.set_value("a", "passed", _passed); c.set_value("a", "seen", _seen)
 	c.save(path)
 
 ## Best lamps (0..3) earned on a job.
@@ -46,9 +49,17 @@ static func record_pass(level_id: String) -> void:
 	load_all()
 	if not bool(_passed.get(level_id, false)): _passed[level_id] = true; save_all()
 
+## One-time things (the camera hint, a job's concept primer): shown once per save, replayable by hand.
+static func seen(key: String) -> bool:
+	load_all(); return bool(_seen.get(key, false))
+
+static func mark_seen(key: String) -> void:
+	load_all()
+	if not bool(_seen.get(key, false)): _seen[key] = true; save_all()
+
 ## QA / tests: forget every recorded lamp and pass (memory only; the file is rewritten by the next save).
 static func reset_progress() -> void:
-	load_all(); _stars = {}; _passed = {}
+	load_all(); _stars = {}; _passed = {}; _seen = {}
 
 ## Switch Cute mode everywhere: the world rebuilds its mascots, the music gains (or loses) the music-box lead.
 static func set_cute(app: CbApp, on: bool) -> void:

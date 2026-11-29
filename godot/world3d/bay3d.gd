@@ -34,6 +34,7 @@ var moon: DirectionalLight3D
 var canvas_size := Vector2.ZERO
 var view = null                   # the WorldView that drives this scene (QA picking round trip)
 var drift := false                # the title: a slow sway of the camera
+var _rig := CamRig.new()          # the player's camera: angle kept, the eye comes in along its line (cam_rig.gd)
 var title := false
 var target := Vector3.ZERO
 var yaw := 0.0
@@ -1030,26 +1031,45 @@ func _apply_camera() -> void:
 	var tg := target
 	if drift: tg += Vector3(cos(y), 0, -sin(y)) * 14.0 * sin(_t * 0.031)
 	var pos := tg + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
-	pos.y = maxf(pos.y, maxf(ground(pos.x, pos.z), 0.0) + 4.0)
 	if not cam.is_inside_tree(): return
-	pos = Kit3D.clear_eye(get_world_3d(), tg, pos)
+	if not drift and _rig.is_user(_g_target, _g_yaw, _g_pitch, _g_dist):
+		pos = _rig.eye(get_world_3d(), tg, y, p, dist, _cam_floor, 4.0, 8.0)
+	else:   # a framing the game set: the guard it was composed with (lift over the ground, tilt up past a building)
+		pos.y = maxf(pos.y, maxf(ground(pos.x, pos.z), 0.0) + 4.0)
+		pos = Kit3D.clear_eye(get_world_3d(), tg, pos)
 	cam.look_at_from_position(pos, tg, Vector3.UP)
 	cam.current = true
 
+func _cam_floor(x: float, z: float) -> float: return maxf(ground(x, z), 0.0)
+
+## The player's camera (CamRig): the first touch starts from the frame on the screen, then each gesture writes one thing and marks the goal as theirs.
+func _user_begin() -> void:
+	if _rig.is_user(_g_target, _g_yaw, _g_pitch, _g_dist): return
+	if cam != null and cam.is_inside_tree():
+		var a := CamRig.adopt(target, cam.global_position)
+		yaw = a[0]; pitch = a[1]; dist = a[2]
+	_g_target = target; _g_yaw = yaw; _g_pitch = pitch; _g_dist = dist
+	_clamp_goal()
+
+func _user_end() -> void: _rig.mark(_g_target, _g_yaw, _g_pitch, _g_dist)
+
 func pan_px(rel: Vector2) -> void:
+	_user_begin()
 	var s := dist * 0.0012
 	var right := Vector3(cos(yaw), 0, -sin(yaw)); var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	_g_target += (-right * rel.x + fwd * rel.y) * s / maxf(0.35, sin(pitch) * 0.6 + 0.4)
-	_clamp_goal()
+	_clamp_goal(); _user_end()
 
 func orbit_px(rel: Vector2) -> void:
-	_g_yaw -= rel.x * 0.006; _g_pitch += rel.y * 0.004; _clamp_goal()
+	_user_begin()
+	_g_yaw -= rel.x * 0.006; _g_pitch += rel.y * 0.004; _clamp_goal(); _user_end()
 
 func zoom_at(sp: Vector2, f: float) -> void:
+	_user_begin()
 	var g := ground_point(sp)
 	var nd := clampf(_g_dist / f, 25.0, _dist_default * 1.35)
 	if not is_nan(g.x): _g_target = _g_target.lerp(g, (1.0 - nd / _g_dist) * 0.9)
-	_g_dist = nd; _clamp_goal()
+	_g_dist = nd; _clamp_goal(); _user_end()
 
 func center_on_tile(p: Vector2, z := 1.0) -> void:
 	_g_target = Vector3((p.x + 0.5) * tm, 0.0, (p.y + 0.5) * tm); _g_dist = clampf(_dist_default / z, 25.0, _dist_default * 1.35); _clamp_goal()
@@ -1083,7 +1103,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	var k := 1.0 - exp(-dt * 9.0)
 	target = target.lerp(_g_target, k); yaw = lerp_angle(yaw, _g_yaw, k); pitch = lerpf(pitch, _g_pitch, k); dist = lerpf(dist, _g_dist, k)
-	_apply_camera()
+	_rig.tick(dt); _apply_camera()
 	for b in _boats:   # moored boats ride the swell
 		var bn: Node3D = b.node
 		bn.position.y = float(b.y) + 0.09 * sin(_t * 1.1 + float(b.ph)); bn.rotation.z = 0.035 * sin(_t * 0.9 + float(b.ph) * 1.7); bn.rotation.x = 0.02 * sin(_t * 0.7 + float(b.ph))

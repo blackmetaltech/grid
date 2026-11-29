@@ -24,7 +24,6 @@ var bay3d = null               # Bay3D: the island bay, the title backdrop and t
 var bench3d = null             # Bench3D: chapter 2's bench jobs (L04 the alternator, L06 the town line)
 var career3d := false          # the Career's district (world3d/district3d.gd) is up: the world layer is put away and none of the 3D scenes under it may come back until it leaves
 var stage3d = null             # Stage3D: chapter 4's jobs (L10 the street, L11 the estate, L12 Over the Hill, L13 the generator hall)
-var _drag_btn := 0
 var sld_on := true   ## LOOK2: the single-line overlay over the 3D lines (L toggles)
 func _l3() -> bool: return look3d != null and look3d.visible and look3d.field != null
 
@@ -58,7 +57,11 @@ var _zoom := 1.0              # user zoom on top of the fit
 var _pan := Vector2.ZERO      # screen px
 var _fit_s := 1.0
 var _fit_o := Vector2.ZERO
-var _drag := false
+var _cam_btn := 0             # the mouse button whose drag moves the camera now (0 none): chosen at the press, kept to its release
+var _cam_mode := 0            # what that drag does: 1 pan, 2 orbit, 0 nothing (it began on a placeable)
+var _cam_live := false        # past the dead zone (TAP_PX): a click that wobbles never moves the camera
+var _cam_moved := 0.0
+var _mid := Vector2.ZERO      # two-finger touch: the midpoint at the last event
 var _touches := {}
 var _pinch_d := 0.0
 var _nl := Color.WHITE        # night multiplier for colours
@@ -604,8 +607,8 @@ func key(e: InputEventKey) -> bool:
 	if not e.pressed or blocked: return false
 	if _l3():
 		match e.keycode:
-			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: look3d.zoom_at(size * 0.5, 1.25)
-			KEY_MINUS, KEY_KP_SUBTRACT: look3d.zoom_at(size * 0.5, 1.0 / 1.25)
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD, KEY_HOME: look3d.zoom_at(size * 0.5, 1.25)   # in a job the chrome takes + / - for the clock speed: Home / End zoom there
+			KEY_MINUS, KEY_KP_SUBTRACT, KEY_END: look3d.zoom_at(size * 0.5, 1.0 / 1.25)
 			KEY_0: look3d.reset_camera()
 			KEY_LEFT: look3d.pan_px(Vector2(80, 0))
 			KEY_RIGHT: look3d.pan_px(Vector2(-80, 0))
@@ -629,17 +632,27 @@ func key(e: InputEventKey) -> bool:
 		_: return false
 	_clamp_pan(); queue_redraw(); return true
 
+## One camera rule in every 3D place (owner 11-29, tests/camera_flow.gd): the wheel and a pinch zoom only (towards the cursor); a left drag on open
+## ground pans only; a right or middle drag (or Shift + left from the press, for one-button pads) orbits only. The gesture is chosen at the press
+## and kept to its release: a second button or a modifier mid-drag changes nothing. A drag that starts on a site peg never moves the camera, a
+## click that wobbles under TAP_PX does not either, and a release lost to a dialog (or outside the window) ends the drag at the next motion.
 func _gui_input(e: InputEvent) -> void:
-	if blocked or (app != null and app.modal() != null): _press = false; return
+	if blocked or (app != null and app.modal() != null): _press = false; _rpress = false; _cam_end(); return
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
-		if _l3() and mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			look3d.zoom_at(mb.position, 1.15 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15); return
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed: _zoom_at(mb.position, 1.12 * mb.factor if mb.factor > 0.0 else 1.12)
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed: _zoom_at(mb.position, 1.0 / 1.12)
-		elif mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
-			_drag = mb.pressed and _touches.size() < 2
-			if mb.pressed: _drag_btn = mb.button_index
+		if mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if not mb.pressed: return
+			var notch := clampf(mb.factor, 0.05, 4.0) if mb.factor > 0.0 else 1.0   # a trackpad scrolls in fractions of a notch
+			var up := mb.button_index == MOUSE_BUTTON_WHEEL_UP
+			if _l3(): look3d.zoom_at(mb.position, pow(1.15, notch) if up else pow(1.15, -notch))
+			else: _zoom_at(mb.position, pow(1.12, notch) if up else pow(1.12, -notch))
+			return
+		if mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+			if mb.pressed and _cam_btn == 0 and _touches.size() < 2:
+				_cam_btn = mb.button_index; _cam_live = false; _cam_moved = 0.0
+				_cam_mode = 1 if mb.button_index == MOUSE_BUTTON_LEFT and not (mb.shift_pressed or mb.alt_pressed) else 2
+				if mb.button_index == MOUSE_BUTTON_LEFT and _l3() and str(pick(mb.position).get("kind", "")) == "peg": _cam_mode = 0   # a placeable: the press is a placement, never a camera move
+			elif not mb.pressed and mb.button_index == _cam_btn: _cam_end()
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				if mb.pressed: _press = true; _press_pos = mb.position; _press_moved = 0.0; _press_t = 0.0; _press_long = false
 				else:
@@ -653,10 +666,15 @@ func _gui_input(e: InputEvent) -> void:
 					_rpress = false
 	elif e is InputEventMouseMotion:
 		var mm := e as InputEventMouseMotion
-		if _drag and _l3():   # LOOK2: left drags the ground, right or middle orbits (Shift + left orbits too)
-			if _drag_btn == MOUSE_BUTTON_LEFT and not mm.shift_pressed: look3d.pan_px(mm.relative)
-			else: look3d.orbit_px(mm.relative)
-		elif _drag: _pan += mm.relative; _clamp_pan(); queue_redraw()
+		if _cam_btn != 0 and mm.button_mask & _btn_mask(_cam_btn) == 0: _cam_end(); _press = false; _rpress = false   # its release never came (a dialog, outside the window)
+		if _cam_btn != 0:
+			_cam_moved += mm.relative.length()
+			if not _cam_live and _cam_moved >= TAP_PX: _cam_live = true   # past the dead zone: from here on, no jump (the wobble is not replayed)
+			elif _cam_live:
+				if _l3():
+					if _cam_mode == 1: look3d.pan_px(mm.relative)
+					elif _cam_mode == 2: look3d.orbit_px(mm.relative)
+				elif _cam_mode != 0: _pan += mm.relative; _clamp_pan(); queue_redraw()
 		if _rpress: _rpress_moved += mm.relative.length()
 		if _press: _press_moved += mm.relative.length()
 		else: hovered.emit(mm.position)
@@ -673,21 +691,38 @@ func _gui_input(e: InputEvent) -> void:
 		if st.pressed: _touches[st.index] = st.position
 		else: _touches.erase(st.index)
 		_pinch_d = 0.0
-		if _touches.size() >= 2: _drag = false
+		if _touches.size() >= 2: _cam_end()
+		if _touches.size() == 2: _mid = _touch_mid()
 	elif e is InputEventScreenDrag:
 		var sd := e as InputEventScreenDrag
 		_touches[sd.index] = sd.position
-		if _touches.size() == 2:
+		if _touches.size() == 2:   # two fingers: the pinch zooms; the pair moving together (not apart) turns the view
 			var ks := _touches.keys(); var a: Vector2 = _touches[ks[0]]; var c: Vector2 = _touches[ks[1]]
-			var d := a.distance_to(c)
+			var d := a.distance_to(c); var mid := (a + c) * 0.5
+			var dd := absf(d - _pinch_d) if _pinch_d > 0.0 else 0.0; var mv := mid - _mid
 			if _l3():
-				if _pinch_d > 0.0 and d > 4.0: look3d.zoom_at((a + c) * 0.5, d / _pinch_d)
-				_pinch_d = d; look3d.orbit_px(sd.relative * 0.5); return
-			if _pinch_d > 0.0 and d > 4.0: _zoom_at((a + c) * 0.5, d / _pinch_d)
-			_pinch_d = d
-			_pan += sd.relative * 0.5; _clamp_pan(); queue_redraw()
+				if _pinch_d > 0.0 and d > 4.0: look3d.zoom_at(mid, d / _pinch_d)
+				if _pinch_d > 0.0 and mv.length() > 2.0 * dd: look3d.orbit_px(mv)
+			else:
+				if _pinch_d > 0.0 and d > 4.0: _zoom_at(mid, d / _pinch_d)
+				_pan += mv; _clamp_pan(); queue_redraw()
+			_pinch_d = d; _mid = mid
 		elif _l3() and _touches.size() == 1:
 			look3d.pan_px(sd.relative)
+
+func _cam_end() -> void:
+	_cam_btn = 0; _cam_mode = 0; _cam_live = false; _cam_moved = 0.0
+
+func _touch_mid() -> Vector2:
+	var ks := _touches.keys()
+	return ((_touches[ks[0]] as Vector2) + (_touches[ks[1]] as Vector2)) * 0.5
+
+static func _btn_mask(b: int) -> int:
+	match b:
+		MOUSE_BUTTON_LEFT: return MOUSE_BUTTON_MASK_LEFT
+		MOUSE_BUTTON_RIGHT: return MOUSE_BUTTON_MASK_RIGHT
+		MOUSE_BUTTON_MIDDLE: return MOUSE_BUTTON_MASK_MIDDLE
+	return 0
 
 ## A tap: a built route's support or span under it (route_item_pressed, left only) and the map point (ground_pressed). Both fire when both apply.
 func _tap_extras(pos: Vector2, button: int) -> void:

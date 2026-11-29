@@ -15,6 +15,7 @@ var d3: District3D = null         ## the 3D look: the district stands behind thi
 var _cam_key := ""
 var _press := Vector2(-1, -1)     ## 3D: where a left press began, and whether it has become a drag
 var _dragged := false
+var _orbit_btn := 0                 ## 3D: the button of a drag that orbits (right, middle, or Shift + left from the press); 0 = a left drag pans
 
 var _prim: Dictionary = {}        ## primary id -> centre
 var _pts: Dictionary = {}         ## feeder id -> PackedVector2Array (head ... tip, one point per section boundary)
@@ -616,33 +617,42 @@ func _gui_input(e: InputEvent) -> void:
 		if not s.is_empty(): picked.emit(s)
 		accept_event()
 
-## 3D look: a tap picks the nearest section or primary; a drag over the district pans it (right or middle button, or shift, orbits it); the wheel zooms.
+## 3D look, the same rule as every 3D place (WorldView, tests/camera_flow.gd): a tap picks the nearest section or primary; a left drag over the
+## district pans it; a right or middle drag (or Shift + left from the press) orbits it; the gesture is chosen at the press and kept to the release;
+## the wheel and a pinch zoom only, towards the cursor.
 func _input3(e: InputEvent) -> void:
 	var org := get_global_rect().position
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed: _press = mb.position; _dragged = false
-			else:
-				if _press.x >= 0.0 and not _dragged:
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if mb.pressed:
+				var notch := clampf(mb.factor, 0.05, 4.0) if mb.factor > 0.0 else 1.0
+				d3.zoom_at(mb.position + org, pow(1.15, notch) if mb.button_index == MOUSE_BUTTON_WHEEL_UP else pow(1.15, -notch))
+			accept_event(); return
+		if mb.pressed and _press.x < 0.0 and _orbit_btn == 0:
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				_press = mb.position; _dragged = false
+				if mb.shift_pressed or mb.alt_pressed: _orbit_btn = MOUSE_BUTTON_LEFT
+			elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
+				_press = mb.position; _dragged = false; _orbit_btn = mb.button_index
+		elif not mb.pressed:
+			var mine := (_orbit_btn != 0 and mb.button_index == _orbit_btn) or (_orbit_btn == 0 and mb.button_index == MOUSE_BUTTON_LEFT)
+			if mine:
+				if mb.button_index == MOUSE_BUTTON_LEFT and _press.x >= 0.0 and not _dragged and _orbit_btn == 0:
 					var s := pick_at(mb.position)
 					if not s.is_empty(): picked.emit(s)
-				_press = Vector2(-1, -1)
-			accept_event()
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			if mb.pressed: d3.zoom_at(mb.position + org, 1.15 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15)
-			accept_event()
-		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE: accept_event()
+				_press = Vector2(-1, -1); _orbit_btn = 0
+		accept_event()
 	elif e is InputEventMouseMotion:
 		var mm := e as InputEventMouseMotion
-		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT != 0 and _press.x >= 0.0:
-			if not _dragged and mm.position.distance_to(_press) > 8.0: _dragged = true
-			if _dragged:
-				if mm.shift_pressed: d3.orbit_px(mm.relative)
-				else: d3.pan_px(mm.relative)
-			accept_event()
-		elif mm.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE) != 0:
-			d3.orbit_px(mm.relative); accept_event()
+		if _press.x < 0.0: return
+		var held := MOUSE_BUTTON_MASK_LEFT if _orbit_btn in [0, MOUSE_BUTTON_LEFT] else (MOUSE_BUTTON_MASK_RIGHT if _orbit_btn == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_MASK_MIDDLE)
+		if mm.button_mask & held == 0: _press = Vector2(-1, -1); _orbit_btn = 0; return   # its release never came
+		if not _dragged:
+			if mm.position.distance_to(_press) > 8.0: _dragged = true   # past the dead zone; the wobble is not replayed
+		elif _orbit_btn != 0: d3.orbit_px(mm.relative)
+		else: d3.pan_px(mm.relative)
+		accept_event()
 	elif e is InputEventMagnifyGesture:
 		d3.zoom_at((e as InputEventMagnifyGesture).position + org, (e as InputEventMagnifyGesture).factor); accept_event()
 

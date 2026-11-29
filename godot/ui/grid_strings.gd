@@ -3,6 +3,10 @@ extends RefCounted
 ## English catalogue of the M2.4 drawers (keys used with tr("KEY")). Registered at start-up by GridUi.load_strings(); kept beside the code (not in
 ## locales/strings.csv) so the drawers need no import step and cannot clash with the world's strings. Same rule as the csv: no prose literals in code.
 const S := {
+	"CAM_HINT": "Left-drag the ground to move the view. Right-drag turns and tilts it. The wheel zooms. Home and End zoom too; 0 resets the view.",
+	"KEY_CAM_WHEEL": "Zoom towards the pointer (the angle stays)", "KEY_CAM_LEFT": "Move the view", "KEY_CAM_RIGHT": "Turn and tilt the view",
+	"KEY_CAM_SHIFT": "Turn and tilt the view (one-button trackpads)", "KEY_CAM_KEYS": "Move, turn, tilt, zoom; 0 resets the view",
+	"KEY_CAM_PAD": "Move the view; turn it and zoom", "KEY_CAM_TOUCH": "Move the view; pinch zooms, two fingers together turn it",
 	"DOCK_BUILD": "Build", "DOCK_BUILD_SHORT": "Build", "DOCK_INSPECT": "Inspector", "DOCK_INSPECT_SHORT": "Inspect", "DOCK_TIMELINE": "Timeline", "DOCK_TIMELINE_SHORT": "Time",
 	"BUILD_TITLE": "Build", "BUILD_HINT": "The parts this level allows. Choose, then place: the engine checks every action and explains a refusal.",
 	"BUILD_NO_LEVEL": "Start a level to see its parts.", "BUILD_PLACE": "Place", "BUILD_APPLY": "Apply", "BUILD_NONE": "Nothing to pick yet",
