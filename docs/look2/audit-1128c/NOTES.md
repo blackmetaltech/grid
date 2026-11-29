@@ -193,3 +193,49 @@ one helper at a time; look6 only.
 2. Mill works on level ground (GenField flattens the works site); fence with a gate on the access road; grass bank helper (_berm) at works and plant pads. Not done: WO-26 (stage ch7), WO-35 (ch8), WO-03 (bay) pads are other scenes and were not touched; P0/WO-19-21 plant pads already sit on GenField flats (the berm is a safety net).
 3. WO-12 report frames the powerhouse and the tripped circuit; WO-02 frames the worst hamlet.
 4. Jobs list "more" cue: solid band and a longer fade; the Chapter 2 header no longer reads as cut.
+
+## 11-30 owner feedback pass (Ingrid): camera rule and concept primers
+Owner played chapter 1 on look6: "the zoom is wonky, like sometimes if i drag with mouse the angle changes"; "the chapters needed some
+theoretical understanding building before the stages introducing new concepts start, or maybe a popup with diagrams or demonstrations". Look accepted.
+
+### A. Camera (done)
+Root causes, in order of how often they bite:
+1. The eye guard tilted the view by itself. Kit3D.clear_eye raised the pitch in 5-degree steps (up to 30) whenever a tree, house or hill
+   stood between eye and target, and the floor lift (ground + 4 m bay, + 2.5 m bench, + 15 m + 2 % of dist province) raised the eye.
+   Both ran on every frame of a pan or a zoom, so the angle jumped as the eye passed scenery. Headless reproduction: bench, 19.5 degrees off
+   the set pitch while panning low (camera_flow "low over the land"). clear_eye needs a renderer, so it is not reproduced headless.
+2. WorldView chose pan or orbit per motion event from the last pressed button and Shift: a second button or Shift mid-drag switched a pan
+   into an orbit; a release lost to a dialog left an orbit stuck on (mouse moves with no button turned the view).
+3. Any wobble of a click moved the camera; a drag from a site peg panned. 4. A touch pinch with one finger still also orbited.
+5. Trackpad wheel fractions zoomed a full notch. No zoom-linked auto-tilt existed apart from the floor term in (1).
+Rule now (world3d/cam_rig.gd, world/world_view.gd, ui/career/career_map.gd): wheel and pinch zoom only, towards the cursor, by the wheel's
+fraction; left-drag pans; right or middle (or Shift + left from the press) orbits; the gesture is fixed at the press; 10 px dead zone (only the
+motion beyond it moves the camera); a drag from a peg never moves the camera; the player's angle is exact and the eye comes in along its own
+line when blocked (spring arm, eased out, never under the ground); framings the game sets keep the old guard; the first touch adopts the frame
+on screen. Home / End zoom (the chrome keeps + / - for the clock). Settings, Controls lists it; Tobi says it once on the radio.
+Test: tests/camera_flow.gd, every gesture in bay L01/L03, province P0/L16, bench L04, stages L10/L23/L31 and the Career district,
+asserting which of position / zoom / yaw / pitch changed (goal and rendered camera). 87 failures before the fix, 0 after, 534 checks.
+Not checked: the spring arm against real occluders on a GPU (headless has no ray culling); a hand drag on the owner's mouse; touch on a device.
+
+### B. Concept primers (done for the system and all text; demos for chapter 1 only)
+- Educator (Naledi) mapped all 37 jobs: 39 primers on 31 jobs; none before P0 (the cascade card follows the blackout, from the report's
+  "Start on the island"), L06, L22, L27, L28, L36 (exams and the finale recap). Map and scripts: ui/primers/primer_data.gd (JOBS, AFTER, PRIMERS).
+- System: ui/primers/primer_card.gd (card: kicker, title, diagram or live demo, 2-4 steps; Skip / Back / Next / To the job; Esc skips; pad
+  focus on Next), primer_diagram.gd (data primitives drawn in glass), primer_demo.gd (live demos), primer_codex.gd (Codex in the pause menu).
+  Once per save (GridSettings "seen"), before the work order on a fresh job; replay from the work order ("The idea first") and the Codex.
+- Engine: src/level/primer.ts, query `primer` (cable: solveL01 with one lamp; volts: solveL03, 150 W over a 3 km loop of 16 mm² at 1x-4x
+  the source voltage). Read-only; no engine number changed. src/level/primer.test.ts checks every printed number against the solvers and
+  that the setups are not any job's.
+- Tests: tests/primer_flow.gd (in the smoke): each job opens its card once on a fresh save, Skip, the same job again goes straight to the
+  work order, replay from the work order and the Codex, demo readouts equal the engine at every stop, layout at 1280x800 and 1920x1080
+  (card inside the window, no text under 16 px, diagram labels apart and inside), text rules (no digits, sentence case, no "real X", no "!").
+  text_flow now audits every primer card at both sizes (8854 checks, floor raised from 6792).
+- NOT done: live demos for chapters 2-8 (the educator proposed: junction, alternator, sag, resonance, neutral, star_delta, power_angle,
+  paths, nose, frequency, droop, relay_curves, swing, feeder, reliability, tcc, ageing); those cards are drawings only. Nobody has looked at
+  the 39 drawings on a screen yet (tests only). The educator's list of coach lines and briefs that already give answers (L04 poles, L03 380 V,
+  L06 800 kVA, L29 creepage sum, the L05 brief, "!" in L01 story2 and coach.L01.hut) is in BUGS as P02-P05, not fixed.
+
+### Next (exact list)
+1. One GPU look at the chapter 1 cards and a hand drag over the hamlet trees (owner window permitting).
+2. Live demos for chapters 2-8, chapter by chapter, each with an engine query and a test like primer.test.ts.
+3. Fix the answer-giving coach lines and the L05 brief (P02-P05).

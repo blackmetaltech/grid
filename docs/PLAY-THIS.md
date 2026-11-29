@@ -18,6 +18,23 @@ Other ways to start:
 - `make run LOW=1` is the low tier on the integrated GPU.
 - `make run CLASSIC=1` is the classic 2D look.
 
+## New since you played (11-30: the camera and the idea cards)
+**The camera does one thing per gesture, in every 3D place.**
+- Wheel (or a pinch): zoom towards the pointer. The angle never changes.
+- Left-drag on the ground: move the view. Right-drag or middle-drag: turn and tilt it. Shift + left-drag also turns it (one-button trackpads).
+- The gesture is fixed when you press: pressing a second button or Shift mid-drag no longer switches it. A click that wobbles does not move the view; a drag that starts on a site peg does not either.
+- What you saw: when a tree, house or hill came between the camera and the ground, the camera tilted itself up in steps (up to 30 degrees). Now it keeps your angle and comes in closer along its own line instead.
+- Keys: arrows move, Q / E turn, Page Up / Down tilt, Home / End zoom, 0 resets. Pad: left stick moves, right stick turns and zooms. Listed in Settings, Controls; Tobi says it once on the radio.
+
+**Idea cards before new ideas.** A job that introduces an idea now opens a short card first: a drawing and two to four plain steps, once per save. Skip it with Skip or Esc.
+- Chapter 1: WO-01 "The cable takes its share" and "Long and thin resists more" (a live cable: slide length and thickness, the lamp dims; the numbers are the engine's). WO-02 "Currents add at a junction". WO-03 "Current squared makes heat" and "Same power, less current" (live: the same power at four voltages, current and heat from the engine). After the prologue's blackout: "One trip, then the next".
+- Every chapter has its cards (39 in all, 31 jobs). Only the two chapter 1 demos are live; the other cards are drawings.
+- See a card again: the work order's "The idea first" button, or Codex in the pause menu.
+
+Try in ten minutes: `make run SAVE=fresh`, play into WO-01, read the two cards, drag the cable slider. Then orbit and zoom over the hamlet trees: the angle should hold.
+
+Known rough: the drawings for chapters 2 to 8 were checked by tests (labels apart, inside the box, 16 px) but nobody has looked at each one on screen yet.
+
 ## New today (11-29, third pass: industry, failure cameras, dial)
 - WO-07/08: the mill is built: sheds, boiler house, silos, a motor yard and the capacitor-bank pad (racks appear per bank step).
 - WO-11 has a waterworks (tanks, tower, delivery pipes). WO-22 gas plant sits on a fitted, dressed yard. WO-26 plants are buildings on yards.
