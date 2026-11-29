@@ -1757,11 +1757,17 @@ func _dist_poly(p: Vector2, poly: PackedVector2Array) -> float:
 
 ## What is under a screen point: {kind: "peg"|"hamlet"|"hut"|"junction"|"cable"|"route", id: String or int (peg index)} or {} (nothing).
 ## "route" is a surveyed run with no cable yet (id main / b / b2).
+func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a; var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
 func pick(sp: Vector2) -> Dictionary:
 	var s := _scale()
 	var best := -1; var bd := 1e9
-	for i in _pegs.size():
-		var d := sp.distance_to(world_to_screen(_pegs[i].tile) + Vector2(0, -10.0 * s))
+	var psc := clampf(s * 1.15, 0.8, 1.7)   # the scale the pegs are drawn at (_draw_pegs)
+	for i in _pegs.size():   # 11-29 hand play (C33): the whole drawn peg takes the click, foot ring to lamp head (a click on the lamp cancelled the placement)
+		var foot := world_to_screen(_pegs[i].tile)
+		var d := _seg_d(sp, foot, foot + Vector2(0, -30.0 * psc))
 		if d < maxf(26.0, 18.0 * s) and d < bd: bd = d; best = i
 	if best >= 0: return {"kind": "peg", "id": best}
 	for t in model.towns:
