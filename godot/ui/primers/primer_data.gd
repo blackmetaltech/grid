@@ -181,6 +181,8 @@ const PRIMERS := {
 			{"t": "source", "p": [0.27, 0.36], "label": "hut"},
 			{"t": "wire", "pts": [[0.3, 0.28], [0.72, 0.28]], "w": 3, "col": "live"},
 			{"t": "wire", "pts": [[0.3, 0.44], [0.72, 0.44]], "w": 3, "col": "live"},
+			{"t": "wire", "pts": [[0.72, 0.28], [0.74, 0.28], [0.74, 0.31]], "w": 3, "col": "live"},
+			{"t": "wire", "pts": [[0.74, 0.41], [0.74, 0.44], [0.72, 0.44]], "w": 3, "col": "live"},
 			{"t": "flow", "pts": [[0.3, 0.28], [0.72, 0.28], [0.72, 0.44], [0.3, 0.44]], "n": 14, "speed": 0.1, "col": "sodium", "at": {"3": {"speed": 0.22, "n": 20}}},
 			{"t": "lamp", "p": [0.74, 0.36], "glow": 0.95, "label": "homes", "at": {"1": {"glow": 0.75}, "2": {"glow": 0.35}, "3": {"glow": 0.2}}},
 			{"t": "label", "p": [0.5, 0.18], "text": "out", "col": "teal"},
@@ -854,7 +856,7 @@ const PRIMERS := {
 		],
 		"pic": [
 			{"t": "gen", "p": [0.14, 0.42], "label": "generator"},
-			{"t": "wire", "pts": [[0.2, 0.42], [0.84, 0.42]], "w": 4, "col": "live"},
+			{"t": "wire", "pts": [[0.2, 0.42], [0.84, 0.42]], "w": 4, "col": "live", "at": {"1": {"col": "amber"}}},
 			{"t": "house", "p": [0.88, 0.42], "label": "load", "at": {"2": {"label": "growing load"}}},
 			{"t": "label", "p": [0.5, 0.3], "text": "voltage held", "col": "teal", "at": {"1": {"text": "voltage sags", "col": "red"}}},
 			{"t": "bar", "p": [0.5, 0.84], "h": 0.12, "w": 0.06, "label": "reactive power given", "col": "teal", "at": {"1": {"h": 0.22, "col": "red"}}},

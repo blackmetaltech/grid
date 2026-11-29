@@ -88,6 +88,7 @@ func _text(at: Vector2, s: String, c: Color, centre := true) -> void:
 	var x := at.x - w * 0.5 if centre else at.x
 	x = clampf(x, 2.0, maxf(2.0, size.x - w - 2.0))
 	var base_y := at.y + fs * 0.35
+	draw_rect(Rect2(Vector2(x - 4.0, at.y - fs * 0.62), Vector2(w + 8.0, fs * 1.24)), Color(0.02, 0.035, 0.06, 0.82))   # art director 11-30: a plate, so a label never reads as sitting on a line
 	draw_string_outline(f, Vector2(x, base_y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.02, 0.03, 0.05, 0.85))
 	draw_string(f, Vector2(x, base_y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
 
@@ -117,7 +118,7 @@ func _halo(p: Dictionary, pulse: float) -> void:
 		"resistor": pts = PackedVector2Array([_pt(p.a), _pt(p.b)])
 		"box", "tank", "axes", "sine", "coil":
 			var rr: Array = p.r; var a := _pt([rr[0], rr[1]]); var b := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])])
-			draw_rect(Rect2(a, b - a).grow(8.0 * u), c); return
+			draw_rect(Rect2(a, b - a).grow(6.0 * u), Color(GridTheme.SODIUM, 0.35 + 0.4 * pulse), false, 2.0 * u); return   # an outline that pulses, not a slab
 		"bar":
 			var a := _pt(p.p); var r := _box(); var w := float(p.get("w", 0.06)) * r.size.x; var h := float(p.get("h", 0.5)) * r.size.y
 			draw_rect(Rect2(a + Vector2(-w * 0.5, -h), Vector2(w, h)).grow(7.0 * u), c); return
@@ -128,7 +129,7 @@ func _halo(p: Dictionary, pulse: float) -> void:
 			var lab := _label_of(p)
 			if not lab.is_empty():
 				var w := _font().get_string_size(str(lab.text), HORIZONTAL_ALIGNMENT_LEFT, -1, _fs()).x
-				draw_rect(Rect2(lab.at - Vector2(w * 0.5 + 8.0, _fs() * 0.8), Vector2(w + 16.0, _fs() * 1.6)), c)
+				draw_rect(Rect2(lab.at - Vector2(w * 0.5 + 8.0, _fs() * 0.8), Vector2(w + 16.0, _fs() * 1.6)), Color(GridTheme.SODIUM, 0.35 + 0.4 * pulse), false, 2.0 * u)
 			return
 		_:
 			if p.has("p"): draw_circle(_pt(p.p), 34.0 * u, c)
@@ -185,7 +186,8 @@ func _prim(p: Dictionary) -> void:
 			for k in 6: draw_circle(a, r * (1.0 + 0.55 * (6 - k)), Color(GridTheme.SODIUM, 0.06 * g))
 			draw_circle(a, r, GridTheme.SODIUM.lerp(Color(0.25, 0.24, 0.22), 1.0 - g))
 			draw_arc(a, r, 0.0, TAU, 32, GridTheme.G_TEXT, 1.5 * u, true)
-			draw_line(a + Vector2(-r * 0.5, r * 0.2), a + Vector2(r * 0.5, r * 0.2), Color(0.1, 0.1, 0.1, 0.6), 1.5 * u)
+			var k := r * 0.7 * 0.7071   # the lamp symbol: a circle with a cross (a dash read as a minus sign)
+			draw_line(a + Vector2(-k, -k), a + Vector2(k, k), Color(0.1, 0.1, 0.1, 0.7), 1.5 * u); draw_line(a + Vector2(-k, k), a + Vector2(k, -k), Color(0.1, 0.1, 0.1, 0.7), 1.5 * u)
 		"house":
 			var a := _pt(p.p); var s := 18.0 * u; var lit := bool(p.get("lit", true))
 			var body := Rect2(a + Vector2(-s, -s * 0.6), Vector2(s * 2.0, s * 1.4))
@@ -251,7 +253,8 @@ func _prim(p: Dictionary) -> void:
 			for k in 21: var f := float(k) / 20.0; pts.append(a + Vector2((f - 0.5) * r * 1.2, -sin(f * TAU) * r * 0.35))
 			draw_polyline(pts, GridTheme.SODIUM, 2.0 * u, true)
 		"transformer":
-			var a := _pt(p.p); var r := 14.0 * u
+			var a := _pt(p.p); var r := 19.0 * u
+			draw_line(a + Vector2(0, -r * 1.25), a + Vector2(0, r * 1.25), GridTheme.G_DIM, 2.0 * u)   # the shared iron core
 			draw_arc(a + Vector2(-r * 0.55, 0), r, 0.0, TAU, 32, GridTheme.G_TEXT, 2.0 * u, true); draw_arc(a + Vector2(r * 0.55, 0), r, 0.0, TAU, 32, GridTheme.G_TEXT, 2.0 * u, true)
 		"breaker":
 			var a := _pt(p.p); var s := 14.0 * u; var open := bool(p.get("open", false))
@@ -290,7 +293,8 @@ func _label_of(p: Dictionary) -> Dictionary:
 		"switch": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 24.0 * u)
 		"house": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 30.0 * u)
 		"gen": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 34.0 * u)
-		"transformer", "breaker": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 30.0 * u)
+		"transformer": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 36.0 * u)
+		"breaker": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 30.0 * u)
 		"plant": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 16.0 * u)
 		"tower": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 16.0 * u)
 		"resistor": s = str(p.get("label", "")); at = (_pt(p.a) + _pt(p.b)) * 0.5 + Vector2(0, -22.0 * u)

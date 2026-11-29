@@ -18,7 +18,20 @@ Other ways to start:
 - `make run LOW=1` is the low tier on the integrated GPU.
 - `make run CLASSIC=1` is the classic 2D look.
 
-## New since you played (11-30: the camera and the idea cards)
+## New since you played (11-30, second pass: the basics first, one picture per step)
+**The idea cards now build the theory before the jobs.**
+- Chapter 1 opens with the basics, each its own short card: current (charge going round a loop), voltage (the push, drawn as two water tanks, with where that picture stops working), resistance, and power = push × flow. Then the cable card and the live cable.
+- Each later chapter gets its base idea first: AC before the alternator, per unit before WO-05, capacitors, phasors and reactance before chapter 3, three phases before chapter 4, a load-flow card before WO-18, supply-demand balance before inertia, what a fault is before series capacitors and fault level. 51 cards in all.
+- A card goes one step at a time. Each step has its own picture: the new part glows, charge moves round the wire, bars grow, lamps dim. Every part is labelled. A symbol is named in words before it is used in a formula, and the formula comes last.
+- Live demos in every chapter: alternator (shaft speed, poles), phasor angle and line current, capacitor steps cancelling reactive current, tap changer and street voltage, inertia and the frequency dip, source impedance and fault current, two relays and their margin, the merit-order stack. Every number comes from the engine.
+- The coach no longer gives the answer on WO-03, WO-04, WO-06 and WO-29, or in the WO-05 brief. The hints after a failed run still walk you there.
+- Camera: on a province town at a low angle the view could end up inside a building (a black screen). Fixed.
+
+Try in ten minutes: `make run SAVE=fresh`, take the night shift, read the six cards before WO-01 with Next (Back works too), and drag the cable slider. Later, `make run LEVEL=L19` shows the inertia demo; `LEVEL=L24` shows the relay demo.
+
+Known rough: six cards before WO-01 is a lot of reading (Skip works and the Codex keeps them). The card grows a little when a demo comes in on its last step. star_delta still mixes in the motor-starting idea, and "line voltage" is not defined there.
+
+## Earlier on 11-30 (first pass: the camera and the idea cards)
 **The camera does one thing per gesture, in every 3D place.**
 - Wheel (or a pinch): zoom towards the pointer. The angle never changes.
 - Left-drag on the ground: move the view. Right-drag or middle-drag: turn and tilt it. Shift + left-drag also turns it (one-button trackpads).
@@ -33,7 +46,7 @@ Other ways to start:
 
 Try in ten minutes: `make run SAVE=fresh`, play into WO-01, read the two cards, drag the cable slider. Then orbit and zoom over the hamlet trees: the angle should hold.
 
-Known rough: the drawings for chapters 2 to 8 were checked by tests (labels apart, inside the box, 16 px) but nobody has looked at each one on screen yet.
+(Second pass above: every card was shot on the GPU and looked at by an educator and the art director; sheets in docs/look2/primers/sheets/.)
 
 ## New today (11-29, third pass: industry, failure cameras, dial)
 - WO-07/08: the mill is built: sheds, boiler house, silos, a motor yard and the capacitor-bank pad (racks appear per bank step).

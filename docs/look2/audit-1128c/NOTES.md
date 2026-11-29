@@ -239,3 +239,35 @@ Not checked: the spring arm against real occluders on a GPU (headless has no ray
 1. One GPU look at the chapter 1 cards and a hand drag over the hamlet trees (owner window permitting).
 2. Live demos for chapters 2-8, chapter by chapter, each with an engine query and a test like primer.test.ts.
 3. Fix the answer-giving coach lines and the L05 brief (P02-P05).
+
+## 11-30 second primer pass (Ingrid): foundations, one picture per step, demos in every chapter
+Manager on the WO-01 shot: one static picture for four steps, unexplained bars, "V = I × R" before voltage, current or resistance were said.
+- Content (educator Naledi): 51 cards (12 new). Foundations as their own cards: current, voltage (water tanks, limit stated), resistance,
+  power before WO-01; ac (L04); per_unit moved to L05 (P05); capacitor (L30); phasor (L07); reactance (L08); fault (L09); three_phases (L10);
+  load_flow (L18); frequency_balance (L19). Misconception per card in the comment block of ui/primers/primer_data.gd.
+- System: a card walks one step at a time (Next/Back per step); each step resolves its own picture (PrimerDiagram.resolve: "s", "e", "at");
+  new parts pulse; "flow" dots move (and "rock" for AC); every element labelled; no "=" in a first step; symbols named before formulas.
+  New primitives: battery, switch, tank, resistor, coil, area. Labels on a dark plate. The card keeps its height before a demo step.
+- Demos (BUGS P06): alternator, phasor, capbank, tap, inertia, fault, relay, merit; src/level/primer.ts (machine formulas, MNA,
+  runFrequencyWindow, idmtTime, economicDispatch), 18 unit tests; primer_flow reads every stop against the engine.
+- P02-P04: coach lines and the WO-05 brief no longer give answers (src/answers-hidden.test.ts).
+- Eyes: every card on every step shot on the GPU (188 shots, docs/look2/primers/sheets/, plus at-1280x800.jpg). Educator review: 3 wrong
+  (grading and fuse_saving curves rose with current; transformer heat "by the same ratio"), 8 misleading, 14 unclear: all fixed except
+  star_delta (line voltage undefined, motor starting on the same card). Art director: 6/10; fixed label plates, halo outlines, lamp
+  cross, transformer size and core, card height, voltage_shared loop closed, q_limit sag colour.
+- Camera (GPU, player gesture path via the QA words upan/uorbit/uzoom/campr): bay hamlet pan at pitch 12.96 held, no arm change; WO-17
+  town at pitch 8: the eye ended inside an apartment block (C42), fixed in CamRig._reach; docs/look2/primers/cam/.
+- Tests: make test, make flows 41/41, smoke and text_flow after the last edits (see board).
+
+### Remaining (exact list)
+1. One colour code by role (art director high 1): voltage teal, current sodium, power white/blue, fault red, limits dashed G_DIM; set in
+   PrimerDiagram.col() roles and a test scanning PRIMERS. Today phasor, power and same_power use other pairings.
+2. Demo pictures continue the step pictures (art director high 3): build from resolve(pic_of(id), demo_step-1) and change only values
+   (cable_resistance, tap_changer, reactive_power duplicate labels, phasor at 0 degrees stacks labels, merit key).
+3. Labels against lines in the layout test (label_rects vs wire/curve segments); a "side" key for element labels.
+4. Faint future parts instead of empty halves (alpha 0.12) on heat_in_cable, inertia_rocof, transformer, phasor, excitation_q.
+5. Symbols: capacitor as two plates everywhere, an insulator symbol, distinct motor/inverter boxes; three-phase line styles.
+6. star_delta: define line voltage, a load box on each arm, motor starting as its own card.
+7. Outside the cards (educator): L05 lesson uses √3 and power factor before they are taught; L09 brief says "three-phase fault" before
+   three phases; "feeder" never defined on a card.
+8. Six cards before WO-01: watch the owner's reaction; Skip and the Codex keep them.

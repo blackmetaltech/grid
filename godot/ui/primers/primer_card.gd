@@ -110,6 +110,11 @@ static func _page(app: CbApp) -> void:
 		pic = demo.pic
 	else:
 		pic = PrimerDiagram.new(pic_of(id), step); pic.name = "PrimerDiagram"; pic.custom_minimum_size = Vector2(0, pic_h); pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_child(pic)
+		var dk := str(pr.get("demo", ""))
+		if dk != "":   # art director 11-30: keep the card the same height on the steps before its demo (the demo's controls come in later)
+			var rows := 2 if dk == "alternator" else 1
+			var sp := Control.new(); sp.name = "PrimerDemoRoom"; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sp.custom_minimum_size.y = maxf(0.0, rows * 52.0 + 60.0 - (pic_h * 0.28 if dk == "alternator" else 0.0)); body.add_child(sp)
 	var steps: Array = pr.get("steps", [])
 	for i in steps.size():
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); body.add_child(row)
