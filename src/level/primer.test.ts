@@ -48,7 +48,7 @@ describe('primer demos', () => {
     for (const v of PRIMER_VOLTS.voltsV) {
       const p = primerVolts(v), r = solveL03({ rOhmPerKm20C: row.r20OhmPerKm, loopKm: PRIMER_VOLTS.loopKm, vSend: v, pLoadW: PRIMER_VOLTS.loadW });
       expect(r.ok).toBe(true); if (!r.ok) continue;
-      expect(p.ok).toBe(true); expect(p.iA).toBeCloseTo(r.iA, 12); expect(p.lossW).toBeCloseTo(r.lossW, 12); expect(p.lossPct).toBeCloseTo(r.lossPctExact, 12); expect(p.vFarV).toBeCloseTo(r.vFar, 12);
+      expect(p.ok).toBe(true); expect(p.iA).toBeCloseTo(r.iA, 12); expect(p.lossW).toBeCloseTo(r.lossW, 12); expect(p.lossPct).toBeCloseTo(r.lossPctExact, 12); expect(p.lossPctOfSent).toBeCloseTo(100 * p.lossW / (p.lossW + PRIMER_VOLTS.loadW), 12); expect(p.vFarV).toBeCloseTo(r.vFar, 12);
       if (last) { expect(p.iA).toBeLessThan(last.iA); expect(p.lossW).toBeLessThan(last.lossW); }
       last = p;
     }
@@ -148,6 +148,9 @@ describe('primer demos, chapters 2-8', () => {
       expect(a.plants.reduce((x, p) => x + p.mw, 0)).toBeCloseTo(d, 3);
       for (let k = 1; k < a.plants.length; k++) if (a.plants[k]!.mw > 1e-6) expect(a.plants[k - 1]!.mw).toBeGreaterThan(0);
       expect(a.lambda).toBeGreaterThanOrEqual(lastL); lastL = a.lambda;
+      // each plant's marginal cost at its output is b + 2c x mw; the marginal plant sits at the price lambda
+      PRIMER_MERIT.plants.forEach((pl, i) => expect(a.plants[i]!.costPerMWh).toBeCloseTo(pl.b + 2 * pl.c * a.plants[i]!.mw, 9));
+      for (const pl of a.plants) if (pl.marginal) expect(pl.costPerMWh).toBeCloseTo(a.lambda, 6);
     }
   });
   it("merit: not chapter 7's plants", () => {

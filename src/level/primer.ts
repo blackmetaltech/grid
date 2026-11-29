@@ -17,7 +17,7 @@ export const PRIMER_CABLE = { lengthsM: [50, 100, 200, 300, 400, 600, 800], size
 export const PRIMER_VOLTS = { voltsV: [SOURCE_V, 2 * SOURCE_V, 3 * SOURCE_V, 4 * SOURCE_V], loadW: 150, mm2: 16, loopKm: 3 } as const;
 
 export interface PrimerCable { ok: boolean; lengthM: number; mm2: number; rOhm: number; vSourceV: number; vLampV: number; iA: number; lossW: number; lampW: number; lampRatedW: number; glow: number; reason?: string }
-export interface PrimerVolts { ok: boolean; vSendV: number; loadW: number; mm2: number; loopKm: number; rOhm: number; iA: number; lossW: number; lossPct: number; vFarV: number; reason?: string }
+export interface PrimerVolts { ok: boolean; vSendV: number; loadW: number; mm2: number; loopKm: number; rOhm: number; iA: number; lossW: number; lossPct: number; lossPctOfSent: number; vFarV: number; reason?: string }
 
 const copper = (mm2: number) => COPPER.find((c) => c.areaMm2 === mm2) ?? null;
 
@@ -38,8 +38,9 @@ export function primerVolts(vSendV: number): PrimerVolts {
   const rOhm = cableLoopR(c.r20OhmPerKm, loopKm * 1000 / 2, 2);
   const base = { vSendV, loadW, mm2, loopKm, rOhm };
   const r = solveL03({ rOhmPerKm20C: c.r20OhmPerKm, loopKm, vSend: vSendV, pLoadW: loadW });
-  if (!r.ok) return { ok: false, iA: 0, lossW: 0, lossPct: 0, vFarV: 0, reason: r.error.key, ...base };
-  return { ok: true, iA: r.iA, lossW: r.lossW, lossPct: r.lossPctExact, vFarV: r.vFar, ...base };
+  if (!r.ok) return { ok: false, iA: 0, lossW: 0, lossPct: 0, lossPctOfSent: 0, vFarV: 0, reason: r.error.key, ...base };
+  // lossPct is the loss over what is delivered; lossPctOfSent is the loss over what was sent (delivered + lost), which is what "lost on the way" means.
+  return { ok: true, iA: r.iA, lossW: r.lossW, lossPct: r.lossPctExact, lossPctOfSent: (100 * r.lossW) / (r.lossW + loadW), vFarV: r.vFar, ...base };
 }
 
 // ---- pass 2 (11-30): demos for chapters 2-8 (BUGS P06). Each is a small setup of its own, solved by the engine's own solver. ----
@@ -70,7 +71,7 @@ export interface PrimerTap { ok: boolean; tap: number; ratio: number; vNightV: n
 export interface PrimerInertia { ok: boolean; hS: number; nadirHz: number; tNadirS: number; rocofHzS: number; fEndHz: number; trace: { t: number[]; f: number[] }; reason?: string }
 export interface PrimerFault { ok: boolean; zOhm: number; faultKA: number; breakerKA: number; tooBig: boolean; reason?: string }
 export interface PrimerRelay { ok: boolean; amps: number; nearS: number | null; upS: number | null; marginS: number | null }
-export interface PrimerMerit { ok: boolean; demandMW: number; lambda: number; plants: { id: string; mw: number; pMax: number; marginal: boolean }[]; reason?: string }
+export interface PrimerMerit { ok: boolean; demandMW: number; lambda: number; plants: { id: string; mw: number; pMax: number; marginal: boolean; costPerMWh: number }[]; reason?: string }
 
 /** Frequency, peak and rms of the primer's set: f = poles x rpm / 120 and e0 = N B A w, by the engine's own machine formulas. */
 export function primerAlternator(rpm: number, poles: number): PrimerAlt {
@@ -161,7 +162,7 @@ export function primerRelay(amps: number): PrimerRelay {
 export function primerMerit(demandMW: number): PrimerMerit {
   const units: EdUnit[] = PRIMER_MERIT.plants.map((p) => ({ a: p.a, b: p.b, c: p.c, pMin: p.pMin, pMax: p.pMax }));
   const r = economicDispatch(units, demandMW);
-  const plants = PRIMER_MERIT.plants.map((p, i) => ({ id: p.id, mw: r.p[i] ?? 0, pMax: p.pMax, marginal: r.binding[i] === 'free' && (r.p[i] ?? 0) > 1e-6 }));
+  const plants = PRIMER_MERIT.plants.map((p, i) => ({ id: p.id, mw: r.p[i] ?? 0, pMax: p.pMax, marginal: r.binding[i] === 'free' && (r.p[i] ?? 0) > 1e-6, costPerMWh: p.b + 2 * p.c * (r.p[i] ?? 0) }));
   return { ok: r.feasible, demandMW, lambda: r.lambda, plants, ...(r.feasible ? {} : { reason: r.code || 'primer.noSolution' }) };
 }
 

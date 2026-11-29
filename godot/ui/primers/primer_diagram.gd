@@ -5,7 +5,10 @@ extends Control
 ## One picture per step (owner 11-30, "a popup with diagrams or demonstrations"; manager: each sentence has its picture):
 ##   a primitive may carry "s" (the first step it shows, default 0), "e" (the step it is gone at) and "at" ({"2": {"glow": 0.2}}: from step 2 on
 ##   these fields replace its own). A primitive that appears at the current step is drawn with a soft sodium halo that pulses, so the eye goes to
-##   what the sentence is about. "flow" primitives move dots along their path: charge going round the loop.
+##   what the sentence is about. "flow" primitives move dots along their path: charge going round the loop. "rock": true makes them swing back and
+##   forth in place instead ("amp": how far, in path lengths, default 0.04; "speed": swings per second): AC.
+##   "area" {pts, col} is a translucent filled polygon (a share of energy in a graph); "lp" and "label" name it. "coil" {r, loops} draws a wire wound
+##   into loops inside the rectangle r.
 ## `prims` may be replaced live by a demo (set_prims): then no step logic applies.
 
 var base: Array = []      ## the primer's authored primitives (with s / e / at)
@@ -108,11 +111,11 @@ func _halo(p: Dictionary, pulse: float) -> void:
 	var u := _u(); var c := Color(GridTheme.SODIUM, 0.10 + 0.14 * pulse)
 	var pts := PackedVector2Array()
 	match str(p.get("t", "")):
-		"wire", "curve", "flow":
+		"wire", "curve", "flow", "area":
 			for v in p.get("pts", []): pts.append(_pt(v))
 		"arrow": pts = PackedVector2Array([_pt(p.from), _pt(p.to)])
 		"resistor": pts = PackedVector2Array([_pt(p.a), _pt(p.b)])
-		"box", "tank", "axes", "sine":
+		"box", "tank", "axes", "sine", "coil":
 			var rr: Array = p.r; var a := _pt([rr[0], rr[1]]); var b := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])])
 			draw_rect(Rect2(a, b - a).grow(8.0 * u), c); return
 		"bar":
@@ -153,8 +156,10 @@ func _prim(p: Dictionary) -> void:
 			var total: float = lens[lens.size() - 1]
 			if total <= 0.0: return
 			var n := int(p.get("n", 10)); var sp := float(p.get("speed", 0.25)); var r := float(p.get("r", 4.0)) * u
+			var rock := bool(p.get("rock", false)); var amp := float(p.get("amp", 0.04))
 			for k in n:
 				var f := fposmod(float(k) / float(n) + t * sp, 1.0) * total
+				if rock: f = clampf((float(k) + 0.5) / float(n) + amp * sin(t * sp * TAU), 0.0, 1.0) * total
 				var j := 1
 				while j < pts.size() - 1 and float(lens[j]) < f: j += 1
 				var seg: float = float(lens[j]) - float(lens[j - 1])
@@ -216,6 +221,21 @@ func _prim(p: Dictionary) -> void:
 		"phasor":
 			var a := _pt(p.p); var L := float(p.get("len", 0.25)) * _box().size.y; var ang := deg_to_rad(float(p.get("deg", 0)))
 			_arrow(a, a + Vector2(cos(ang), -sin(ang)) * L, c, 3.0 * u)
+		"area":
+			var pts := PackedVector2Array()
+			for v in p.get("pts", []): pts.append(_pt(v))
+			if pts.size() >= 3 and not Geometry2D.triangulate_polygon(pts).is_empty():
+				draw_colored_polygon(pts, Color(c, 0.38))
+				pts.append(pts[0]); draw_polyline(pts, Color(c, 0.8), 1.5 * u, true)
+		"coil":
+			# a wire wound into loops (a prolate cycloid) across the rectangle r
+			var rr: Array = p.r; var a := _pt([rr[0], rr[1]]); var b := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])])
+			var n := maxi(1, int(p.get("loops", 5))); var rad := (b.y - a.y) * 0.5; var pitch := (b.x - a.x - 2.0 * rad) / (float(n) * TAU)
+			var pts := PackedVector2Array()
+			for k in n * 24 + 1:
+				var th := TAU * float(k) / 24.0
+				pts.append(Vector2(a.x + rad + pitch * th - rad * sin(th), a.y + rad - rad * cos(th)))
+			draw_polyline(pts, c, 2.5 * u, true)
 		"tower":
 			var a := _pt(p.p); var h := 44.0 * u
 			draw_polyline(PackedVector2Array([a + Vector2(-12 * u, 0), a + Vector2(0, -h), a + Vector2(12 * u, 0)]), GridTheme.G_TEXT, 2.0 * u)
@@ -279,12 +299,12 @@ func _label_of(p: Dictionary) -> Dictionary:
 		"phasor":
 			s = str(p.get("label", "")); var ang := deg_to_rad(float(p.get("deg", 0))); var L := float(p.get("len", 0.25)) * _box().size.y
 			at = _pt(p.p) + Vector2(cos(ang), -sin(ang)) * (L + 18.0 * u); c = pc
-		"flow", "wire", "curve": s = str(p.get("label", "")); c = pc
+		"flow", "wire", "curve", "area": s = str(p.get("label", "")); c = pc
 		"axes":
 			return {}   # axis names: see axis_labels()
 	if s == "": return {}
 	if p.has("lp"): at = _pt(p.lp)
-	elif str(p.get("t", "")) in ["flow", "wire", "curve"]: return {}   # a line's label needs an explicit place
+	elif str(p.get("t", "")) in ["flow", "wire", "curve", "area"]: return {}   # a line's label needs an explicit place
 	return {"text": s, "at": at, "col": c}
 
 ## Every label's screen rectangle (tests: inside the box and not overlapping), axis names included.

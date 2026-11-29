@@ -154,7 +154,7 @@ static func _demo(app: CbApp, ck: Callable, dm: PrimerDemo, tag: String) -> void
 				(dm.chips[i] as Button).pressed.emit()
 				var e: Dictionary = app.b.q("primer", ["volts", float(vs[i])])
 				var t := dm.readout.text
-				ck.call(bool(e.ok) and t.contains(_n(float(e.iA), 2) + " A") and t.contains(_n(float(e.lossW), 1) + " W") and t.contains(_n(float(e.vSendV), 0) + " V"), "primer demo %s: %s V reads the engine's current and loss (%s)" % [tag, str(vs[i]), t])
+				ck.call(bool(e.ok) and t.contains(_n(float(e.iA), 2) + " A") and t.contains(_n(float(e.lossW), 1) + " W") and t.contains(_n(float(e.vSendV), 0) + " V") and t.contains(_n(float(e.lossPctOfSent), 1) + " % of what was sent"), "primer demo %s: %s V reads the engine's current and loss (%s)" % [tag, str(vs[i]), t])
 				if bool(e.ok): ck.call(float(e.lossW) < prev, "primer demo %s: more volts, less loss" % tag); prev = float(e.lossW)
 		"alternator":
 			for i in dm.chips.size():
@@ -169,7 +169,7 @@ static func _demo(app: CbApp, ck: Callable, dm: PrimerDemo, tag: String) -> void
 				(dm.chips[i] as Button).pressed.emit()
 				var e: Dictionary = app.b.q("primer", ["phasor", float(dm.stops.phasor.anglesDeg[i])])
 				var t := dm.readout.text
-				ck.call(t.contains(_n(float(e.iA), 1) + " A") and t.contains(_n(float(e.pW), 0) + " W") and t.contains("factor " + _n(float(e.pfLine), 2)), "primer demo %s: angle %d reads the engine (%s)" % [tag, i, t])
+				ck.call(t.contains(_n(float(e.iA), 1) + " A") and t.contains(_n(float(e.pW), 0) + " W") and not t.contains("factor"), "primer demo %s: angle %d reads the engine, power factor is left to the next card (%s)" % [tag, i, t])
 				ck.call(float(e.iA) > prev, "primer demo %s: a wider angle, more current" % tag); prev = float(e.iA)
 		"capbank", "tap", "relay", "merit":
 			var sl := dm.sliders[0] as HSlider

@@ -111,7 +111,7 @@ func refresh() -> void:
 			last = app.b.q("primer", ["volts", v])
 			_lit(chips, vi)
 			if bool(last.get("ok", false)):
-				readout.text = T("PRIMER_VOLTS_OUT") % [_n(float(last.vSendV), 0), _n(float(last.iA), 2), _n(float(last.lossW), 1), _n(float(last.loadW), 0), _n(float(last.lossPct), 1)]
+				readout.text = T("PRIMER_VOLTS_OUT") % [_n(float(last.vSendV), 0), _n(float(last.iA), 2), _n(float(last.lossW), 1), _n(float(last.loadW), 0), _n(float(last.lossPctOfSent), 1)]
 			else: readout.text = T("PRIMER_VOLTS_FAIL") % _n(v, 0)
 			pic.set_prims(_volts_pic())
 		"alternator":
@@ -122,7 +122,7 @@ func refresh() -> void:
 		"phasor":
 			_lit(chips, ia)
 			last = app.b.q("primer", ["phasor", float(stops.phasor.anglesDeg[ia])])
-			readout.text = T("PRIMER_PHASOR_OUT") % [_n(float(last.angleDeg), 0), _n(float(last.pW), 0), _n(float(last.iA), 1), _n(float(last.pfLine), 2)] if bool(last.get("ok", false)) else T("PRIMER_FAIL")
+			readout.text = T("PRIMER_PHASOR_OUT") % [_n(float(last.angleDeg), 0), _n(float(last.pW), 0), _n(float(last.iA), 1)] if bool(last.get("ok", false)) else T("PRIMER_FAIL")
 			pic.set_prims(_phasor_pic())
 		"capbank":
 			last = app.b.q("primer", ["capbank", float(k)])
@@ -213,8 +213,8 @@ func _phasor_pic() -> Array:
 	var L := 0.75 * float(last.get("iA", 0.0)) / maxf(0.001, float(i0.get("iA", 1.0)))
 	var ang := float(last.get("angleDeg", 0.0)); var o := [0.2, 0.3]
 	return [
-		{"t": "phasor", "p": o, "len": 0.6, "deg": 0, "label": T("PRIMER_VOLTAGE"), "col": "teal", "lp": [0.2 + 0.6 * _box_ratio() + 0.08, 0.2]},
-		{"t": "phasor", "p": o, "len": L, "deg": -ang, "label": T("PRIMER_CURRENT_I"), "col": "sodium", "lp": [minf(0.9, 0.2 + L * cos(deg_to_rad(ang)) * _box_ratio() + 0.1), minf(0.9, 0.3 + L * sin(deg_to_rad(ang)) + 0.1)]},
+		{"t": "phasor", "p": o, "len": 0.6, "deg": 0, "label": T("PRIMER_VOLTAGE"), "col": "sodium", "lp": [0.2 + 0.6 * _box_ratio() + 0.08, 0.2]},
+		{"t": "phasor", "p": o, "len": L, "deg": -ang, "label": T("PRIMER_CURRENT_I"), "col": "teal", "lp": [minf(0.9, 0.2 + L * cos(deg_to_rad(ang)) * _box_ratio() + 0.1), minf(0.9, 0.3 + L * sin(deg_to_rad(ang)) + 0.1)]},
 		{"t": "curve", "pts": [[0.2, 0.3], [0.2 + L * cos(deg_to_rad(ang)) * (_box_ratio()), 0.3]], "col": "amber", "w": 6.0},
 		{"t": "label", "p": [0.62, 0.12], "text": T("PRIMER_P"), "col": "amber"},
 	]
@@ -321,18 +321,30 @@ func _relay_pic() -> Array:
 		out.append({"t": "arrow", "from": [tx.call(k), ty.call(float(last.nearS))], "to": [tx.call(k), ty.call(float(last.upS))], "label": "", "col": "amber", "w": 2.0})
 	return out
 
-## The plants side by side in merit order, each as wide as its size and filled to what it runs; the demand reaches across them.
+## The stair-step stack: each plant a block as wide as its size (MW) and as high as its cost of one more MWh at what it runs (the engine's
+## costPerMWh); the filled part of the width is what it runs; demand a vertical line and the price a dashed level. One height scale for every demand.
 func _merit_pic() -> Array:
 	var pl: Array = last.get("plants", []); var total := 0.0
 	for p in pl: total += float(p.pMax)
-	var out: Array = []; var x := 0.08; var span := 0.84
+	var dem: Array = stops.merit.demandMW; var top := 0.001
+	for p in app.b.q("primer", ["merit", float(dem[dem.size() - 1])]).get("plants", []): top = maxf(top, float(p.costPerMWh))
+	top = maxf(top, float(last.get("lambda", 0.0)))
+	var out: Array = []; var x := 0.08; var span := 0.84; var base := 0.78; var hmax := 0.56
+	var rem := float(last.get("demandMW", 0.0)); var dx := -1.0   # the demand line stands where the running total of sizes reaches the demand
 	for i in pl.size():
-		var p: Dictionary = pl[i]; var wd := span * float(p.pMax) / maxf(1.0, total)
+		var p: Dictionary = pl[i]; var wd := span * float(p.pMax) / maxf(1.0, total) - 0.01
+		var h := hmax * float(p.costPerMWh) / top
 		var run := float(p.mw) / maxf(1.0, float(p.pMax))
-		out.append({"t": "box", "r": [x, 0.2, wd - 0.01, 0.56], "label": T("PRIMER_PLANT_" + str(p.id))})
-		if run > 0.001: out.append({"t": "bar", "p": [x + (wd - 0.01) * 0.5, 0.76], "h": 0.56 * run, "w": wd - 0.03, "label": "", "col": "sodium" if bool(p.marginal) else "teal"})
-		x += wd
-	var dx := 0.08 + span * float(last.get("demandMW", 0.0)) / maxf(1.0, total)
-	out.append({"t": "curve", "pts": [[dx, 0.12], [dx, 0.8]], "col": "amber", "w": 3.0})
+		out.append({"t": "box", "r": [x, base - h, wd, h], "label": T("PRIMER_PLANT_" + str(p.id))})
+		if run > 0.001: out.append({"t": "bar", "p": [x + wd * run * 0.5, base], "h": h, "w": wd * run, "label": "", "named": true, "col": "sodium" if bool(p.marginal) else "teal"})
+		if dx < 0.0:
+			if rem <= float(p.pMax) + 0.000001: dx = x + wd * rem / maxf(1.0, float(p.pMax))
+			else: rem -= float(p.pMax)
+		x += wd + 0.01
+	if dx < 0.0: dx = x - 0.01
+	var py := base - hmax * float(last.get("lambda", 0.0)) / top
+	out.append({"t": "curve", "pts": [[0.08, py], [0.92, py]], "dash": true, "col": "sodium"})
+	out.append({"t": "label", "p": [0.06, py - 0.06], "text": T("PRIMER_PRICEL"), "col": "sodium"})
+	out.append({"t": "curve", "pts": [[dx, 0.12], [dx, base + 0.02]], "col": "amber", "w": 3.0})
 	out.append({"t": "label", "p": [clampf(dx, 0.12, 0.88), 0.08], "text": T("PRIMER_DEMANDL"), "col": "amber"})
 	return out
