@@ -89,7 +89,7 @@ export const EN_CH6: Record<string, string> = {
   'level.L22.lesson': 'RoCoF = dP x f0 / (2 H S) = 0.2 x 60 / (2 x 5) = {a} Hz/s. df = -dP / (1/R + D) x f0 = -0.01 / (1 / 0.05 + 0.8) x 50 = {b} Hz. Droop sharing is S/R: G1 500 / 0.04 = 12 500 MW per pu, G2 300 / 0.05 = 6 000, so for a 100 MW step df = -{cdf} Hz and G1 takes {c} MW, G2 {c2} MW.',
   'level.L22.lessonTask': 'Your droops: G1 {r1} %, G2 {r2} %. Shares go as S/R: {w1} : {w2}, so G1 took {share} % of the step ({g1} MW against {g2} MW).',
   'level.L22.tryShare': 'Sharing goes with S/R. For 60 : 40 you need S1/R1 : S2/R2 = 3 : 2, that is R2 = R1 x S2 x 3 / (S1 x 2) = {r1} x 300 x 3 / (500 x 2) = {need} % for a G1 droop of {r1} %.',
-  'coach.L22.predict': 'Answer the three questions: examA (RoCoF, Hz/s), examB (df, Hz) and examC (G1 share, MW) before you run.',
+  'coach.L22.predict': 'Answer the three questions on the exam sheet before you run: A (RoCoF, Hz/s), B (df, Hz) and C (G1 share, MW).',
   'level.ch6.predLine': 'You predicted {q} {predicted} {unit}; it was {actual} {unit} ({off} % off).',
   'level.ch6.pred.rocof0': 'the initial RoCoF',
   'level.ch6.pred.nadirHz': 'the nadir',

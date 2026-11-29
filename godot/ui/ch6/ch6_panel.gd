@@ -242,6 +242,12 @@ func _predict(id: String, unit: String, caption: String, locked: bool) -> void:
 	var lb := GridTheme.label(caption, 13, GridTheme.chit_ink(), "sans"); lb.custom_minimum_size.x = 210; lb.autowrap_mode = TextServer.AUTOWRAP_WORD; h.add_child(lb)
 	var e := LineEdit.new(); e.placeholder_text = "? " + unit; e.custom_minimum_size = Vector2(104, 28); e.editable = not locked; e.name = "c6_p_" + id; e.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for p in _g().metrics.predictions: if p.id == id: e.text = str(snappedf(float(p.predicted), 0.0001))
+	# 11-29 sweep 6 (C32): a framed box with a readable placeholder; on the glass sheet the bare LineEdit had no edge and "? Hz" sat at 30 % ink
+	var ink := GridTheme.chit_ink()
+	e.add_theme_stylebox_override("normal", GridTheme._sb(Color(0, 0, 0, 0.35), Color(ink, 0.55), 4, 1, 6.0))
+	e.add_theme_stylebox_override("focus", GridTheme._sb(Color(0, 0, 0, 0.45), GridTheme.SODIUM, 4, 2, 6.0))
+	e.add_theme_stylebox_override("read_only", GridTheme._sb(Color(0, 0, 0, 0.2), Color(ink, 0.3), 4, 1, 6.0))
+	e.add_theme_color_override("font_placeholder_color", Color(ink, 0.6)); e.add_theme_color_override("font_color", ink)
 	e.text_submitted.connect(func(s): _submit(id, unit, s)); e.focus_exited.connect(func(): _submit(id, unit, e.text))
 	h.add_child(e); _box.add_child(h); _edits[id] = e
 
