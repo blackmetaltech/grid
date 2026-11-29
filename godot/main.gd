@@ -99,6 +99,8 @@ func game_camera(spec: String) -> void:
 			return
 		elif part.begins_with("primer="):   # QA (11-30): open a primer card on step n ("primer=id/n") for the card sheets
 			var f := part.substr(7).split("/")
+			if PrimerCard.is_open() and PrimerCard.ids != [f[0]]: PrimerCard.close_now()   # pass 3: a sheet walks several cards in one window
+			WorkOrder.close_now()   # the card alone over the world, as on a fresh job (the work order waits under it there)
 			if not PrimerCard.is_open(): PrimerCard.open(self, [f[0]], Callable(), false)
 			PrimerCard.go(self, 0, int(f[1]) if f.size() > 1 else 0)
 			return
