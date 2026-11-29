@@ -18,7 +18,17 @@ Other ways to start:
 - `make run LOW=1` is the low tier on the integrated GPU.
 - `make run CLASSIC=1` is the classic 2D look.
 
-## New today (11-28, second pass on the look)
+## New today (11-29, the look on every scene family)
+- Trees: whole CC0 trees (trunk, branches, crowns) everywhere, close up and far. No leaves hanging in the air.
+- Houses: the island hamlet, the chapter 8 villages and the WO-27 estate are now proper house models with lit windows. WO-26 has a city block skyline and real cooling towers.
+- The island sea deepens from a lagoon to open water: no square edge when you zoom out.
+- Reports: WO-28 frames the town that failed; on the island the report brings the camera back to the hamlet.
+- WO-22: the three answer boxes are framed and easy to find. WO-27 and WO-36 have exam sheets like WO-18.
+- A click on a peg's lamp now places the hut (it used to cancel).
+- Jobs list: the finale is a plain row, "Play the finale: the storm".
+- Still rough (art director, sweep 6: mean 4.5 of 10, one job at 7, WO-23): many scenes do not show the failure itself, night results are dark, some jobs reuse one place (WO-19 to WO-22; WO-31 to WO-33 and WO-36).
+
+## 11-28 (second pass on the look)
 - Roofs are whole again. Houses, barns, poles, chimneys and silos were drawn inside out ("slashed from the top"). Fixed in the shared builders, with a test.
 - Night is night: a cold moon from the side, a blue fill, warm windows, street lamps and floodlit yards.
 - When a night job fails, the report keeps the place at night, so the dark homes show against the lit ones. A noon failure keeps its sun. The clock hides while the night is held; the report gives the hour.
@@ -58,6 +68,8 @@ Open Jobs from the title. Left-drag moves the view, right-drag (or Shift-drag) t
 - WO-25's swing chart shows only the verdict after the run: the engine does not record the swing trace.
 - Opening the Career stalls about 2 seconds while the district is built.
 - The Career's top strip and project drawer are still dense panels.
+- Low tier at 1080p: WO-19 runs about 40 fps and WO-16 about 50 (WO-23 holds 60).
+- At 1280x800 the radio panel is narrow and wraps after every word or two.
 - Windows smaller than 1280x800 (for example 1080x608) overlap text on the 3D jobs.
 - Low tier: lattice towers and thin lines shimmer on the closer province views.
 - Sound: nobody has listened to it.
