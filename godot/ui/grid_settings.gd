@@ -57,6 +57,10 @@ static func mark_seen(key: String) -> void:
 	load_all()
 	if not bool(_seen.get(key, false)): _seen[key] = true; save_all()
 
+## QA / tests: show every one-time card again (memory only).
+static func forget_seen() -> void:
+	load_all(); _seen = {}
+
 ## QA / tests: forget every recorded lamp and pass (memory only; the file is rewritten by the next save).
 static func reset_progress() -> void:
 	load_all(); _stars = {}; _passed = {}; _seen = {}

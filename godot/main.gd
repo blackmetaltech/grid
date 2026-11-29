@@ -226,7 +226,11 @@ func _begin() -> void:
 	super()
 	if chrome != null and chrome.rtray != null: chrome.rtray.level = ""   # a restart or retry of the same job must not resume the old survey (review 2026-11-10)
 	WorkOrder.close_now()
-	if WorkOrder.auto: WorkOrder.open_fresh(self)
+	PrimerCard.close_now()   # a card left from the job before (a restart, Next job) never stands over this one
+	if WorkOrder.auto:
+		var prs := PrimerCard.due(self)   # a job that introduces an idea: its primer first, once per save, then the work order
+		if prs.is_empty(): WorkOrder.open_fresh(self)
+		else: PrimerCard.open(self, prs, func(): WorkOrder.open_fresh(self))
 	call_deferred("_cam_hint")
 
 ## The camera controls, once per save, as a line from Tobi in the radio when the first 3D place opens (also in Settings, Controls).
@@ -382,5 +386,7 @@ func game_smoke() -> void:
 	b.act("startLevel", ["L07", 1, "learner"]); game_on_changed(); await get_tree().process_frame   # the paper screens flow below starts from L07
 	var pf = load("res://tests/paper_flow.gd")   # by path: tests/ is not exported, so main.gd must never name a test class (Android parse error)
 	if pf != null: await pf.run(self)
+	var prf = load("res://tests/primer_flow.gd")   # concept primers (owner 11-29): once per fresh job, skip, replay, Codex, engine numbers, layout
+	if prf != null: await prf.run(self)
 	var cf = load("res://tests/career_flow.gd")
 	if cf != null: await cf.run(self)

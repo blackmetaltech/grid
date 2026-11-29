@@ -111,6 +111,7 @@ static func bench3d_view(app: CbApp, id: String, at: String) -> void:
 	if wv.bench3d == null:
 		var bn := Bench3D.new(); bn.name = "Bench3DAudit"; bn.visible = false; app.add_child(bn); wv.bench3d = bn; made = true
 	app.start_level(id, true); await _frames(app, 5)
+	if PrimerCard.is_open(): PrimerCard.close(app); await _frames(app, 2)
 	if WorkOrder.is_open(): WorkOrder.close_now(); await _frames(app, 4)
 	var ch2 = app.get("chrome").get("ch2") if app.get("chrome") != null else null
 	if ch2 != null: ch2.refresh()
@@ -122,6 +123,7 @@ static func bench3d_view(app: CbApp, id: String, at: String) -> void:
 		var bn2 = wv.bench3d; wv.bench3d = null; wv.look3d = wv.get("prov3d")
 		(bn2 as Node).queue_free()
 		app.start_level(id, true); await _frames(app, 4)
+		if PrimerCard.is_open(): PrimerCard.close(app); await _frames(app, 2)
 		if WorkOrder.is_open(): WorkOrder.close_now(); await _frames(app, 2)
 
 ## The 3D place of a chapter-4 job (Stage3D, built here as bench3d_view does for chapter 2): the glass charts, the panel and the place chips are audited, then it goes away again.
@@ -132,6 +134,7 @@ static func stage3d_view(app: CbApp, id: String, at: String) -> void:
 	if wv.stage3d == null:
 		var sg := Stage3D.new(); sg.name = "Stage3DAudit"; sg.visible = false; app.add_child(sg); wv.stage3d = sg; made = true
 	app.start_level(id, true); await _frames(app, 5)
+	if PrimerCard.is_open(): PrimerCard.close(app); await _frames(app, 2)
 	if WorkOrder.is_open(): WorkOrder.close_now(); await _frames(app, 4)
 	var ch4 = app.get("chrome").get("ch4") if app.get("chrome") != null else null
 	if ch4 != null: ch4.refresh()
@@ -158,6 +161,7 @@ static func stage3d_view(app: CbApp, id: String, at: String) -> void:
 		var sg2 = wv.stage3d; wv.stage3d = null; wv.look3d = wv.get("prov3d")
 		(sg2 as Node).queue_free()
 		app.start_level(id, true); await _frames(app, 4)
+		if PrimerCard.is_open(): PrimerCard.close(app); await _frames(app, 2)
 		if WorkOrder.is_open(): WorkOrder.close_now(); await _frames(app, 2)
 
 static func run(app: CbApp) -> void:
@@ -170,6 +174,7 @@ static func run(app: CbApp) -> void:
 		var res: Vector2i = rk[0]; var kind: String = rk[1]
 		var at := "@%dx%d" % [res.x, res.y]
 		await _size(app, res, kind)
+		GridSettings.forget_seen()   # each size audits the concept primer cards too
 		if _want("title"): app.to_title(); await _frames(app, 4); await audit(app, "title" + at)
 		if _want("jobs"):
 			Jobs.open(app); await _frames(app, 4); await audit(app, "jobs" + at)
@@ -177,6 +182,7 @@ static func run(app: CbApp) -> void:
 		for id in ids:
 			if not _want(id) and not _want("levels"): continue
 			app.start_level(id, true); await _frames(app, 5)
+			if PrimerCard.is_open(): await audit(app, "%s concept primer%s" % [id, at]); PrimerCard.close(app); await _frames(app, 4)   # 11-30: a job that introduces an idea opens its primer card first; closing it opens the work order
 			if WorkOrder.is_open(): await audit(app, "%s work order%s" % [id, at]); WorkOrder.close_now(); await _frames(app, 4)
 			await audit(app, "%s opening view%s" % [id, at])
 			await pad_strip(app, "%s pad strip%s" % [id, at])
@@ -186,6 +192,7 @@ static func run(app: CbApp) -> void:
 				await stage3d_view(app, id, at)
 		if _want("menu"):
 			app.start_level("L07", true); await _frames(app, 4)
+			if PrimerCard.is_open(): PrimerCard.close(app); await _frames(app, 2)
 			if WorkOrder.is_open(): WorkOrder.close_now(); await _frames(app, 2)
 			app.menus.menu(); await _frames(app, 4); await audit(app, "pause menu" + at)
 			app.back(); await _frames(app, 2)
@@ -193,6 +200,7 @@ static func run(app: CbApp) -> void:
 			app.back(); await _frames(app, 2)
 		if _want("report"):
 			app.start_level("L01", true); await _frames(app, 4)
+			if PrimerCard.is_open(): PrimerCard.close(app); await _frames(app, 2)
 			if WorkOrder.is_open(): WorkOrder.close_now(); await _frames(app, 2)
 			for i in 40:
 				if str(app.b.g.get("status", "playing")) != "playing": break

@@ -19,6 +19,7 @@ import { ch7Lesson, ch7TryHint } from './ch7/queries';
 import { ch8Lesson, ch8TryHint } from './ch8/queries';
 import { pfLesson, harmLesson, seriesLesson, ch3TryHint, isCh3 } from './ch3-queries';
 import type { SimParams } from '../sim/params';
+import { primerQuery } from './primer';
 
 export interface LevelQueryDeps {
   specOf: (id: string) => GridLevelSpec | undefined;
@@ -171,6 +172,8 @@ export function buildLevelQueries(d: LevelQueryDeps): Record<string, QueryFn<Gri
       if (!det) return { active: false, reason: r.reason ?? 'bench.noSolution' };
       return { active: true, scenario: s.bench.scenario, powered: true, runs: det.runs, totals: det.totals, reason: null };
     },
+    /** Concept primers (owner 11-29): the live demos' numbers, from the engine's own solvers; independent of the running state. */
+    primer: (_s, kind?: unknown, a?: unknown, b?: unknown) => primerQuery(kind, a, b),
     /** What-if on a copy: args [{ hutM?, mm2?, run? }]. Never mutates; illegal input gives ok:false and a locale key. */
     benchPreview: (s, arg?: unknown) => {
       const spec = s.level ? d.specOf(s.level) : undefined;

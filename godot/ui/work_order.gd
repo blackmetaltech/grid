@@ -243,6 +243,12 @@ static func _footer(app: CbApp, vb: VBoxContainer, li: Dictionary, fresh: bool) 
 			CbSettings.last_mode = id; CbSettings.save_all()
 			instant_next = true
 			GridLoading.start(app, str(li.id))))
+	var prs := PrimerData.for_job(str(li.id))
+	if not prs.is_empty():   # the job's concept primers again (owner 11-29): the work order steps aside while they show, then comes back
+		var pb := PaperKit.btn(T("PRIMER_WO_BTN"), false, func():
+			close_now()
+			PrimerCard.open(app, prs, func(): open(app), true), 18)
+		pb.name = "PrimerReplay"; left.add_child(pb)
 	var go := PaperKit.btn(T("WO_TAKE") if fresh else T("WO_BACK"), true, func(): close(app), 22)
 	go.name = "Take"; go.custom_minimum_size.x = 220; foot.add_child(go)
 	var chips: Array = left.find_children("Chip_*", "Button", true, false)

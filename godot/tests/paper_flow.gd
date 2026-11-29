@@ -56,6 +56,11 @@ static func run(app: CbApp) -> void:
 		await _frames(app, 12)
 		if WorkOrder.is_open(): WorkOrder.close_now(); await _frames(app, 4)
 		GridLoading.start(app, "L01"); await _frames(app, 16)
+	if PrimerData.for_job("L01").size() > 0:   # 11-29: a job that introduces an idea opens its concept primer first (tests/primer_flow.gd); Skip, then the work order
+		ck.call(PrimerCard.is_open() and app.modal() != null and app.modal().name == "primer", "paper flow: the first island job opens its concept primer first")
+		var sk := _button(PrimerCard.host_node(), "PrimerSkip")
+		if sk != null: sk.pressed.emit()
+		await _frames(app, 4)
 	ck.call(app.started and WorkOrder.is_open() and app.modal() != null and app.modal().name == "workorder", "paper flow: starting the job opens the work order on top")
 	if WorkOrder.is_open():
 		var wo := WorkOrder.host_node(); var t := _texts(wo)
@@ -218,6 +223,11 @@ static func run(app: CbApp) -> void:
 		ck.call(ct.contains("SALTMARSH IS LIT") and ct.contains("I passed! Well, the exam's tomorrow, but the hall stayed lit all week.") and ct.contains("Chapter 2 · The Mainland") and ct.contains("Brightwater"), "paper flow: the card has the title, Nia's line and Chapter 2 · The Mainland (Brightwater)")
 		ck.call(_count(ShiftReport.chapter_node(), func(n): return n is ShiftReport.IslandDoodle) == 1 and _button(ShiftReport.chapter_node(), "Preview") != null, "paper flow: the lit island doodle and the Preview job button")
 		_button(ShiftReport.chapter_node(), "Preview").pressed.emit(); await _frames(app, 4)
+		if PrimerCard.is_open():   # 11-29: WO-05 introduces ideas: its concept primer comes first (tests/primer_flow.gd); Skip, then the work order
+			ck.call(PrimerCard.ids == PrimerData.for_job("L05"), "paper flow: WO-05 opens its concept primer first (%s)" % str(PrimerCard.ids))
+			var sk := _button(PrimerCard.host_node(), "PrimerSkip")
+			if sk != null: sk.pressed.emit()
+			await _frames(app, 4)
 		ck.call(not ShiftReport.chapter_is_open() and str(app.b.q("levelInfo").get("id", "")) == "L05" and WorkOrder.is_open(), "paper flow: the chapter 2 button opens the WO-05 work order")
 		WorkOrder.close_now()
 	# --- no old drawer: the Operator Clock is gone and no key chaos opens Build / Inspect / Timeline on a bench level ---

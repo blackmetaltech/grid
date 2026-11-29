@@ -83,7 +83,10 @@ static func open(app: CbApp) -> bool:
 		vb.add_child(PaperKit.rule())
 		var prow := HFlowContainer.new(); prow.add_theme_constant_override("h_separation", 12); vb.add_child(prow)
 		var again := PaperKit.btn(T("REP_P0_AGAIN"), false, func(): app.start_level("P0", true), 20); again.name = "Retry"; prow.add_child(again)
-		var go := PaperKit.btn(T("REP_P0_GO"), true, func(): app.start_level("L01", true), 20); go.name = "Next"; prow.add_child(go)
+		var go := PaperKit.btn(T("REP_P0_GO"), true, func():   # the cascade primer follows the blackout once (owner 11-29), then the island
+			var aft: Array = PrimerData.after_job("P0").filter(func(x): return not GridSettings.seen("primer:" + str(x)))
+			if aft.is_empty(): app.start_level("L01", true)
+			else: PrimerCard.open(app, aft, func(): app.start_level("L01", true)), 20); go.name = "Next"; prow.add_child(go)
 		if GridTheme.look2: _frame_for_report(app, w)   # 11-29 class 2: the prologue's report goes to the line that overloaded, like every job's
 		else: _hold_now(app)
 		go.call_deferred("grab_focus")

@@ -3,6 +3,16 @@ extends RefCounted
 ## English catalogue of the M2.4 drawers (keys used with tr("KEY")). Registered at start-up by GridUi.load_strings(); kept beside the code (not in
 ## locales/strings.csv) so the drawers need no import step and cannot clash with the world's strings. Same rule as the csv: no prose literals in code.
 const S := {
+	"PRIMER_KICKER": "Before the job", "PRIMER_KICKER_AGAIN": "The idea again", "PRIMER_PAGE": "%d of %d", "PRIMER_SKIP": "Skip", "PRIMER_BACK": "Back", "PRIMER_NEXT": "Next",
+	"PRIMER_GO": "To the job", "PRIMER_CLOSE": "Close", "PRIMER_WO_BTN": "The idea first", "PAUSE_CODEX": "Codex",
+	"PRIMER_LEN": "Length %s m", "PRIMER_MM2": "Cross-section %s mm²",
+	"PRIMER_CABLE_OUT": "Cable resistance %s Ω. Current %s A. At the lamp %s V of the source's %s V. Lost as heat in the cable %s W.",
+	"PRIMER_CABLE_FAIL": "At this length the lamp gets almost nothing.",
+	"PRIMER_SEND_V": "Sending voltage", "PRIMER_V": "%s V",
+	"PRIMER_VOLTS_OUT": "At %s V the current is %s A and the cable loses %s W as heat while it delivers %s W (%s %% lost).",
+	"PRIMER_VOLTS_FAIL": "At %s V this cable cannot deliver the power at all: the push runs out on the way.",
+	"PRIMER_SOURCE": "source", "PRIMER_LAMP": "lamp", "PRIMER_SENDING": "sending end", "PRIMER_CURRENT": "current", "PRIMER_HEAT": "heat", "PRIMER_LOAD": "load",
+	"CODEX_TITLE": "Codex", "CODEX_SUB": "The idea behind each job. Open one to see it again.", "CODEX_CH": "Chapter %s", "CODEX_FIN": "Finale",
 	"CAM_HINT": "Left-drag the ground to move the view. Right-drag turns and tilts it. The wheel zooms. Home and End zoom too; 0 resets the view.",
 	"KEY_CAM_WHEEL": "Zoom towards the pointer (the angle stays)", "KEY_CAM_LEFT": "Move the view", "KEY_CAM_RIGHT": "Turn and tilt the view",
 	"KEY_CAM_SHIFT": "Turn and tilt the view (one-button trackpads)", "KEY_CAM_KEYS": "Move, turn, tilt, zoom; 0 resets the view",
