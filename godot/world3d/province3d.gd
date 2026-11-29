@@ -1161,6 +1161,8 @@ func _build_works(c: Vector2, rot: float, edge: float, town_id := "") -> void:
 		Assets3D.industry(n, "shipping-container-a" if k != 1 else "shipping-container-b", Vector3(122, 0.5, 4.0 + 7.0 * k), PI * 0.5, Vector3(7.3, 7.3, 7.3), im)
 	# the access road from the town street to the gate, lorries at the loading doors, a car at the office
 	Assets3D.strip(n, gy, Vector2(-150, -4), Vector2(-60, -4), 8.0, "asphalt", Color(0.8, 0.8, 0.8), "WorksRoad")
+	_berm(n, Rect2(-130, -76, 262, 160), 0.4, _yard_pbr("grass", Color(0.62, 0.70, 0.50), 1.0), 3.0)   # sweep 8: an earth bank, not a grey table edge
+	Kit3D.fence(n, Rect2(-128, -74, 258, 156), func(_x, _z): return 0.45, [Vector2(-128, -4)])   # the works fence, the gate on the access road
 	Kit3D.van(n, Vector3(66, 0.5, 52), PI * 0.5, Color(0.82, 0.62, 0.2))
 	Kit3D.van(n, Vector3(66, 0.5, 44), PI * 0.5, Color(0.72, 0.74, 0.76))
 	Assets3D.car(n, Vector3(-72, 0.5, 8), 0.0, quality)
@@ -1291,6 +1293,32 @@ func _build_yard(s: Dictionary) -> void:
 	_yard_at(tile_to_world(s.pos as Vector2 + Vector2(0.5, 0.5)), str(s.id), 1.0, 0.0)
 
 ## A yard surface: the ambientCG concrete or gravel set, triplanar so the box needs no UVs; about 3 m per repeat in the world whatever the yard's scale.
+## Sweep 8 (manager): a level pad on sloping ground showed its grey side wall downhill, a table on the field. An earth bank from the pad's
+## edge down to the terrain at about 1 in 2, in local coordinates of `n` (which must be placed and scaled): where the ground stands above
+## the pad the bank has no height and the terrain meets the pad edge (a cut). Rect `r` and `top` are local; `mat` an earth or grass material.
+func _berm(n: Node3D, r: Rect2, top: float, mat: Material, slope := 2.0, step := 6.0) -> void:
+	var lg := func(lx: float, lz: float) -> float:
+		var w := n.transform * Vector3(lx, 0.0, lz)
+		return (ground(w.x, w.z) - n.position.y) / maxf(0.001, n.scale.y)
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for e in 4:
+		var a: Vector2 = corners[e]; var b: Vector2 = corners[(e + 1) % 4]
+		var d := (b - a); var len := d.length(); var dn := d / len; var out := Vector2(dn.y, -dn.x)
+		var k := maxi(1, int(ceil(len / step)))
+		var prev_i := Vector3.ZERO; var prev_o := Vector3.ZERO
+		for i in k + 1:
+			var pp := a + d * (float(i) / k)
+			var h := maxf(0.0, top - float(lg.call(pp.x, pp.y)))
+			var o := pp + out * (h * slope + 0.5)
+			var vi := Vector3(pp.x, top - 0.02, pp.y); var vo := Vector3(o.x, float(lg.call(o.x, o.y)) - 0.3, o.y)
+			if i > 0:   # wound for Godot's clockwise front face, seen from outside and above
+				st.add_vertex(prev_i); st.add_vertex(prev_o); st.add_vertex(vo)
+				st.add_vertex(prev_i); st.add_vertex(vo); st.add_vertex(vi)
+			prev_i = vi; prev_o = vo
+	st.generate_normals()
+	var mi := MeshInstance3D.new(); mi.name = "Berm"; mi.mesh = st.commit(); mi.material_override = mat; n.add_child(mi)
+
 func _yard_pbr(set_name: String, tint: Color, sc: float) -> StandardMaterial3D:
 	var m := Assets3D.pbr(set_name, tint, 1.0)
 	m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE * sc / 3.0
@@ -1438,6 +1466,7 @@ func _build_plant(u: Dictionary) -> void:
 	# 200 x 140 m, its near edge where the lines end (PLANT_EDGE), sunk so its edges do not float on a slope
 	var pdx := 300.0 if big else 200.0; var pdz := 210.0 if big else 140.0; var pcx := -PLANT_EDGE + pdx * 0.5
 	var pad := MeshInstance3D.new(); var pbm := BoxMesh.new(); pbm.size = Vector3(pdx, 6.0, pdz); pad.mesh = pbm; pad.position = Vector3(pcx, 0.6 - 3.0, 0); n.add_child(pad)
+	_berm(n, Rect2(pcx - pdx * 0.5, -pdz * 0.5, pdx, pdz), 0.6, _yard_pbr("grass", Color(0.62, 0.70, 0.50), 1.0), 3.0)   # sweep 8: the plant pad meets the slope with a bank
 	var ym := ShaderMaterial.new(); ym.shader = load("res://world3d/shaders/yard.gdshader"); pad.material_override = ym   # 1128c: slabs, stains, tracks (the flat box went black at night)
 	for cx in [pcx - pdx * 0.5 + 2.0, pcx + pdx * 0.5 - 2.0]:   # 1128c: yard floodlights at the pad corners (the plant stood unlit at night)
 		for cz in [-pdz * 0.5 + 3.0, pdz * 0.5 - 3.0]:
