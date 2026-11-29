@@ -24,15 +24,19 @@ static var _last_mn := -1.0
 ## with set_shed_hold when it frames the shed town).
 static var _shed_hold := false
 static func set_shed_hold(v: bool) -> void: _shed_hold = v
+static var _fixed_mn := -1.0
+## 11-29 class 4: a place may hold its report at its own hour (two jobs on one site read as two places); cleared when the report closes.
+static func set_report_minute(m: float) -> void: _fixed_mn = m
 static func held_minute(mn: float, open_: bool, lost: bool, run_dark: bool, shed: bool) -> float:
 	return 1350.0 if open_ and lost and (run_dark or shed) and WorldMath.night(mn) < 0.5 else mn
 static func night_hold(mn: float) -> float:
 	if not is_open():
-		_shed_hold = false
+		_shed_hold = false; _fixed_mn = -1.0
 		if mn < _last_mn - 1.0: _run_dark = false   # the clock went back: a new run (Retry, another job)
 		_last_mn = mn
 		if WorldMath.night(mn) >= 0.5: _run_dark = true
 		return mn
+	if _fixed_mn >= 0.0: return _fixed_mn
 	return held_minute(mn, true, bool(_d.get("lost", false)), _run_dark, _shed_hold)
 static func holding() -> bool: return is_open() and _d.get("lost", false) and (_run_dark or _shed_hold)
 static func host_node() -> Control: return _d.host if is_open() else null

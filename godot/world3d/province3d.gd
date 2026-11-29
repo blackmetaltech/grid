@@ -1959,7 +1959,13 @@ func fail_focus(f: Dictionary) -> bool:
 
 ## The failure the engine left in the grid: a line it took out or ran over its rating (marked hot or tripped at mid-span), dead towns
 ## beside a lit neighbour, or else the town with the lowest voltage. Frames them at the player's heading.
+## 11-29 class 4: chapter 3's mill line is one site for two jobs; each report stands at the hour its failure names, from its own side.
+const REPORT_HOUR := {"L07": 1020.0, "L08": 765.0}
+const REPORT_YAW := {"L08": 160.0}
+
 func _fail_generic(_f: Dictionary) -> bool:
+	var lvl := str(model.get("level", ""))
+	if REPORT_HOUR.has(lvl): ShiftReport.set_report_minute(float(REPORT_HOUR[lvl]))
 	var worst := {}; var ws := 0.0
 	for l in model.lines:
 		var sc := 0.0
@@ -1991,7 +1997,8 @@ func _fail_generic(_f: Dictionary) -> bool:
 		for t in live: if low.is_empty() or float(t.v) < float(low.v): low = t
 		if low.is_empty() or float(low.v) >= 0.95: return false
 		pts.append(tile_to_world((low.pos as Vector2) + Vector2(0.5, 0.5)))
-	FailStage.frame(self, pts, 27.0, NAN, 700.0, 9000.0, 0.7)
+	FailStage.frame(self, pts, 27.0 if not REPORT_HOUR.has(lvl) else 18.0, NAN, 700.0 if not REPORT_HOUR.has(lvl) else 260.0, 9000.0, 0.7)
+	if REPORT_YAW.has(lvl): _g_yaw += deg_to_rad(float(REPORT_YAW[lvl]))
 	if not dead.is_empty(): ShiftReport.set_shed_hold(true)
 	return true
 
