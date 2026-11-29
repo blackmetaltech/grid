@@ -367,7 +367,10 @@ func game_smoke() -> void:
 	CbSmoke._check(chrome.instruments.mode == "loss" and chrome.instruments.volt.units == "%" and chrome.instruments.volt.vmax == 20.0, "L03: the meter is LINE LOSS 0-20 %, not volts")
 	CbSmoke._check(chrome.instruments.volt.blank and chrome.instruments.volt.needle_value() == 0.0 and chrome.breaker.label_text() == tr("BREAKER_RUN_NIGHT"), "L03 before the circuit is built: blank meter at rest, breaker says Run the night (the study hall starts at 18:00)")
 	b.act("startLevel", ["L07", 1, "learner"]); game_on_changed(); await get_tree().process_frame
-	CbSmoke._check(chrome.instruments.dial.visible and not chrome.instruments.volt.visible, "grid level: frequency dial, no voltmeter")
+	CbSmoke._check(not chrome.instruments.dial.visible and not chrome.instruments.volt.visible, "grid level without frequency (L07): no dial, no voltmeter (1128c C38)")
+	b.act("startLevel", ["L19", 1, "learner"]); game_on_changed(); await get_tree().process_frame
+	CbSmoke._check(chrome.instruments.dial.visible and not chrome.instruments.volt.visible, "grid level with frequency (L19): frequency dial, no voltmeter")
+	b.act("startLevel", ["L07", 1, "learner"]); game_on_changed(); await get_tree().process_frame   # the paper screens flow below starts from L07
 	var pf = load("res://tests/paper_flow.gd")   # by path: tests/ is not exported, so main.gd must never name a test class (Android parse error)
 	if pf != null: await pf.run(self)
 	var cf = load("res://tests/career_flow.gd")
