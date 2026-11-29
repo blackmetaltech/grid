@@ -160,6 +160,16 @@ export function rulesFor(spec: GridLevelSpec, th: Record<string, number>, frozen
   };
 }
 
+/** Is system frequency part of this job? The HUD shows the frequency dial only then (1128c C38). Data-driven: the prologue (the blackout is a frequency collapse),
+ *  a job whose naive build fails on frequency or load sharing (nadir, rocof, freqBand, share), or whose thresholds or star conditions name a frequency quantity
+ *  (a key with freq / nadir / rocof / Hz in it: L28's freqViolBlocks). Jobs on voltage, loading, faults, benches or one feeder (the rest) have no dial. */
+export function freqInPlay(spec: GridLevelSpec): boolean {
+  if (spec.kind === 'prologue') return true;
+  if (['nadir', 'rocof', 'freqBand', 'share'].includes(spec.naive.failKind)) return true;
+  const names = [...Object.keys(spec.thresholds), ...spec.star3.map((c) => c.key), ...(spec.star2 ?? []).map((c) => c.key), spec.decisive?.key ?? ''];
+  return names.some((n) => /freq|nadir|rocof|hz/i.test(n));
+}
+
 export function makeLevel(spec: GridLevelSpec): Level<GridState> {
   const solver: PersonaFactory<GridState> = () => {
     let done = false;

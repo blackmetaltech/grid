@@ -83,12 +83,17 @@ func refresh() -> void:
 	var terr: bool = w is Dictionary and w.get("terrain") != null
 	if terr: volt.visible = false
 	refresh_route(app.b, w if terr else {}, terr, app.speed > 0)
-	var li8 = app.b.q("levelInfo"); var ch8: bool = li8 is Dictionary and bool(li8.get("active", false)) and int(li8.get("chapter", 0)) == 8   # chapter 8 studies one feeder or one substation: there is no system frequency (the dial drifted to 30 Hz on L34)
-	var dq = app.b.q("dial") if kind == "grid" and not terr and not ch8 else null
+	var dq = app.b.q("dial") if kind == "grid" and not terr and freq_in_play(app.b) else null
 	var show_d: bool = dq is Dictionary and not dq.get("error", false)
 	dial.visible = show_d
 	if show_d: dial.set_query(dq)
 	layout()
+
+## Is frequency part of this job? The engine's levelInfo.freqInPlay (src/level/spec.ts freqInPlay: the prologue, chapter 6, the finale; 1128c C38). Chapter 8's studies
+## (one feeder or one substation) have no system frequency (the dial drifted to 30 Hz on L34); relay, fault and voltage jobs do not read it either.
+static func freq_in_play(b) -> bool:
+	var li = b.q("levelInfo")
+	return li is Dictionary and bool(li.get("active", false)) and bool(li.get("freqInPlay", false))
 
 ## Chapter 2 meters (levels with a terrain): the clearance gauge shows the engine's worst span margin over the lines laid (`routes[].worstMarginM`),
 ## the voltmeter the load bus voltage (`busInfo`: vPu x kvNom). Both blank until there is something to read.
