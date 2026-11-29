@@ -648,7 +648,7 @@ func _build_layout() -> void:
 	for c in _root_infra.get_children(): c.queue_free()
 	_house_mm.clear(); _house_map.clear(); _town_lamps.clear(); _yard_lights.clear(); _yard_wins.clear(); _battery = {}; _lighthouse = {}; _unit_lights.clear()
 	_town_inst.clear(); _town_lampmm.clear(); _wave.clear(); _warn.clear(); _night_lights.clear(); _lamp_mats.clear()
-	_town_geo.clear(); _subst.clear(); _edge_sig.clear(); _works = {}
+	_town_geo.clear(); _subst.clear(); _edge_sig.clear(); _works = {}; _solar = {}
 	if _edge_root != null: _edge_root.queue_free(); _edge_root = null
 	var hmat := ShaderMaterial.new(); hmat.shader = load("res://world3d/shaders/house.gdshader"); _hmat = hmat
 	hmat.set_shader_parameter("roof_far", PackedVector3Array(Assets3D.ROOF_TINTS_FAR))
@@ -1351,6 +1351,7 @@ func _yard_kit(y: Node3D, steel: Material) -> void:
 
 func _build_unit(u: Dictionary) -> void:
 	if str(u.kind) in ["coal", "gas", "biomass", "nuclear", "diesel"]: _build_plant(u); return
+	if str(u.kind) == "pv": _build_solar(u); return
 	if str(u.kind) != "hydro" and not str(u.kind).contains("hydro"): return
 	var p := tile_to_world(u.pos as Vector2 + Vector2(0.5, 0.5))
 	var n := Node3D.new(); n.name = "Hydro_%s" % u.id; n.position = p; _root_infra.add_child(n)
@@ -1513,6 +1514,41 @@ func _gas_yard(n: Node3D, pcx: float, pdx: float, pdz: float) -> void:
 func _yard_kit_at(parent: Node3D, at: Vector3, steel: Material) -> void:
 	var y := Node3D.new(); y.position = at; parent.add_child(y)
 	_yard_kit(y, steel)
+
+## 11-29 (sweep 7: WO-20 and WO-21 were the same coal plant and frame): the utility PV farm of a bus, on the side of the main plant away
+## from its lines: tilted tables in rows (one MultiMesh), inverter stations, a fence and a gravel track. Only the first PV unit of a bus is
+## a farm; WO-21's second (the legacy rooftop PV) is on the town roofs, marked on the report (_fail_freq). Presentation only.
+var _solar := {}
+func _build_solar(u: Dictionary) -> void:
+	if not _solar.is_empty(): return
+	var mp := _main_plant()
+	var base := tile_to_world(u.pos as Vector2 + Vector2(0.5, 0.5))
+	var dir := Vector2(0.6, 0.8)
+	if not mp.is_empty():
+		var po := _plant_pose(mp); var aw: Vector2 = po.away
+		dir = Vector2(-aw.y, aw.x)   # beside the plant, square to its lines
+		base = po.origin + Vector3(dir.x, 0, dir.y) * (230.0 * float(po.scale))
+	var L := 520.0; var W := 360.0
+	var c := Vector2(base.x, base.z) + dir * (W * 0.5 + 40.0)
+	var rot := atan2(dir.y, dir.x)
+	var n := Node3D.new(); n.name = "SolarFarm"; n.position = Vector3(c.x, ground(c.x, c.y), c.y); n.rotation.y = -rot + PI * 0.5; _root_infra.add_child(n)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	var tb := BoxMesh.new(); tb.size = Vector3(L, 0.12, 4.2); mm.mesh = tb
+	var rows := int(W / 9.0); mm.instance_count = rows
+	for r in rows:
+		var lz := -W * 0.5 + 9.0 * r
+		var w := n.to_global(Vector3(0, 0, lz)) if n.is_inside_tree() else Vector3.ZERO
+		var gy := ground(w.x, w.z) - n.position.y
+		mm.set_instance_transform(r, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-25.0)), Vector3(0, gy + 1.8, lz)))
+	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.20, 0.27, 0.42); pm.metallic = 0.25; pm.roughness = 0.3; pm.specular = 0.9; pm.emission_enabled = true; pm.emission = Color(0.05, 0.07, 0.12)   # glass over cells: dark blue, catches the low sun
+	var mi := MultiMeshInstance3D.new(); mi.name = "Tables"; mi.multimesh = mm; mi.material_override = pm; n.add_child(mi)
+	var inv := StandardMaterial3D.new(); inv.albedo_color = Color(0.82, 0.83, 0.82); inv.roughness = 0.6
+	for k in 6:   # inverter stations along the track
+		var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(6.0, 2.6, 2.6); b.mesh = bm; b.material_override = inv
+		var lx := -L * 0.5 + L * (float(k) + 0.5) / 6.0
+		var w2 := n.to_global(Vector3(lx, 0, W * 0.5 + 8.0)); b.position = Vector3(lx, ground(w2.x, w2.z) - n.position.y + 1.3, W * 0.5 + 8.0); n.add_child(b)
+	Kit3D.fence(n, Rect2(-L * 0.5 - 6.0, -W * 0.5 - 6.0, L + 12.0, W + 26.0), func(x, z): var wq := n.to_global(Vector3(x, 0, z)); return ground(wq.x, wq.z) - n.position.y, [Vector2(-L * 0.5 - 6.0, W * 0.5 + 8.0)])
+	_solar = {"node": n, "c": Vector3(c.x, ground(c.x, c.y), c.y)}
 
 static var _ct_mesh: ArrayMesh
 ## A hyperbolic cooling tower, 115 m tall, as a lathe: r(y) = r_throat * sqrt(1 + ((y - y_throat) / c)^2).
@@ -2172,6 +2208,28 @@ func _fail_freq(f: Dictionary) -> bool:
 		if OS.has_environment("CB_FAIL_LOG"): print("FAIL shed frac=%.3f total=%d rep=%s" % [frac, total, str(_rep_shed)])
 	FailStage.mark(self, pc + Vector3(0, 27.0 * ps, 0), "vent", 6.0 * ps)   # on the turbine hall roof: the tripped unit blows off steam
 	var far := pts[pts.size() - 1] as Vector3
+	var lv := str(model.get("level", ""))
+	if lv == "L20" and not _solar.is_empty():   # 11-29: the duck curve at dusk: the solar farm in front going dark, the coal plant behind that could not ramp
+		ShiftReport.set_report_minute(1110.0)
+		var sc: Vector3 = _solar.c
+		FailStage.frame(self, [sc, pc, sc], 14.0, FailStage.yaw_towards(sc, pc) - 25.0, 650.0 * ps, 5000.0, 0.95)
+		return true
+	if lv == "L21":   # 11-29: noon, 70 % inverters: the town's rooftop PV tripped with the gas unit (red lamps over its roofs), the plant behind
+		ShiftReport.set_report_minute(750.0)
+		var near := {}; var nd := INF
+		for id in _town_geo:
+			var tc: Vector2 = _town_geo[id].c; var dd := Vector2(tc.x - pc.x, tc.y - pc.z).length()
+			if dd < nd: nd = dd; near = _town_geo[id]
+		var tpts: Array = [pc]
+		if not near.is_empty():
+			var tc2: Vector2 = near.c; var tr: float = float(near.r) * 0.35
+			var t3 := Vector3(tc2.x, ground(tc2.x, tc2.y), tc2.y); tpts.append(t3); tpts.append(t3)
+			for k in 5:
+				var a := TAU * float(k) / 5.0 + 0.4
+				var q := tc2 + Vector2(cos(a), sin(a)) * tr * (0.5 + 0.5 * float(k % 2))
+				FailStage.mark(self, Vector3(q.x, ground(q.x, q.y) + 18.0, q.y), "trip", 7.0)
+			FailStage.frame(self, tpts, 17.0, FailStage.yaw_towards(t3, pc) + 30.0, 600.0 * ps, 5000.0, 0.85)
+		return true
 	FailStage.frame(self, pts, 21.0, (FailStage.yaw_towards(far, pc) + 10.0) if pts.size() > 1 else NAN, 700.0 * ps, 6000.0, 0.8)   # from beyond the dark wedge towards the plant: the wedge near, the tripped plant behind it
 	ShiftReport.set_shed_hold(true)
 	return true
