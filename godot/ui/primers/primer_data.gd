@@ -68,7 +68,7 @@ const PRIMERS := {
 	"cascade": {
 		"title": "One trip, then the next", "chapter": "1",
 		"steps": [
-			"Every line has a rating: the most it can carry. Carry more and the wire heats up, and a relay, a protection timer, starts counting.",
+			"Every line has a rating: the most it can carry. Carry more and the wire heats up, and a relay, which watches the current, starts a timer.",
 			"When the timer runs out, a breaker opens the line. The town still wants its power, so it moves onto the lines left in service.",
 			"If those lines were already near their rating, they overload too. One trip can pull down the next, and the next.",
 			"So grids are planned so that losing any one part leaves everything else inside its rating.",
@@ -224,7 +224,7 @@ const PRIMERS := {
 		"title": "Currents add at a junction", "chapter": "1",
 		"steps": [
 			"At a junction the current coming in equals the current going out, split between the branches. None is lost or made.",
-			"So a shared trunk, or feeder, carries the current of every home behind it. Each branch carries only its own hamlet's current.",
+			"So the shared trunk of a feeder carries the current of every home behind it. Each branch carries only its own hamlet's current.",
 			"A far home sees two voltage drops in a row, the trunk's and its branch's. A voltage drop is the share of the push a stretch of cable takes.",
 		],
 		"pic": [
@@ -271,7 +271,7 @@ const PRIMERS := {
 			"The same power can travel as a small push with a big flow, or a big push with a small flow. Power is push times flow.",
 			"A converter raises the voltage onto the line, and a partner lowers it again for the load. Each wastes a little.",
 			"Raise the voltage and the current falls by the same factor, so the cable's heat falls by that factor squared.",
-			"Now try it: pick a line voltage and watch the current in the cable and the heat lost on the way.",
+			"Now try it: pick the voltage on the line and watch the current in the cable and the heat lost on the way.",
 		],
 		"pic": [
 			{"t": "source", "p": [0.08, 0.26], "label": "hut"},
@@ -513,8 +513,8 @@ const PRIMERS := {
 	"reactive_power": {
 		"title": "Current that does no work", "chapter": "3", "demo": "capbank",
 		"steps": [
-			"A motor needs a magnetic field. The current that builds it flows back and forth each cycle and does no useful work.",
-			"That part is reactive power, written Q, measured in var; the useful part is P. They meet at a right angle; the long side, S, is what the line carries.",
+			"A motor needs a magnetic field. The energy that builds it flows in and back out each cycle, so it does no useful work.",
+			"That part is reactive power, written Q, measured in var; the useful part is P, active power. They meet at a right angle; the long side, S, is what the line carries.",
 			"Power factor is P divided by S: low means much current for little use. A capacitor beside the motor can supply its Q there.",
 			"Now try it: add capacitor steps beside the motor and watch the line current and the power factor.",
 		],
@@ -601,7 +601,7 @@ const PRIMERS := {
 		"title": "Cancel reactance, raise faults", "chapter": "3",
 		"steps": [
 			"A long AC line has reactance X as well as resistance R. With a motor load, its reactance makes most of the voltage drop.",
-			"A capacitor in series has the opposite reactance. It cancels part of the line's X, so the far end sags less.",
+			"A capacitor in series, series compensation, has the opposite reactance. It cancels part of the line's X, so the far end sags less.",
 			"A fault current is limited only by the impedance between the source and the fault. Cancel reactance and that current grows.",
 			"The breaker has to break whatever fault current is left. Cancel too much and it cannot.",
 		],
@@ -681,7 +681,7 @@ const PRIMERS := {
 			"Three lines carry the three phases. The voltage between two lines is the line voltage; the voltage across one load is its phase voltage.",
 			"In star each load runs from one line to a shared centre. Its phase voltage is the line voltage divided by the square root of three.",
 			"In delta each load sits between two lines, so its phase voltage is the full line voltage.",
-			"A capacitor's Q grows with its voltage squared, so the same can gives three times the Q in delta. It must be rated for that voltage.",
+			"A capacitor's Q grows with its voltage squared, so the same capacitor gives three times the Q in delta. It must be rated for that voltage.",
 		],
 		"pic": [
 			{"t": "wire", "pts": [[0.06, 0.12], [0.96, 0.12]], "w": 3, "col": "s1", "label": "a", "lp": [0.03, 0.12]},
@@ -694,7 +694,7 @@ const PRIMERS := {
 			{"t": "resistor", "a": [0.22, 0.5], "b": [0.3, 0.8], "named": true},
 			{"t": "resistor", "a": [0.3, 0.5], "b": [0.3, 0.8], "named": true},
 			{"t": "resistor", "a": [0.38, 0.5], "b": [0.3, 0.8], "named": true},
-			{"t": "arrow", "from": [0.17, 0.8], "to": [0.17, 0.52], "w": 2.0, "label": "", "col": "volt"},
+			{"t": "arrow", "from": [0.17, 0.7], "to": [0.17, 0.62], "w": 2.0, "label": "", "col": "volt"},
 			{"t": "label", "p": [0.09, 0.66], "text": "phase voltage", "col": "volt", "at": {"1": {"text": "phase voltage: lower"}}},
 			{"t": "label", "p": [0.44, 0.62], "text": "star", "col": "struct", "s": 1},
 			{"t": "label", "p": [0.3, 0.9], "text": "shared centre", "col": "struct", "s": 1},
@@ -713,9 +713,9 @@ const PRIMERS := {
 	"motor_start": {
 		"title": "A motor start dips the voltage", "chapter": "4",
 		"steps": [
-			"A motor at rest has no spin yet to hold back its current. While it starts it draws several times its running current.",
+			"Switched straight on, direct on line, a motor at rest draws several times its running current: no spin yet holds it back.",
 			"That large current flows through the supply's own impedance, so the voltage dips for the motor and every neighbour on the bus.",
-			"Starting in star and then switching to delta, or a soft starter that ramps the voltage up, draws less at the start: a smaller dip.",
+			"Lower the voltage on the windings while the motor starts and its starting current falls with it, so the dip shrinks.",
 		],
 		"pic": [
 			{"t": "source", "p": [0.05, 0.5], "label": "supply"},
@@ -730,9 +730,9 @@ const PRIMERS := {
 			{"t": "bar", "p": [0.78, 0.84], "h": 0.6, "w": 0.04, "label": "starting", "col": "amp", "at": {"2": {"h": 0.26}}},
 			{"t": "label", "p": [0.735, 0.12], "text": "motor current", "col": "amp"},
 			{"t": "bar", "p": [0.92, 0.84], "h": 0.5, "w": 0.04, "label": "bus voltage", "col": "volt", "s": 1, "at": {"1": {"h": 0.38}, "2": {"h": 0.46}}},
-			{"t": "curve", "pts": [[0.88, 0.34], [0.96, 0.34]], "dash": true, "col": "limit", "s": 1},
-			{"t": "label", "p": [0.92, 0.3], "text": "dip", "col": "bad", "s": 1, "e": 2},
-			{"t": "label", "p": [0.92, 0.3], "text": "smaller dip", "col": "ok", "s": 2},
+			{"t": "curve", "pts": [[0.88, 0.34], [0.96, 0.34]], "col": "volt", "faint": true, "label": "before the start", "lp": [0.92, 0.2], "s": 1},
+			{"t": "label", "p": [0.86, 0.46], "text": "dip", "col": "volt", "s": 1, "e": 2},
+			{"t": "label", "p": [0.84, 0.46], "text": "smaller dip", "col": "volt", "s": 2},
 		],
 	},
 	"power_angle": {

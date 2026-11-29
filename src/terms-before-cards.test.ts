@@ -41,6 +41,12 @@ export const TERMS: [RegExp, string][] = [
   [/\bSAIDI\b|\bSAIFI\b/, 'reliability_indices'],
   [/\bfirm capacity\b/i, 'firm_capacity'],
   [/\bfeeders?\b/i, 'currents_add'],
+  [/\bgovernors?\b/i, 'droop_reserve'],
+  [/\bSTATCOMs?\b/, 'pv_nose'],
+  [/\bactive power\b/i, 'reactive_power'],
+  [/\bseries compensation\b/i, 'series_capacitor'],
+  [/\bdirect[- ]on[- ]line\b/i, 'motor_start'],
+  [/\binverters?\b/i, 'energy_vs_power'],
 ];
 
 const PRIMER_SRC = readFileSync(join(__dirname, '..', 'godot', 'ui', 'primers', 'primer_data.gd'), 'utf8');
@@ -85,6 +91,17 @@ describe('technical words wait for their concept card', () => {
       const at = order.indexOf(jobs[card]!);
       for (const job of order.slice(0, Math.max(0, at))) {
         for (const [k, v] of textsOf(job)) if (re.test(v)) bad.push(`${k}: "${v.match(re)![0]}" before the ${card} card (${jobs[card]})`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+  it('no card uses a term before the card that teaches it', () => {
+    const bad: string[] = [];
+    for (const [card, job] of Object.entries(jobs)) {
+      const steps = (cardText(card).match(/"steps": \[([\s\S]*?)\]/)?.[1] ?? '');
+      for (const [re, teach] of TERMS) {
+        if (teach === card) continue;
+        if (order.indexOf(jobs[teach]!) > order.indexOf(job) && re.test(steps)) bad.push(`${card}: "${steps.match(re)![0]}" before the ${teach} card`);
       }
     }
     expect(bad).toEqual([]);

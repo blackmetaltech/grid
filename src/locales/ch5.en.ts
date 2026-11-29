@@ -37,7 +37,7 @@ export const EN_CH5: Record<string, string> = {
   'level.L15.lessonRun': 'Your receiving end ran from {lo} to {hi} pu with {ops} switching operations in the day.',
   'level.L15.qc': '{qc} Mvar',
   'level.L15.tryHigh': 'At night the line charges {qc} and nothing absorbs it, so the far end rose. A shunt reactor at the receiving end soaks up the surplus; switch it out when the load returns.',
-  'level.L15.tryLow': 'At the evening peak the line carries more than its natural load and eats voltage. Capacitor banks (or an SVC) at the receiving end give the reactive power back; a reactor left in all day makes it worse. Click a bank or reactor and set it to Automatic so it switches with the voltage.',
+  'level.L15.tryLow': 'At the evening peak the line carries more than its natural load and eats voltage. Capacitor banks at the receiving end give the reactive power back; a reactor left in all day makes it worse. Click a bank or reactor and set it to Automatic so it switches with the voltage.',
   'coach.L15.read': 'Press Run and watch the receiving voltage at midnight, then at the evening peak.',
   'coach.L15.read.why': 'The same line is too high with a light load and too low with a heavy one; one fixed device cannot be right for both.',
   'coach.L15.reactor': 'Add a shunt reactor at the receiving end for the night.',
