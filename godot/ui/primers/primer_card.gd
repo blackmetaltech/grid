@@ -116,10 +116,12 @@ static func _page(app: CbApp) -> void:
 		pic = PrimerDiagram.new(pic_of(id), step); pic.name = "PrimerDiagram"; pic.custom_minimum_size = Vector2(0, pic_h); pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_child(pic)
 		var lg := PrimerDiagram.legend_row(); body.add_child(lg); PrimerDiagram.fill_legend(lg, pic.prims)   # names the colours when two quantities meet
 		var dk := str(pr.get("demo", ""))
-		if dk != "":   # art director 11-30: keep the card the same height on the steps before its demo (the demo's controls come in later)
-			var rows := 1
-			var sp := Control.new(); sp.name = "PrimerDemoRoom"; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			sp.custom_minimum_size.y = rows * 52.0 + 60.0; body.add_child(sp)
+		if dk != "":   # art director 11-30: keep the card the same height on the steps before its demo; pass 3 (art director): not an empty band
+			# but the demo's own controls, dimmed and inert, so the player sees the knob that is coming (its picture and numbers stay hidden)
+			var pv := PrimerDemo.new(); pv.name = "PrimerDemoRoom"; pv.pid = id; pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_child(pv)
+			pv.setup(app, dk, 1.0)
+			pv.pic.visible = false; pv.legend.visible = false; pv.readout.modulate.a = 0.0; pv.modulate.a = 0.35
+			_inert.call_deferred(pv)
 	var steps: Array = pr.get("steps", [])
 	for i in steps.size():
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); body.add_child(row)
@@ -141,6 +143,13 @@ static func _page(app: CbApp) -> void:
 	PaperKit.glass = glass_was
 
 static func host_node() -> Control: return _d.host if is_open() else null
+
+## A preview control row: no mouse, no focus, no edits (deferred, after the pad's own focus pass on new buttons).
+static func _inert(n: Node) -> void:
+	if not is_instance_valid(n): return
+	if n is Control: (n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE; (n as Control).focus_mode = Control.FOCUS_NONE
+	if n is Slider: (n as Slider).editable = false
+	for c in n.get_children(): _inert(c)
 
 ## A primer's authored picture ("pic"; older data said "diagram").
 static func pic_of(id: String) -> Array:

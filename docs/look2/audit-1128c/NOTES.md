@@ -271,3 +271,30 @@ Manager on the WO-01 shot: one static picture for four steps, unexplained bars, 
 7. Outside the cards (educator): L05 lesson uses √3 and power factor before they are taught; L09 brief says "three-phase fault" before
    three phases; "feeder" never defined on a card.
 8. Six cards before WO-01: watch the owner's reaction; Skip and the Codex keep them.
+
+## 11-30 third primer pass (Ingrid): colour by role, demos continue the drawing, words before cards, keys
+1. Colour by role (done). PrimerDiagram.ROLES: volt #FFD25E, amp #5ED8D4, power/heat #FF8A3D, reactive #E070FF (the game's Q family),
+   freq #7FB8FF, bad #FF5A64, ok #6CD99A, limit G_DIM dashed, struct G_TEXT, off grey, water (voltage card only), s1-s3 for identities that
+   are not quantities (phase a/b/c, near/upstream device). "dash" and "faint" mark the second case of one quantity (one circuit out, the
+   evening). Halo is neutral white. Legend chip under the picture when two or more quantities meet. Every col in all 52 cards re-assigned
+   by hand (414 entries). primer_flow: every col on every step and every demo stop is a role; a label naming one quantity wears its colour.
+2. Demos continue the step pictures (done). PrimerDemo._base() = the card's picture at its demo step ("nodemo" parts dropped, "demo"
+   fields merged); the engine moves keyed parts ("k"). Same picture height as the steps (demo cards are 0.26 of the window height, plain
+   cards 0.3, so a demo card with legend and controls fits 1280x800). Reactive power card opens on supply, motor, field coil and pump.
+   primer_flow checks every unkeyed part of the step picture is still drawn, every keyed part is driven, labels apart at every stop.
+3. star_delta (done): line and phase voltage drawn on step one; star, delta, capacitor Q; motor_start is its own card before WO-11.
+4. Words before cards (done): WO-05 lessonKv without √3 and power factor; WO-07 lessons without √3; WO-09 brief and coach "a fault";
+   WO-12 brief without "inertia constant", excitation reworded to the AVR set-point; WO-30 coach and lesson without "reactive"/"kvar";
+   "line voltage" in ch1-2 means the voltage on the line, reworded. Feeder named on currents_add, relay on cascade, excitation, fault
+   level, load flow, three phases written into their cards. src/terms-before-cards.test.ts (30 terms; card -> job from primer_data.gd).
+5. Seen moving (done): GPU captures of cable_resistance and reactive_power stepping and the demo moved stop by stop (60 frames at 0.12 s,
+   scratch only). Frame differences: spikes only at the step and at each slider move, none between (no flicker); the step change is
+   instant (no mid-transition overlap); dots and halo slow enough to read. Found and fixed: the lamp's name landed on "back on the other"
+   when the cable was short (core labels now follow the cable); the work order showed through the picture (background 0.55 -> 0.86).
+   Found and fixed before commit: the new dashed polyline could loop for ever on float rounding and filled the memory (earlyoom killed
+   the headless runs at 100+ GB); now guarded.
+6. Keys and pad (done): primer_keys.gd. Right / Page Down / Enter (nothing focused) next, Left / Page Up back, Up to the demo's first
+   control; pad RB / LB, D-pad, A, B (with the pad on). Keyboard mode has no button focus by the shell's rule; sliders and chips take it.
+   primer_flow tests both.
+Remaining: labels against lines in the layout test (old item 3); faint future parts (4); symbol set (5); watch the owner on the six
+cards before WO-01 (8). Not checked: touch on the cards, the classic look of the cards.

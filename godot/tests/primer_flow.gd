@@ -132,7 +132,7 @@ static func _layout(app: CbApp, ck: Callable, tag: String) -> void:
 		if fs < 16 and str(l.text) != "": small.append("%s (%d px)" % [str(l.text).left(24), fs])
 		if l is Label and str(l.text) != "": ck.call(pn.get_global_rect().grow(2.0).encloses((l as Control).get_global_rect()), "primer layout %s: '%s' stays on the card" % [tag, str(l.text).left(30)])
 	ck.call(small.is_empty(), "primer layout %s: no text under 16 px %s" % [tag, str(small)])
-	var dg: Array = []; _find(host, func(n): return n is PrimerDiagram, dg)
+	var dg: Array = []; _find(host, func(n): return n is PrimerDiagram and (n as Control).is_visible_in_tree(), dg)
 	for d in dg: _labels_apart(ck, d as PrimerDiagram, tag)
 
 static func _labels_apart(ck: Callable, d: PrimerDiagram, tag: String) -> void:

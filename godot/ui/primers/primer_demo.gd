@@ -317,7 +317,7 @@ func _fault_pic() -> Array:
 	var zmax := 0.0
 	for z in stops.fault.zOhm: zmax = maxf(zmax, float(z))
 	_put(out, "fz", {"r": [0.22, 0.22, 0.04 + 0.1 * float(last.get("zOhm", 0.0)) / maxf(0.001, zmax), 0.08]})
-	_put(out, "fw", {"w": 3.0 + 9.0 * h / 0.3, "col": "power"})
+	_put(out, "fw", {"w": 3.0 + 9.0 * h / 0.3, "col": "amp"})
 	_put(out, "fb", {"h": maxf(0.02, h), "col": "bad" if big else "amp"})
 	_put(out, "fl", {"pts": [[0.83, 0.86 - hb], [0.97, 0.86 - hb]], "lp": [0.73, 0.86 - hb]})
 	return out
@@ -350,24 +350,22 @@ func _relay_pic() -> Array:
 ## lit, the one that sets the price at full strength, an idle one off; demand where the running total of sizes reaches it; the price dashed.
 func _merit_pic() -> Array:
 	var out := _base()
-	var pl: Array = last.get("plants", []); var total := 0.0
-	for p in pl: total += float(p.pMax)
+	var pl: Array = last.get("plants", [])
 	var dem: Array = stops.merit.demandMW; var top := 0.001
 	for p in app.b.q("primer", ["merit", float(dem[dem.size() - 1])]).get("plants", []): top = maxf(top, float(p.costPerMWh))
 	top = maxf(top, float(last.get("lambda", 0.0)))
-	var x := 0.07; var span := 0.48; var base := 0.84; var hmax := 0.6
+	var base := 0.84; var hmax := 0.6
 	var rem := float(last.get("demandMW", 0.0)); var dx := -1.0
-	for i in mini(4, pl.size()):
-		var p: Dictionary = pl[i]; var wd := span * float(p.pMax) / maxf(1.0, total) - 0.01
+	for i in mini(4, pl.size()):   # the card's own four bars (same places, widths and names); height = cost of one more MWh, colour = running
+		var p: Dictionary = pl[i]; var x := 0.07 + 0.12 * i; var wd := 0.1
 		var run := float(p.mw) > 0.001
-		_put(out, "m%d" % i, {"p": [x + wd * 0.5, base], "w": wd, "h": hmax * float(p.costPerMWh) / top, "col": "power" if run else "off", "faint": run and not bool(p.marginal), "label": T("PRIMER_PLANT_" + str(p.id))})
+		_put(out, "m%d" % i, {"h": hmax * float(p.costPerMWh) / top, "col": "power" if run else "off", "faint": run and not bool(p.marginal)})
 		if dx < 0.0:
 			if rem <= float(p.pMax) + 0.000001: dx = x + wd * rem / maxf(1.0, float(p.pMax))
 			else: rem -= float(p.pMax)
-		x += wd + 0.01
-	if dx < 0.0: dx = x - 0.01
+	if dx < 0.0: dx = 0.53
 	var py := base - hmax * float(last.get("lambda", 0.0)) / top
 	_put(out, "md", {"pts": [[dx, 0.18], [dx, base]], "lp": [clampf(dx, 0.1, 0.5), 0.26]})
 	_put(out, "mp", {"text": T("PRIMER_PRICEL"), "p": [0.68, py]})
-	out.append({"t": "curve", "pts": [[0.07, py], [0.6, py]], "dash": true, "col": "struct", "w": 2.0})
+	out.append({"t": "curve", "pts": [[0.07, py], [0.6, py]], "col": "struct", "w": 1.5})
 	return out

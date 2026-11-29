@@ -33,7 +33,7 @@ const ROLES := {
 	"limit": GridTheme.G_DIM,      ## ratings, bands, nominal levels (drawn dashed)
 	"struct": GridTheme.G_TEXT,    ## wires, names and plain words
 	"off": Color("#6B7480"),       ## de-energised, not yet decided
-	"water": Color("#4FA3E0"),     ## the water picture of voltage only
+	"water": Color("#5E7F99"),     ## the water picture of voltage only
 	"s1": Color("#C5E36A"), "s2": Color("#FF9EC8"), "s3": Color("#D9B48A"),   ## identities that are not quantities: phase a / b / c, near / upstream device
 }
 ## The roles a legend names (the physical quantities); the legend chip shows when two or more meet in one picture.

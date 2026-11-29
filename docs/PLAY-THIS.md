@@ -18,7 +18,20 @@ Other ways to start:
 - `make run LOW=1` is the low tier on the integrated GPU.
 - `make run CLASSIC=1` is the classic 2D look.
 
-## New since you played (11-30, second pass: the basics first, one picture per step)
+## New since you played (11-30, third pass: one colour per idea, demos that continue the drawing)
+**The idea cards read as one set.**
+- One colour per quantity on every card and demo: voltage yellow, current teal, power and heat orange, reactive power violet, frequency blue; red is a fault or a trip, green is fine, grey dashed is a limit. Where two of them meet, a small key under the picture names them.
+- The live demo on a card's last step is the same drawing the steps built, at the same size, now moved by the control (the cable gets longer and thinner, the arrows of the phasor turn, the triangle shrinks with each capacitor step).
+- The reactive power card starts with a full picture: supply, motor, its field coil and the pump it turns.
+- Star and delta: line voltage and phase voltage are drawn first; motor starting is now its own card before WO-11.
+- Words before their card: the WO-05 lesson no longer uses √3 or power factor, the WO-09 brief says "a fault" (three phases come at WO-10), "relay" is named on the first card, "feeder" on the junction card, and WO-12 and WO-30 no longer use words from later cards. A test now checks this for 30 terms.
+- Keys on the cards: Right / Page Down / Enter for Next, Left / Page Up for Back, Up to reach the demo's slider or chips, Esc to skip. Pad: RB / LB step, D-pad and A work the demo, B skips (with the pad on).
+
+Try in ten minutes: `make run SAVE=fresh`, take the night shift, step through the cards before WO-01 with the Right arrow, press Up on the cable card and move the slider with the arrows. `make run LEVEL=L07` shows the phasor and capacitor demos; `LEVEL=L11` the new star/delta and motor cards.
+
+Known rough: six cards before WO-01 is still a lot of reading (Skip works and the Codex keeps them). Demo cards have a slightly lower picture than plain cards so they fit 1280x800.
+
+## Earlier on 11-30 (second pass: the basics first, one picture per step)
 **The idea cards now build the theory before the jobs.**
 - Chapter 1 opens with the basics, each its own short card: current (charge going round a loop), voltage (the push, drawn as two water tanks, with where that picture stops working), resistance, and power = push × flow. Then the cable card and the live cable.
 - Each later chapter gets its base idea first: AC before the alternator, per unit before WO-05, capacitors, phasors and reactance before chapter 3, three phases before chapter 4, a load-flow card before WO-18, supply-demand balance before inertia, what a fault is before series capacitors and fault level. 51 cards in all.
