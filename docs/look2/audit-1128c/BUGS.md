@@ -78,7 +78,7 @@ Severity: high = blocks play, wrong result, crash, data loss. med = visible glit
 | D04 | all CC0 kit | The industrial kit failed mesh_winding_truth (faces wound inward, slivers). | med | flows log | fixed 807b3c3: tools/blender/kfix.py |
 | D05 | WO-12 | Panel star line said "peak under 70° (★)" after B27 moved lamp 3 to 60°. | low | playtest/l12b.jpg | fixed (hand play): panel shows both checks |
 | D06 | WO-09 | Two clicks on the visible wire ~250 px east of the town (opening camera) missed: "goes on one of the glowing pegs: T1"; no peg visible. A click near the town took. | med | playtest/l09d.jpg | open |
-| D07 | WO-20 | Report copy: "At dusk the net load ... climbed 21 MW/min at 10:00" (with pumps at noon the steepest climb is at 10:00). | low | playtest/l20f.jpg | open (text fix staged after tests) |
+| D07 | WO-20 | Report copy: "At dusk the net load ... climbed 21 MW/min at 10:00" (with pumps at noon the steepest climb is at 10:00). | low | playtest/l20f.jpg | fixed: "At its steepest the net load ... climbed X MW/min at hh:mm" (ch6 tests pass unchanged) |
 | D08 | WO-31 | Ada: "the textbook sum is 12.7 % at the far end, the load flow says 1.8 %" without saying the tap and regulator make the gap. | low | playtest/l31d.jpg | open, for the domain engineer |
 | D09 | WO-05, WO-09 | Step and miss chips sit over the spend/budget box. | low | playtest/l05f, l09d | open |
 | D10 | WO-16 | No undo: a wrong Remove costs a restart; after Restart the coach log lists step 2 above step 1. | low | playtest/l16g.jpg | open |

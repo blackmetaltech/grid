@@ -18,7 +18,15 @@ Other ways to start:
 - `make run LOW=1` is the low tier on the integrated GPU.
 - `make run CLASSIC=1` is the classic 2D look.
 
-## New today (11-29, later: night and failure reports)
+## New today (11-29, third pass: industry, failure cameras, dial)
+- WO-07/08: the mill is built: sheds, boiler house, silos, a motor yard and the capacitor-bank pad (racks appear per bank step).
+- WO-11 has a waterworks (tanks, tower, delivery pipes). WO-22 gas plant sits on a fitted, dressed yard. WO-26 plants are buildings on yards.
+- WO-20 has a solar farm and reports at dusk; WO-21 reports at noon from the town with the rooftop inverters tripping.
+- The frequency dial shows only on jobs where frequency matters (P0, WO-19 to 22, WO-28).
+- WO-12: lamp 3 now asks for a first swing under 60 degrees (lamp 2 stays at 70). WO-29: the insulator tile re-strings your line.
+- Still weak (honest): most report pictures point at what failed, but what failed often still looks healthy. Art score mean 5.0 of 10.
+
+## Earlier today (11-29, later: night and failure reports)
 - Nights are moonlit, not navy: a lit place stands out, a dark one reads dark. Unpowered homes sit darker than the ground.
 - A failed report now goes to what failed and shows it: smoke and fire where a fault struck, a red lamp on a breaker that opened, steam from a unit that tripped (WO-19), a dark wedge of shed homes, the burnt neutral span on WO-10.
 - WO-24: the report looks up the feeder from the lit source yard: R1's red lamp, the dark homes, the fire at F2.
