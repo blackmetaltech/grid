@@ -117,7 +117,7 @@ static func house(parent: Node3D, kind: int, at: Vector3, yaw: float, mats: Dict
 ## The blackout: every house material takes the cold dark tone (a multiplier on its lit colour).
 static func dim_mats(mats: Dictionary, dark: bool) -> void:
 	for p in mats.dim:
-		(p[0] as StandardMaterial3D).albedo_color = (p[1] as Color) * (Color(0.62, 0.66, 0.80) if dark else Color.WHITE)
+		(p[0] as StandardMaterial3D).albedo_color = (p[1] as Color) * (Color(0.40, 0.43, 0.54) if dark else Color.WHITE)   # 11-29 art round 3: an unpowered home must sit darker than the moonlit ground
 
 # --------------------------------------------------------------------------------------------------------------------
 # Province houses (near LOD of the MultiMesh towns; the far LOD stays the generated box, Props3D.house)

@@ -70,6 +70,7 @@ var _gap_mat: ShaderMaterial
 var _shoe_mats: Array[StandardMaterial3D] = []
 var _rotor_key := ""
 var _coil_key := ""
+var _kit_keep: Array = []   # 11-29: the Kenney houses' material sets (Kit3D holds materials weakly)
 var _homes: Array = []            # [{light, mat, pool, ph}]
 var _wire_mat: StandardMaterial3D
 var _wire_glow: ShaderMaterial
@@ -205,7 +206,7 @@ func _clear(n: Node) -> void:
 
 func _build() -> void:
 	_clear(_root)
-	_water_mats.clear(); _homes.clear(); _xf_nodes.clear(); _junctions.clear(); _shoe_mats.clear(); anchors.clear()
+	_water_mats.clear(); _homes.clear(); _kit_keep.clear(); _xf_nodes.clear(); _junctions.clear(); _shoe_mats.clear(); anchors.clear()
 	_alt = null; _rotor = null; _coils = null; _gap_mat = null; _fall_mat = null; _wire_mat = null; _wire_glow = null
 	_rotor_key = ""; _coil_key = ""; _xf_kva = -1; _line_key = ""; _line_root = null
 	if kind == "machine":
@@ -582,13 +583,12 @@ static func _house_cols(v: float) -> Array:
 ## A home (Bay3D's house and windows) whose lamp _apply drives.
 func _home(pos: Vector2, rot: float, v: float) -> void:
 	var w := 6.0 + 1.6 * v; var d := 5.0 + 1.0 * v; var h := 3.0 + 0.6 * v
-	var cols := _house_cols(v)
 	var n := Node3D.new(); n.name = "Home%d" % _homes.size(); n.position = Vector3(pos.x, ground(pos.x, pos.y) - 0.1, pos.y); n.rotation.y = rot; _root.add_child(n)
-	var bi := MeshInstance3D.new(); bi.mesh = Bay3D.house_mesh(w, d, h, 2.0, cols[0], cols[1]); bi.material_override = _vc_mat(0.9); n.add_child(bi)
-	(bi.material_override as StandardMaterial3D).metallic_specular = 0.2   # 1128c: roofs face the sky now; full specular turned brown tile grey
-	var wi := MeshInstance3D.new(); wi.mesh = Bay3D.windows_mesh(w, d, h)
 	var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.13, 0.17, 0.25); wm.metallic = 0.3; wm.roughness = 0.2; wm.cull_mode = BaseMaterial3D.CULL_DISABLED; wm.emission_enabled = true; wm.emission = WARM; wm.emission_energy_multiplier = 0.0
-	wi.material_override = wm; wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(wi)
+	# 11-29 (sweep 6, WO-10 street / bench village): the CC0 Kenney houses (docs/ASSETS.md) in place of the generated boxes, which blew out white
+	# under their own porch light; the window and porch panes are the home's one lamp material, so the engine still lights each home on its own.
+	var hm := Assets3D.house_mats(wm, "bench_home"); hm["porch"] = wm; _kit_keep.append(hm)
+	var hn := Assets3D.house(n, int(v * 97.0) % 4, Vector3.ZERO, 0.0, hm, quality, false); hn.scale = Vector3.ONE * (0.72 + 0.08 * v)
 	var lt := OmniLight3D.new(); lt.omni_range = 14.0; lt.omni_attenuation = 1.3; lt.light_specular = 0.2; lt.position = Vector3(0, h * 0.6, d * 0.5 + 1.6); n.add_child(lt)
 	var pm := PlaneMesh.new(); pm.size = Vector2(16, 16)
 	var pool := MeshInstance3D.new(); pool.mesh = pm; pool.position = Vector3(0, 0.4, d * 0.5 + 2.0); pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

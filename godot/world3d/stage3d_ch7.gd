@@ -821,7 +821,7 @@ static func fail_focus(s: Stage3D, f: Dictionary) -> bool:
 			if int(bad.get("dark_from", 9)) > 0:   # one lit house before the dark ones: the boundary
 				pts.append((d.sec_houses[int(bad.dark_from) - 1] as Array)[2])
 			if s.anchors.has("source"): pts = [s.anchors.source, fp.position]   # art round 2: compose source-to-fault only, so the lit head sits near left and the dark track runs to the fire
-			FailStage.frame(s, pts, 15.0, -62.0, 90.0, 200.0, 0.95)   # along the feeder from its head, on the homes' side: the tripped relay near, the cut homes along the track, the fault behind
+			FailStage.frame(s, pts, 15.0, -62.0, 90.0, 220.0, 0.82)   # along the feeder from its head, on the homes' side: the tripped relay near, the cut homes along the track, the fault behind
 			return true
 		"l25":   # the plant slipped a pole: its breaker opened late, the unit tripped out of step
 			if not bool(d.get("rev", false)): return false

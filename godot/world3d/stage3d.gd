@@ -834,9 +834,34 @@ func house_rect(i: int) -> Rect2:
 # --------------------------------------------------------------------------------------------------------------------
 ## 11-29 class 2: the failed report goes to what failed (FailStage), per chapter.
 func fail_focus(f: Dictionary) -> bool:
+	if scn == "l10": return _fail_l10(f)
 	if Stage7.IDS.has(scn): return Stage7.fail_focus(self, f)
 	if Stage8.IDS.has(scn): return Stage8.fail_focus(self, f)
 	return false
+
+## WO-10: an overloaded neutral burns through on the first span (the engine opens it there); with the star point floating, the homes on the
+## lightly loaded phases see up to 410 V and their sets arc. Burn on that span, arcs in the windows of those homes, framed along the street.
+func _fail_l10(f: Dictionary) -> bool:
+	if bool(f.get("won", true)) or q.is_empty() or _poles.size() < 2: return false
+	var burnt := float(q.neutral.loadPct) > 100.0
+	var n0 := _att(_poles[0], "n").lerp(_att(_poles[1], "n"), 0.5)
+	var pts: Array = [n0]
+	if burnt: FailStage.mark(self, n0, "burn", 0.9)
+	var cnt := {}
+	for h in q.houses: cnt[str(h.phase)] = int(cnt.get(str(h.phase), 0)) + 1
+	var heavy := ""; var hn := -1
+	for k in cnt: if int(cnt[k]) > hn: hn = int(cnt[k]); heavy = str(k)
+	var arcs := 0
+	for i in mini(18, _homes.size()):
+		var over := i < _house_state.size() and float(_house_state[i].v) > float(q.hiV)
+		if (burnt and str(q.houses[i].phase) != heavy) or over:
+			var hp := (_homes[i].light as Node3D).global_position if _homes[i].light != null else Vector3(_house_geo[i].pos.x, ground(_house_geo[i].pos.x, _house_geo[i].pos.y) + 2.0, _house_geo[i].pos.y)
+			if arcs < 6: FailStage.mark(self, hp + Vector3(0, 0.4, -1.2), "arc", 0.5); arcs += 1
+			pts.append(hp)
+	if pts.size() < 3:
+		for i in range(0, mini(18, _homes.size()), 5): pts.append(Vector3(_house_geo[i].pos.x, 0.0, _house_geo[i].pos.y))
+	FailStage.frame(self, pts, 13.0, NAN, 50.0, 115.0, 1.2)
+	return true
 
 ## 1128c: the report frames the consequence: for a stage that names one, the camera moves to it (keeping its angle).
 const REPORT_FOCUS := {"l23": ["feeder", "estate"], "l27": ["board", "estate"], "l24": ["R1", "R2", "R3", "R4"], "l25": ["gen", "breaker", "fault"], "l26": ["corridor", "city", "control"]}
