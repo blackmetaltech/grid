@@ -323,17 +323,24 @@ func _radio_y() -> float:
 		y = minf(y, hint.position.y - 6.0 - radio.size.y)
 	return y
 
+## The radio's width, visible lines and height cap for a screen. A stage with its own bottom panel (chapters 4, 7, 8) squeezes the radio at under 1700 px so the panel keeps
+## room (11-28b B25, B26), but not below 360 px: at 240 px a line wrapped after one or two words (1128c C37, WO-23 took 10 lines for one sentence). 360 px leaves the
+## stage panel 660 px at 1280 wide, over its 560 px narrow layout.
+static func radio_metrics(w: float, h: float, kind: String, wide_stage: bool) -> Dictionary:
+	var nl := 1 if kind == "phone" else 4; var nw := clampf(w * (0.30 if kind == "desktop" else 0.34), 300.0, 560.0)
+	var cap := h * 0.30
+	if wide_stage and w < 1700.0:
+		nw = clampf(w * 0.30 - (1700.0 - w) * 0.05, 360.0, maxf(nw, 360.0)); nl = 2; cap = h * 0.24
+	return {"width": nw, "lines": nl, "cap": cap}
+
 func layout() -> void:
 	if app == null or instruments == null: return
 	var w := app.vw(); var h := app.vs_h(); var kind := CbLayout.kind
 	instruments.layout()
 	if app.cur == app.home and app.drawer_tab != null: app.drawer_tab.visible = false
 	var left: float = M + (app.world_tools_w() if CbLayout.touch and app.has_method("world_tools_w") else 0.0)
-	var nl := 1 if kind == "phone" else 4; var nw := clampf(w * (0.30 if kind == "desktop" else 0.34), 300.0, 560.0)
 	var wide_stage := kind != "phone" and ((ch4 != null and ch4.visible) or (ch7 != null and ch7.visible) or (ch8 != null and ch8.visible))
-	var cap := h * 0.30
-	if wide_stage and w < 1700.0:   # 11-28b (B25, B26): at 1280 wide the stage's tray ran under the speed keys; the radio gives it room (narrower, shorter)
-		nw = clampf(w * 0.30 - (1700.0 - w) * 0.35, 240.0, nw); nl = 2; cap = h * 0.24
+	var rm := radio_metrics(w, h, kind, wide_stage); var nl: int = rm.lines; var nw: float = rm.width; var cap: float = rm.cap
 	if nl != radio.visible_lines or nw != radio.width or cap != radio.max_h: radio.visible_lines = nl; radio.width = nw; radio.max_h = cap; radio._rebuild()
 	radio.position = Vector2(left, _radio_y())
 	var bs := 0.80 if kind == "phone" else (1.0 if kind == "desktop" else 0.92)

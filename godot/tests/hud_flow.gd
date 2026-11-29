@@ -17,6 +17,12 @@ func _initialize() -> void:
 	tray.locked = func(): return app.speed > 0 or str(T.b.g.get("status", "playing")) != "playing"
 	root.add_child(tray); tray.size = Vector2(1100.0, 96.0)
 	var sync := func(): world.refresh(T.b); ins.volt.visible = true; tray.refresh()
+	# ---- radio width at small sizes (1128c C37): never the 240 px column; a stage panel still keeps over 560 px ----
+	for sz in [Vector2(1280, 800), Vector2(1366, 768), Vector2(1600, 900)]:
+		var rm: Dictionary = GridChrome.radio_metrics(sz.x, sz.y, "handheld" if sz.x < 1500 else "desktop", true)
+		T.check(float(rm.width) >= 360.0, "%dx%d: the radio is at least 360 px with a stage panel (%.0f)" % [sz.x, sz.y, float(rm.width)])
+		T.check(sz.x - 14.0 - float(rm.width) - 14.0 - 14.0 - 210.0 - 14.0 >= 560.0, "%dx%d: the stage panel keeps 560 px beside the radio and the speed keys" % [sz.x, sz.y])
+	T.check(float(GridChrome.radio_metrics(1920.0, 1080.0, "desktop", true).width) == 560.0 and int(GridChrome.radio_metrics(1920.0, 1080.0, "desktop", false).lines) == 4, "wide screens keep the full radio")
 	# ---- radio ----
 	T.level("L01"); sync.call()
 	var coach: Dictionary = T.b.q("coach")
