@@ -90,6 +90,19 @@ func game_camera(spec: String) -> void:
 		elif part.begins_with("ff="): b.act("tick", [int(part.substr(3))])
 		elif part.begins_with("paper="): game_on_changed(); PaperKit.qa(self, part.substr(6))   # QA: open a paper screen (menu, jobs, workorder, report)
 		elif part.begins_with("ui="): game_on_changed(); chrome.qa_ui(part.substr(3))   # QA: tray / tag state, see GridChrome.qa_ui
+		elif part.begins_with("upan=") or part.begins_with("uorbit=") or part.begins_with("uzoom="):   # QA (11-30): the player's own gestures (CamRig path), dx/dy px or a zoom factor
+			var lk = grid_world.look3d if grid_world != null else null
+			var f := part.substr(part.find("=") + 1).split("/")
+			if lk != null and part.begins_with("upan=") and lk.has_method("pan_px"): lk.pan_px(Vector2(float(f[0]), float(f[1])))
+			elif lk != null and part.begins_with("uorbit=") and lk.has_method("orbit_px"): lk.orbit_px(Vector2(float(f[0]), float(f[1])))
+			elif lk != null and lk.has_method("zoom_at"): lk.zoom_at(Vector2(float(f[1]), float(f[2])) if f.size() >= 3 else get_viewport().get_visible_rect().size * 0.5, float(f[0]))
+			return
+		elif part == "campr":   # QA (11-30): print the rendered camera's pitch, yaw and eye distance to its target (the angle must hold while panning)
+			var lk = grid_world.look3d if grid_world != null else null
+			if lk != null and lk.get("cam") != null:
+				var c: Camera3D = lk.cam; var fw := -c.global_basis.z
+				print("CB_QA cam pitch=%.2f yaw=%.2f eye=(%.1f,%.1f,%.1f) dist=%.1f" % [rad_to_deg(asin(-fw.y)), rad_to_deg(atan2(fw.x, fw.z)), c.global_position.x, c.global_position.y, c.global_position.z, c.global_position.distance_to(lk.target) if lk.get("target") != null else -1.0])
+			return
 		else: cam.append(part)
 	game_on_changed()
 	if grid_world != null: grid_world.set_camera(",".join(cam))

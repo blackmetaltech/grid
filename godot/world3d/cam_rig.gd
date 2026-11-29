@@ -51,13 +51,18 @@ func _reach(world: World3D, t: Vector3, u: Vector3, d: float, floor_fn: Callable
 	if _cache_in.size() == 3 and (_cache_in[0] as Vector3).is_equal_approx(t) and (_cache_in[1] as Vector3).is_equal_approx(u) and is_equal_approx(float(_cache_in[2]), d): return _cache_out
 	_cache_in = key
 	var r := d
+	var found := false
 	for k in 24:
 		var e := t + u * r
 		var ok := e.y >= float(floor_fn.call(e.x, e.z)) + clear
 		if ok and world != null and not Kit3D._no_eye: ok = not Kit3D._blocked(world, t, e)
-		if ok: break
+		if ok: found = true; break
 		if r <= min_d: break
 		r = maxf(min_d, r * 0.88)
+	# 11-30 GPU check (WO-17 town, pitch 8): when nothing is clear even at the shortest arm, the target sits in or behind a building; pulling
+	# in to the minimum then put the eye INSIDE the next block (a black screen). Keep the goal distance instead: the view is blocked from
+	# outside, the angle still holds, and the next pan or zoom finds a clear line. (The floor is still enforced in eye().)
+	if not found and world != null and not Kit3D._no_eye: r = d
 	_cache_out = r
 	return r
 
