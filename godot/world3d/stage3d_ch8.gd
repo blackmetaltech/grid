@@ -561,9 +561,9 @@ static func _build_l34(s: Stage3D) -> void:
 	var conc := Color(0.70, 0.68, 0.62); var cu := s._mat(Color(0.80, 0.45, 0.25), 0.35, 0.5); var dark := s._mat(Color(0.28, 0.3, 0.33), 0.5, 0.3)
 	var wall: ShaderMaterial = s._soft_mat("rock", conc, 0.32, 0.16, 0.62, 0.45)
 	var gy := s.ground(0, 0)
-	var fm := s._mat(FENCE, 0.5, 0.3)
-	for k in 11: for sz in [-40.0, 40.0]: s._box(s._root, Vector3(-50.0 + 10.0 * float(k), s.ground(-50.0 + 10.0 * float(k), sz) + 1.1, sz), Vector3(0.1, 2.2, 0.1), fm, "Post")
-	for sx in [-50.0, 50.0]: for k in 9: s._box(s._root, Vector3(sx, s.ground(sx, -40.0 + 10.0 * float(k)) + 1.1, -40.0 + 10.0 * float(k)), Vector3(0.1, 2.2, 0.1), fm, "Post")
+	# 11-29 sweep 6 (C30): a chain-link fence with a gate on the town side; the bare white posts read as rain streaks over the field
+	var gyf := func(x: float, z: float) -> float: return s.ground(x, z)
+	Kit3D.fence(s._root, Rect2(-50.0, -40.0, 100.0, 80.0), gyf, [Vector2(30.0, 40.0)])
 	# the incoming 33 kV: a lattice tower west of the yard, a gantry bus along its front, three wires between
 	var sp: Array = Props3D.support("lattice", 24.0, 21.0)
 	var tw := s._inst(s._root, sp[0], s._vc_mat(0.6), "IncomerTower", Vector3(-70.0, s.ground(-70.0, 28.0) - 0.3, 28.0))
