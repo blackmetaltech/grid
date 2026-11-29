@@ -1,10 +1,20 @@
 class_name PrimerDiagram
 extends Control
-## Draws a primer's diagram from data (PrimerData): primitives placed in a 0..1 box (x right, y down) inside this control, in the glass
-## language (light hairlines on dark glass, sodium for what matters). Labels are at least 16 px. `prims` may be replaced live by a demo.
+## Draws a primer's picture from data (PrimerData): primitives placed in a 0..1 box (x right, y down) inside this control, in the glass
+## language (light hairlines on dark glass, sodium for what matters). Labels are at least 16 px.
+## One picture per step (owner 11-30, "a popup with diagrams or demonstrations"; manager: each sentence has its picture):
+##   a primitive may carry "s" (the first step it shows, default 0), "e" (the step it is gone at) and "at" ({"2": {"glow": 0.2}}: from step 2 on
+##   these fields replace its own). A primitive that appears at the current step is drawn with a soft sodium halo that pulses, so the eye goes to
+##   what the sentence is about. "flow" primitives move dots along their path: charge going round the loop.
+## `prims` may be replaced live by a demo (set_prims): then no step logic applies.
 
-var prims: Array = []
+var base: Array = []      ## the primer's authored primitives (with s / e / at)
+var prims: Array = []     ## the primitives drawn now (resolved for `step`)
+var step := 0
+var fresh: Array = []     ## indexes into `prims` that appear at this step (drawn highlighted)
+var t := 0.0
 const PAD := 14.0
+const ELEMENTS := ["source", "lamp", "house", "box", "bar", "gen", "transformer", "breaker", "plant", "tower", "resistor", "tank", "battery", "switch"]
 
 static func col(name: String) -> Color:
 	match name:
@@ -13,16 +23,52 @@ static func col(name: String) -> Color:
 		"red": return Color(1.0, 0.52, 0.45)
 		"hot": return Color(1.0, 0.50, 0.30)
 		"amber": return GridTheme.WARN
-		"blue": return Color(0.62, 0.78, 1.0)
+		"blue", "water": return Color(0.62, 0.78, 1.0)
 		"dim": return GridTheme.G_DIM
 	return GridTheme.G_TEXT
 
-func _init(p: Array = []) -> void:
-	prims = p
+func _init(p: Array = [], k := 0) -> void:
+	base = p
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
+	set_step(k)
 
-func set_prims(p: Array) -> void: prims = p; queue_redraw()
+## Resolve the authored primitives for step `k` (static: tests use it to compare steps).
+static func resolve(src: Array, k: int) -> Dictionary:
+	var out: Array = []; var nw: Array = []
+	for p0 in src:
+		var p: Dictionary = p0
+		var s := int(p.get("s", 0)); var e := int(p.get("e", 999))
+		if k < s or k >= e: continue
+		var q := p.duplicate()
+		var at: Dictionary = p.get("at", {})
+		var keys: Array = at.keys(); keys.sort_custom(func(a, b): return int(a) < int(b))
+		for key in keys:
+			if int(key) <= k: q.merge(at[key], true)
+		q.erase("at")
+		if s == k and k > 0: nw.append(out.size())
+		elif (p.get("hi", []) as Array).has(k): nw.append(out.size())
+		out.append(q)
+	return {"prims": out, "fresh": nw}
+
+func set_step(k: int) -> void:
+	step = k
+	var r := resolve(base, k)
+	prims = r.prims; fresh = r.fresh; t = 0.0
+	_animate()
+	queue_redraw()
+
+func set_prims(p: Array) -> void:
+	base = p; prims = p; fresh = []; _animate(); queue_redraw()
+
+func _animate() -> void:
+	var moving := not fresh.is_empty()
+	for p in prims: if str(p.get("t", "")) == "flow" and float(p.get("speed", 0.25)) != 0.0: moving = true
+	set_process(moving)
+
+func _process(dt: float) -> void:
+	t += dt
+	queue_redraw()
 
 func _box() -> Rect2: return Rect2(Vector2(PAD, PAD), size - Vector2(PAD, PAD) * 2.0)
 func _pt(v) -> Vector2:
@@ -38,14 +84,53 @@ func _text(at: Vector2, s: String, c: Color, centre := true) -> void:
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var x := at.x - w * 0.5 if centre else at.x
 	x = clampf(x, 2.0, maxf(2.0, size.x - w - 2.0))
-	var base := at.y + fs * 0.35
-	draw_string_outline(f, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.02, 0.03, 0.05, 0.85))
-	draw_string(f, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+	var base_y := at.y + fs * 0.35
+	draw_string_outline(f, Vector2(x, base_y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.02, 0.03, 0.05, 0.85))
+	draw_string(f, Vector2(x, base_y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.035, 0.06, 0.55))
 	draw_rect(Rect2(Vector2.ZERO, size), GridTheme.HAIR, false, 1.0)
+	var pulse := 0.5 + 0.5 * sin(t * 4.0)
+	for i in fresh: _halo(prims[i] as Dictionary, pulse)
 	for p in prims: _prim(p as Dictionary)
+	for p in prims:
+		var lab := _label_of(p as Dictionary)
+		if not lab.is_empty(): _text(lab.at, lab.text, lab.col)
+		if str(p.get("t", "")) == "axes":
+			var rr: Array = p.r; var u := _u()
+			var xe := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])]); var ye := _pt([rr[0], rr[1]])
+			_text(xe + Vector2(-30.0 * u, 18.0 * u), str(p.get("x", "")), GridTheme.G_DIM)
+			_text(ye + Vector2(0, -14.0 * u), str(p.get("y", "")), GridTheme.G_DIM)
+
+## A soft sodium glow behind a primitive that the current step introduces.
+func _halo(p: Dictionary, pulse: float) -> void:
+	var u := _u(); var c := Color(GridTheme.SODIUM, 0.10 + 0.14 * pulse)
+	var pts := PackedVector2Array()
+	match str(p.get("t", "")):
+		"wire", "curve", "flow":
+			for v in p.get("pts", []): pts.append(_pt(v))
+		"arrow": pts = PackedVector2Array([_pt(p.from), _pt(p.to)])
+		"resistor": pts = PackedVector2Array([_pt(p.a), _pt(p.b)])
+		"box", "tank", "axes", "sine":
+			var rr: Array = p.r; var a := _pt([rr[0], rr[1]]); var b := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])])
+			draw_rect(Rect2(a, b - a).grow(8.0 * u), c); return
+		"bar":
+			var a := _pt(p.p); var r := _box(); var w := float(p.get("w", 0.06)) * r.size.x; var h := float(p.get("h", 0.5)) * r.size.y
+			draw_rect(Rect2(a + Vector2(-w * 0.5, -h), Vector2(w, h)).grow(7.0 * u), c); return
+		"phasor":
+			var a := _pt(p.p); var L := float(p.get("len", 0.25)) * _box().size.y; var ang := deg_to_rad(float(p.get("deg", 0)))
+			pts = PackedVector2Array([a, a + Vector2(cos(ang), -sin(ang)) * L])
+		"label":
+			var lab := _label_of(p)
+			if not lab.is_empty():
+				var w := _font().get_string_size(str(lab.text), HORIZONTAL_ALIGNMENT_LEFT, -1, _fs()).x
+				draw_rect(Rect2(lab.at - Vector2(w * 0.5 + 8.0, _fs() * 0.8), Vector2(w + 16.0, _fs() * 1.6)), c)
+			return
+		_:
+			if p.has("p"): draw_circle(_pt(p.p), 34.0 * u, c)
+			return
+	if pts.size() >= 2: draw_polyline(pts, c, 18.0 * u, true)
 
 func _prim(p: Dictionary) -> void:
 	var u := _u()
@@ -58,19 +143,44 @@ func _prim(p: Dictionary) -> void:
 				var w := float(p.get("w", 3)) * u
 				if str(p.get("col", "")) == "hot": draw_polyline(pts, Color(c, 0.25), w + 8.0 * u, true)
 				draw_polyline(pts, Color(c, 0.9), w, true)
+		"flow":
+			# dots moving along the path: charge flowing (speed in path lengths per second; 0 draws them still, a minus sign runs backwards)
+			var pts := PackedVector2Array()
+			for v in p.get("pts", []): pts.append(_pt(v))
+			if pts.size() < 2: return
+			var lens: Array = [0.0]
+			for i in range(1, pts.size()): lens.append(float(lens[i - 1]) + pts[i - 1].distance_to(pts[i]))
+			var total: float = lens[lens.size() - 1]
+			if total <= 0.0: return
+			var n := int(p.get("n", 10)); var sp := float(p.get("speed", 0.25)); var r := float(p.get("r", 4.0)) * u
+			for k in n:
+				var f := fposmod(float(k) / float(n) + t * sp, 1.0) * total
+				var j := 1
+				while j < pts.size() - 1 and float(lens[j]) < f: j += 1
+				var seg: float = float(lens[j]) - float(lens[j - 1])
+				var at := pts[j - 1].lerp(pts[j], 0.0 if seg <= 0.0 else (f - float(lens[j - 1])) / seg)
+				draw_circle(at, r, c)
 		"source":
 			var a := _pt(p.p); var h := 30.0 * u
 			draw_line(a + Vector2(-6 * u, -h * 0.5), a + Vector2(-6 * u, h * 0.5), GridTheme.G_TEXT, 3.0 * u)
 			draw_line(a + Vector2(6 * u, -h * 0.3), a + Vector2(6 * u, h * 0.3), GridTheme.G_TEXT, 7.0 * u)
-			_text(a + Vector2(-6 * u, -h * 0.5 - 12.0 * u), "+", GridTheme.SODIUM)
-			_text(a + Vector2(0, h * 0.5 + 18.0 * u), str(p.get("label", "")), GridTheme.G_TEXT)
+		"battery":
+			var a := _pt(p.p); var h := 30.0 * u
+			for k in 2:
+				var dx := float(k) * 16.0 * u - 8.0 * u
+				draw_line(a + Vector2(dx - 4 * u, -h * 0.5), a + Vector2(dx - 4 * u, h * 0.5), GridTheme.G_TEXT, 3.0 * u)
+				draw_line(a + Vector2(dx + 4 * u, -h * 0.3), a + Vector2(dx + 4 * u, h * 0.3), GridTheme.G_TEXT, 7.0 * u)
+		"switch":
+			var a := _pt(p.p); var s := 16.0 * u; var open := bool(p.get("open", false))
+			draw_circle(a + Vector2(-s, 0), 3.0 * u, GridTheme.G_TEXT); draw_circle(a + Vector2(s, 0), 3.0 * u, GridTheme.G_TEXT)
+			var tip := a + (Vector2(s * 0.8, -s * 0.9) if open else Vector2(s, 0))
+			draw_line(a + Vector2(-s, 0), tip, col("red") if open else col("teal"), 3.0 * u, true)
 		"lamp":
 			var a := _pt(p.p); var r := 15.0 * u; var g := clampf(float(p.get("glow", 0.0)), 0.0, 1.0)
 			for k in 6: draw_circle(a, r * (1.0 + 0.55 * (6 - k)), Color(GridTheme.SODIUM, 0.06 * g))
 			draw_circle(a, r, GridTheme.SODIUM.lerp(Color(0.25, 0.24, 0.22), 1.0 - g))
 			draw_arc(a, r, 0.0, TAU, 32, GridTheme.G_TEXT, 1.5 * u, true)
 			draw_line(a + Vector2(-r * 0.5, r * 0.2), a + Vector2(r * 0.5, r * 0.2), Color(0.1, 0.1, 0.1, 0.6), 1.5 * u)
-			_text(a + Vector2(0, r + 18.0 * u), str(p.get("label", "")), GridTheme.G_TEXT)
 		"house":
 			var a := _pt(p.p); var s := 18.0 * u; var lit := bool(p.get("lit", true))
 			var body := Rect2(a + Vector2(-s, -s * 0.6), Vector2(s * 2.0, s * 1.4))
@@ -80,36 +190,32 @@ func _prim(p: Dictionary) -> void:
 			draw_rect(Rect2(a + Vector2(-s * 0.7, -s * 0.2), Vector2(s * 0.5, s * 0.5)), wc); draw_rect(Rect2(a + Vector2(s * 0.2, -s * 0.2), Vector2(s * 0.5, s * 0.5)), wc)
 		"arrow":
 			var a := _pt(p.from); var b := _pt(p.to)
-			var aw := float(p.get("w", 3.0)) * u
-			_arrow(a, b, c, aw)
-			_text((a + b) * 0.5 + Vector2(0, -12.0 * u - aw * 0.5 - 4.0), str(p.get("label", "")), c)
+			_arrow(a, b, c, float(p.get("w", 3.0)) * u)
 		"label":
-			_text(_pt(p.p), str(p.get("text", "")), c)
+			pass   # drawn with the other labels, on top
 		"bar":
 			var a := _pt(p.p); var r := _box()
 			var w := float(p.get("w", 0.06)) * r.size.x; var h := float(p.get("h", 0.5)) * r.size.y
 			draw_rect(Rect2(a + Vector2(-w * 0.5, -h), Vector2(w, h)), Color(c, 0.85))
-			_text(a + Vector2(0, 16.0 * u), str(p.get("label", "")), GridTheme.G_TEXT)
 		"curve":
 			var pts := PackedVector2Array()
 			for v in p.get("pts", []): pts.append(_pt(v))
-			if pts.size() >= 2: draw_polyline(pts, c, 3.0 * u, true)
+			if pts.size() >= 2:
+				if bool(p.get("dash", false)): draw_dashed_line(pts[0], pts[pts.size() - 1], c, 2.0 * u, 8.0 * u)
+				else: draw_polyline(pts, c, float(p.get("w", 3.0)) * u, true)
 		"axes":
 			var rr: Array = p.r; var o := _pt([rr[0], float(rr[1]) + float(rr[3])]); var xe := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])]); var ye := _pt([rr[0], rr[1]])
 			_arrow(o, xe, GridTheme.G_DIM, 1.5 * u); _arrow(o, ye, GridTheme.G_DIM, 1.5 * u)
-			_text(xe + Vector2(-30.0 * u, 18.0 * u), str(p.get("x", "")), GridTheme.G_DIM)
-			_text(ye + Vector2(0, -14.0 * u), str(p.get("y", "")), GridTheme.G_DIM)
 		"sine":
 			var rr: Array = p.r; var pts := PackedVector2Array(); var cyc := float(p.get("cycles", 2)); var ph := deg_to_rad(float(p.get("phase", 0)))
+			var amp := float(p.get("amp", 1.0))
 			for k in 97:
 				var f := float(k) / 96.0
-				pts.append(_pt([float(rr[0]) + f * float(rr[2]), float(rr[1]) + float(rr[3]) * 0.5 - 0.5 * float(rr[3]) * sin(TAU * cyc * f - ph)]))
+				pts.append(_pt([float(rr[0]) + f * float(rr[2]), float(rr[1]) + float(rr[3]) * 0.5 - 0.5 * amp * float(rr[3]) * sin(TAU * cyc * f - ph)]))
 			draw_polyline(pts, c, 2.5 * u, true)
 		"phasor":
 			var a := _pt(p.p); var L := float(p.get("len", 0.25)) * _box().size.y; var ang := deg_to_rad(float(p.get("deg", 0)))
-			var b := a + Vector2(cos(ang), -sin(ang)) * L
-			_arrow(a, b, c, 3.0 * u)
-			_text(b + Vector2(cos(ang), -sin(ang)) * 18.0 * u, str(p.get("label", "")), c)
+			_arrow(a, a + Vector2(cos(ang), -sin(ang)) * L, c, 3.0 * u)
 		"tower":
 			var a := _pt(p.p); var h := 44.0 * u
 			draw_polyline(PackedVector2Array([a + Vector2(-12 * u, 0), a + Vector2(0, -h), a + Vector2(12 * u, 0)]), GridTheme.G_TEXT, 2.0 * u)
@@ -135,28 +241,76 @@ func _prim(p: Dictionary) -> void:
 		"box":
 			var rr: Array = p.r; var a := _pt([rr[0], rr[1]]); var b := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])])
 			draw_rect(Rect2(a, b - a), Color(0.2, 0.24, 0.3, 0.9)); draw_rect(Rect2(a, b - a), GridTheme.G_TEXT, false, 1.2 * u)
-			_text(Vector2((a.x + b.x) * 0.5, b.y + 16.0 * u), str(p.get("label", "")), GridTheme.G_TEXT)
+		"tank":
+			# a tank of water filled to `fill` (0..1): the water picture of voltage (height is push)
+			var rr: Array = p.r; var a := _pt([rr[0], rr[1]]); var b := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])])
+			var f := clampf(float(p.get("fill", 0.5)), 0.0, 1.0); var top := b.y - (b.y - a.y) * f
+			draw_rect(Rect2(Vector2(a.x, top), Vector2(b.x - a.x, b.y - top)), Color(col("water"), 0.55))
+			draw_polyline(PackedVector2Array([a, Vector2(a.x, b.y), b, Vector2(b.x, a.y)]), GridTheme.G_TEXT, 1.5 * u, true)
+		"resistor":
+			var a := _pt(p.a); var b := _pt(p.b); var d := b - a; var n := Vector2(-d.y, d.x).normalized() * 7.0 * u
+			var pts := PackedVector2Array([a, a + d * 0.2])
+			for k in 6: pts.append(a + d * (0.25 + 0.1 * k) + (n if k % 2 == 0 else -n))
+			pts.append(a + d * 0.8); pts.append(b)
+			draw_polyline(pts, c if p.has("col") else GridTheme.G_TEXT, 2.5 * u, true)
 
 func _arrow(a: Vector2, b: Vector2, c: Color, w: float) -> void:
 	draw_line(a, b, c, w, true)
 	var d := (b - a).normalized(); var n := Vector2(-d.y, d.x); var h := 5.0 * w
 	draw_colored_polygon(PackedVector2Array([b, b - d * h + n * h * 0.55, b - d * h - n * h * 0.55]), c)
 
-## Every label's screen rectangle (tests: inside the box and not overlapping).
+## Where a primitive's label goes and in which colour ({} when it has none). "lp" ([x, y] in the box) moves any label.
+func _label_of(p: Dictionary) -> Dictionary:
+	var u := _u(); var s := ""; var at := Vector2.ZERO; var c := GridTheme.G_TEXT
+	var pc := col(str(p.get("col", "text")))
+	match str(p.get("t", "")):
+		"label": s = str(p.get("text", "")); at = _pt(p.p); c = pc
+		"arrow": s = str(p.get("label", "")); at = (_pt(p.from) + _pt(p.to)) * 0.5 + Vector2(0, -12.0 * u - float(p.get("w", 3.0)) * u * 0.5 - 4.0); c = pc
+		"source", "battery", "lamp": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 33.0 * u)
+		"switch": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 24.0 * u)
+		"house": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 30.0 * u)
+		"gen": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 34.0 * u)
+		"transformer", "breaker": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 30.0 * u)
+		"plant": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 16.0 * u)
+		"tower": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 16.0 * u)
+		"resistor": s = str(p.get("label", "")); at = (_pt(p.a) + _pt(p.b)) * 0.5 + Vector2(0, -22.0 * u)
+		"box", "tank": s = str(p.get("label", "")); var rr: Array = p.r; at = Vector2(_pt([float(rr[0]) + float(rr[2]) * 0.5, 0]).x, _pt([0, float(rr[1]) + float(rr[3])]).y + 16.0 * u)
+		"bar": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 16.0 * u)
+		"phasor":
+			s = str(p.get("label", "")); var ang := deg_to_rad(float(p.get("deg", 0))); var L := float(p.get("len", 0.25)) * _box().size.y
+			at = _pt(p.p) + Vector2(cos(ang), -sin(ang)) * (L + 18.0 * u); c = pc
+		"flow", "wire", "curve": s = str(p.get("label", "")); c = pc
+		"axes":
+			return {}   # axis names: see axis_labels()
+	if s == "": return {}
+	if p.has("lp"): at = _pt(p.lp)
+	elif str(p.get("t", "")) in ["flow", "wire", "curve"]: return {}   # a line's label needs an explicit place
+	return {"text": s, "at": at, "col": c}
+
+## Every label's screen rectangle (tests: inside the box and not overlapping), axis names included.
 func label_rects() -> Array:
 	var out: Array = []
 	var f := _font(); var fs := _fs(); var u := _u()
+	var items: Array = []
 	for p in prims:
-		var s := ""; var at := Vector2.ZERO
-		match str(p.get("t", "")):
-			"label": s = str(p.get("text", "")); at = _pt(p.p)
-			"arrow": s = str(p.get("label", "")); at = (_pt(p.from) + _pt(p.to)) * 0.5 + Vector2(0, -12.0 * u - float(p.get("w", 3.0)) * u * 0.5 - 4.0)
-			"source": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 15.0 * u + 18.0 * u)
-			"lamp": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 15.0 * u + 18.0 * u)
-			"box": s = str(p.get("label", "")); var rr: Array = p.r; at = Vector2(_pt([float(rr[0]) + float(rr[2]) * 0.5, 0]).x, _pt([0, float(rr[1]) + float(rr[3])]).y + 16.0 * u)
-			"bar": s = str(p.get("label", "")); at = _pt(p.p) + Vector2(0, 16.0 * u)
+		var lab := _label_of(p as Dictionary)
+		if not lab.is_empty(): items.append(lab)
+		if str(p.get("t", "")) == "axes":
+			var rr: Array = p.r
+			var xe := _pt([float(rr[0]) + float(rr[2]), float(rr[1]) + float(rr[3])]); var ye := _pt([rr[0], rr[1]])
+			items.append({"text": str(p.get("x", "")), "at": xe + Vector2(-30.0 * u, 18.0 * u)})
+			items.append({"text": str(p.get("y", "")), "at": ye + Vector2(0, -14.0 * u)})
+	for it in items:
+		var s := str(it.text)
 		if s == "": continue
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var x := clampf(at.x - w * 0.5, 2.0, maxf(2.0, size.x - w - 2.0))
-		out.append({"text": s, "rect": Rect2(x, at.y - fs * 0.6, w, fs * 1.2)})
+		var x := clampf(float(it.at.x) - w * 0.5, 2.0, maxf(2.0, size.x - w - 2.0))
+		out.append({"text": s, "rect": Rect2(x, float(it.at.y) - fs * 0.6, w, fs * 1.2)})
+	return out
+
+## Every element in the picture (source, lamp, house, box...) that has no name (tests: label every element).
+static func unlabelled(src: Array) -> Array:
+	var out: Array = []
+	for p in src:
+		if str(p.get("t", "")) in ELEMENTS and str(p.get("label", "")) == "" and not bool(p.get("named", false)): out.append(str(p.get("t", "")))
 	return out

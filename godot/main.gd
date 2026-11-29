@@ -97,6 +97,11 @@ func game_camera(spec: String) -> void:
 			elif lk != null and part.begins_with("uorbit=") and lk.has_method("orbit_px"): lk.orbit_px(Vector2(float(f[0]), float(f[1])))
 			elif lk != null and lk.has_method("zoom_at"): lk.zoom_at(Vector2(float(f[1]), float(f[2])) if f.size() >= 3 else get_viewport().get_visible_rect().size * 0.5, float(f[0]))
 			return
+		elif part.begins_with("primer="):   # QA (11-30): open a primer card on step n ("primer=id/n") for the card sheets
+			var f := part.substr(7).split("/")
+			if not PrimerCard.is_open(): PrimerCard.open(self, [f[0]], Callable(), false)
+			PrimerCard.go(self, 0, int(f[1]) if f.size() > 1 else 0)
+			return
 		elif part == "campr":   # QA (11-30): print the rendered camera's pitch, yaw and eye distance to its target (the angle must hold while panning)
 			var lk = grid_world.look3d if grid_world != null else null
 			if lk != null and lk.get("cam") != null:

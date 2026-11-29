@@ -4,6 +4,9 @@ extends RefCounted
 ## goes straight to the work order; the work order's button and the Codex replay it; the live demos print the engine's own numbers
 ## (the `primer` query) at every stop; the authored text keeps the rules (no digits, sentence case, no "real X", no exclamation marks,
 ## at most four steps); at 1280x800 and 1920x1080 the card fits the window, no text is under 16 px and no diagram label overlaps another.
+## Pass 2 (11-30): Next walks one step at a time and the picture changes at every step (each sentence has its picture); every element in a
+## picture is labelled; a card's first step has no formula and a formula's symbols were named in words first (this card or an earlier one);
+## the layout is checked at every step; the chapter 2-8 demos read the engine at every stop.
 
 static func _frames(app: CbApp, n := 3) -> void:
 	for i in n: await app.get_tree().process_frame
@@ -28,7 +31,7 @@ static func run(app: CbApp) -> void:
 	var auto0 := WorkOrder.auto; var quiet0: bool = app.quiet; var win0 := app.get_window().size
 	WorkOrder.auto = true; app.quiet = false
 	GridSettings.reset_progress()
-	_text_rules(ck)
+	_text_rules(app, ck)
 	# ---- every job that introduces an idea: the card first, once ----
 	for job in PrimerData.JOBS:
 		var want: Array = PrimerData.for_job(str(job))
@@ -55,13 +58,20 @@ static func run(app: CbApp) -> void:
 			rp.pressed.emit(); await _frames(app, 4)
 			ck.call(PrimerCard.is_open() and not WorkOrder.is_open() and PrimerCard.ids == want, "primer flow %s: the work order's button replays the card" % job)
 			for k in want.size():
-				ck.call(PrimerCard.page == k and _texts(PrimerCard.host_node()).contains(str(PrimerData.get_primer(str(want[k])).title)), "primer flow %s: page %d is %s" % [job, k + 1, want[k]])
-				var nx := _button(PrimerCard.host_node(), "PrimerNext")
-				if k > 0:
+				var n := PrimerCard.steps_of(str(want[k]))
+				for st in n:
+					ck.call(PrimerCard.page == k and PrimerCard.step == st and _texts(PrimerCard.host_node()).contains(str(PrimerData.get_primer(str(want[k])).title)), "primer flow %s: page %d step %d is %s" % [job, k + 1, st + 1, want[k]])
 					var bk := _button(PrimerCard.host_node(), "PrimerBack")
-					ck.call(bk != null and not bk.disabled, "primer flow %s: Back is live on page %d" % [job, k + 1])
-				if nx != null: nx.pressed.emit()
-				await _frames(app, 3)
+					ck.call(bk != null and bk.disabled == (k == 0 and st == 0), "primer flow %s: Back is live except on the very first step (page %d step %d)" % [job, k + 1, st + 1])
+					if st == 1 and bk != null:   # Back returns one step, Next comes back
+						bk.pressed.emit(); await _frames(app, 2)
+						ck.call(PrimerCard.page == k and PrimerCard.step == 0, "primer flow %s: Back goes one step back" % job)
+						var nx0 := _button(PrimerCard.host_node(), "PrimerNext")
+						if nx0 != null: nx0.pressed.emit()
+						await _frames(app, 2)
+					var nx := _button(PrimerCard.host_node(), "PrimerNext")
+					if nx != null: nx.pressed.emit()
+					await _frames(app, 3)
 			ck.call(not PrimerCard.is_open() and WorkOrder.is_open(), "primer flow %s: the last page closes back to the work order" % job)
 		WorkOrder.close_now(); await _frames(app, 2)
 	# ---- a job that introduces nothing new opens no card ----
@@ -77,17 +87,22 @@ static func run(app: CbApp) -> void:
 	if cb != null:
 		cb.pressed.emit(); await _frames(app, 4)
 		ck.call(PrimerCard.is_open() and PrimerCard.ids == [first_id] and not PrimerCodex.is_open(), "primer flow: a Codex entry replays its primer")
-		var nx := _button(PrimerCard.host_node(), "PrimerNext")
-		if nx != null: nx.pressed.emit()
-		await _frames(app, 4)
-		ck.call(not PrimerCard.is_open() and PrimerCodex.is_open(), "primer flow: closing the replay comes back to the Codex")
+		for st in PrimerCard.steps_of(first_id):
+			var nx := _button(PrimerCard.host_node(), "PrimerNext")
+			if nx != null: nx.pressed.emit()
+			await _frames(app, 3)
+		ck.call(not PrimerCard.is_open() and PrimerCodex.is_open(), "primer flow: closing the replay (after its last step) comes back to the Codex")
 	PrimerCodex.close_now(); await _frames(app, 2)
 	# ---- the demos print the engine's numbers at every stop; the layout holds at both sizes ----
 	for res in [Vector2i(1920, 1080), Vector2i(1280, 800)]:
 		app.get_window().size = res; await _frames(app, 4)
 		for id in PrimerData.PRIMERS:
 			PrimerCard.open(app, [str(id)], Callable(), true); await _frames(app, 4)
-			_layout(app, ck, "%s at %dx%d" % [id, res.x, res.y])
+			for st in PrimerCard.steps_of(str(id)):
+				if st > 0: PrimerCard.next(app); await _frames(app, 2)
+				_layout(app, ck, "%s step %d at %dx%d" % [id, st + 1, res.x, res.y])
+			var dk := str(PrimerData.get_primer(str(id)).get("demo", ""))
+			ck.call(dk == "" or PrimerCard.demo != null, "primer demo %s: the live demo is on at its step" % id)
 			if PrimerCard.demo != null: _demo(app, ck, PrimerCard.demo, "%s at %dx%d" % [id, res.x, res.y])
 			PrimerCard.close(app); await _frames(app, 2)
 	app.get_window().size = win0; await _frames(app, 2)
@@ -141,16 +156,60 @@ static func _demo(app: CbApp, ck: Callable, dm: PrimerDemo, tag: String) -> void
 				var t := dm.readout.text
 				ck.call(bool(e.ok) and t.contains(_n(float(e.iA), 2) + " A") and t.contains(_n(float(e.lossW), 1) + " W") and t.contains(_n(float(e.vSendV), 0) + " V"), "primer demo %s: %s V reads the engine's current and loss (%s)" % [tag, str(vs[i]), t])
 				if bool(e.ok): ck.call(float(e.lossW) < prev, "primer demo %s: more volts, less loss" % tag); prev = float(e.lossW)
+		"alternator":
+			for i in dm.chips.size():
+				for j in dm.chips_b.size():
+					(dm.chips[i] as Button).pressed.emit(); (dm.chips_b[j] as Button).pressed.emit()
+					var e: Dictionary = app.b.q("primer", ["alternator", float(dm.stops.alternator.rpm[i]), float(dm.stops.alternator.poles[j])])
+					var t := dm.readout.text
+					ck.call(t.contains(_n(float(e.fHz), 1) + " Hz") and t.contains("Peak " + _n(float(e.peakV), 0) + " V") and t.contains("rms " + _n(float(e.rmsV), 0) + " V"), "primer demo %s: speed %d poles %d reads the engine (%s)" % [tag, i, j, t])
+		"phasor":
+			var prev := 0.0
+			for i in dm.chips.size():
+				(dm.chips[i] as Button).pressed.emit()
+				var e: Dictionary = app.b.q("primer", ["phasor", float(dm.stops.phasor.anglesDeg[i])])
+				var t := dm.readout.text
+				ck.call(t.contains(_n(float(e.iA), 1) + " A") and t.contains(_n(float(e.pW), 0) + " W") and t.contains("factor " + _n(float(e.pfLine), 2)), "primer demo %s: angle %d reads the engine (%s)" % [tag, i, t])
+				ck.call(float(e.iA) > prev, "primer demo %s: a wider angle, more current" % tag); prev = float(e.iA)
+		"capbank", "tap", "relay", "merit":
+			var sl := dm.sliders[0] as HSlider
+			for v in int(sl.max_value) + 1:
+				sl.value = v
+				var t := dm.readout.text; var ok := false; var e: Dictionary = {}
+				match dm.kind:
+					"capbank":
+						e = app.b.q("primer", ["capbank", float(v)])
+						ok = t.contains(_n(float(e.iA), 1) + " A") and t.contains(_n(float(e.qLineVar), 0) + " var") and t.contains("factor " + _n(float(e.pfLine), 2))
+					"tap":
+						e = app.b.q("primer", ["tap", float(dm.stops.tap.taps[v])])
+						ok = t.contains(_n(float(e.vNightV), 0) + " V (" + _n(float(e.nightPu), 3)) and t.contains(_n(float(e.vPeakV), 0) + " V (" + _n(float(e.peakPu), 3))
+					"relay":
+						e = app.b.q("primer", ["relay", float(dm.stops.relay.ampsA[v])])
+						ok = t.contains(_n(float(e.nearS), 2) + " s") and (e.get("upS") == null or (t.contains(_n(float(e.upS), 2) + " s") and t.contains(_n(float(e.marginS), 2) + " s apart")))
+					"merit":
+						e = app.b.q("primer", ["merit", float(dm.stops.merit.demandMW[v])])
+						ok = t.contains("Price " + _n(float(e.lambda), 1))
+				ck.call(ok, "primer demo %s: stop %d reads the engine (%s)" % [tag, v, t])
+		"inertia", "fault":
+			for i in dm.chips.size():
+				(dm.chips[i] as Button).pressed.emit()
+				var t := dm.readout.text
+				if dm.kind == "inertia":
+					var e: Dictionary = app.b.q("primer", ["inertia", float(dm.stops.inertia.hS[i])])
+					ck.call(t.contains(_n(float(e.nadirHz), 2) + " Hz") and t.contains(_n(absf(float(e.rocofHzS)), 2) + " Hz per second"), "primer demo %s: H stop %d reads the engine (%s)" % [tag, i, t])
+				else:
+					var e: Dictionary = app.b.q("primer", ["fault", float(dm.stops.fault.zOhm[i])])
+					ck.call(t.contains(_n(float(e.faultKA), 1) + " kA") and t.contains(TranslationServer.translate("PRIMER_FAULT_BIG") if bool(e.tooBig) else TranslationServer.translate("PRIMER_FAULT_OK")), "primer demo %s: impedance stop %d reads the engine (%s)" % [tag, i, t])
 
 ## The authored text: titles short, two to four steps, sentence case, no digits (numbers come from the engine), no "real X", no "!".
-static func _text_rules(ck: Callable) -> void:
+static func _text_rules(app: CbApp, ck: Callable) -> void:
 	var digit := RegEx.create_from_string("[0-9]")
 	var realx := RegEx.create_from_string("(?i)\\breal (world|engineer|engineers|life|grid|thing)")
 	for id in PrimerData.PRIMERS:
 		var p: Dictionary = PrimerData.PRIMERS[id]
 		var texts: Array = [str(p.title)]
 		texts.append_array(p.steps)
-		for d in p.get("diagram", []):
+		for d in PrimerCard.pic_of(str(id)):
 			for k in ["label", "text", "x", "y"]: if (d as Dictionary).has(k) and str(d[k]) != "": texts.append(str(d[k]))
 		ck.call(str(p.title).length() <= 32, "primer text %s: the title is short (%d)" % [id, str(p.title).length()])
 		ck.call((p.steps as Array).size() >= 2 and (p.steps as Array).size() <= 4, "primer text %s: two to four steps" % id)
@@ -163,5 +222,22 @@ static func _text_rules(ck: Callable) -> void:
 		var words: PackedStringArray = str(p.title).split(" ", false); var title_case := 0
 		for w in words.slice(1): if w.length() > 1 and w.left(1) == w.left(1).to_upper() and w.substr(1) != w.substr(1).to_upper(): title_case += 1   # a capitalised word (symbols and acronyms such as V, AC, N are fine)
 		ck.call(words.size() > 0 and words[0].left(1) == words[0].left(1).to_upper() and title_case == 0, "primer text %s: the title is in sentence case ('%s')" % [id, p.title])
-		ck.call(p.has("diagram") and not (p.diagram as Array).is_empty(), "primer text %s: it has a diagram" % id)
+		var pic: Array = PrimerCard.pic_of(str(id))
+		ck.call(not pic.is_empty(), "primer text %s: it has a picture" % id)
+		ck.call(PrimerDiagram.unlabelled(pic).is_empty(), "primer text %s: every element in the picture is labelled %s" % [id, str(PrimerDiagram.unlabelled(pic))])
+		ck.call(not str(p.steps[0]).contains("="), "primer text %s: no formula in the first step ('%s')" % [id, str(p.steps[0]).left(40)])
+		var last_pic := PrimerCard.demo_step(str(id)) if str(p.get("demo", "")) != "" else (p.steps as Array).size()
+		for st in range(1, mini(last_pic, (p.steps as Array).size())):
+			ck.call(str(PrimerDiagram.resolve(pic, st).prims) != str(PrimerDiagram.resolve(pic, st - 1).prims), "primer text %s: the picture changes at step %d" % [id, st + 1])
 	for job in PrimerData.JOBS: for id in PrimerData.JOBS[job]: ck.call(PrimerData.has(str(id)), "primer data: %s's primer %s exists" % [job, id])
+	# a formula's symbols are named in words first (in a sentence without "=", on this card or an earlier one in play order)
+	var named := {}
+	var sym := RegEx.create_from_string("(?<![A-Za-z])(V|I|R|P|Q|S|X|Z|E|f|H)(?![A-Za-z])")
+	for id in PrimerData.ordered(Jobs.chain(app) if app.b != null else PrimerData.JOBS.keys()):
+		var p: Dictionary = PrimerData.get_primer(str(id))
+		for s0 in p.get("steps", []):
+			var st := str(s0)
+			if st.contains("="):
+				for m in sym.search_all(st): ck.call(named.has(m.get_string(1)), "primer text %s: the symbol %s is named in words before its formula ('%s')" % [id, m.get_string(1), st.left(50)])
+			else:
+				for m in sym.search_all(st): named[m.get_string(1)] = true
