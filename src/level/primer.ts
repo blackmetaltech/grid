@@ -91,7 +91,7 @@ function acCircuit(qLoad: number, capVar: number): PrimerAc & { ok: boolean } {
   const base = { angleDeg: 0, capVar, qLoadVar: qLoad };
   if (!r.ok) return { ok: false, pW: 0, qLineVar: 0, sLineVA: 0, iA: 0, pfLine: 0, vLoadV: 0, lossW: 0, reason: r.error.key, ...base };
   const sSrc = r.S['src']!, sLoad = r.S['load']!, sLine = r.S['line']!;
-  const pIn = -sSrc.re, qIn = -sSrc.im, sIn = Math.hypot(pIn, qIn);
+  const pIn = -sSrc.re, qIn = -sSrc.im, sIn = dmath.hypot(pIn, qIn);
   return { ok: true, pW: sLoad.re, qLineVar: qIn, sLineVA: sIn, iA: abs(r.I['line']!), pfLine: sIn > 0 ? pIn / sIn : 1, vLoadV: abs(r.V['l']!), lossW: sLine.re, ...base };
 }
 
@@ -104,7 +104,7 @@ export function primerPhasor(angleDeg: number): PrimerAc {
 /** "capbank": a motor load (PRIMER_AC.loadW, motorQvar) with `steps` capacitor steps of capStepVar (rated at the source voltage) beside it. */
 export function primerCapbank(steps: number): PrimerAc {
   const r = acCircuit(PRIMER_AC.motorQvar, Math.max(0, steps) * PRIMER_AC.capStepVar);
-  return { ...r, angleDeg: (Math.atan2(PRIMER_AC.motorQvar, PRIMER_AC.loadW) * 180) / Math.PI };
+  return { ...r, angleDeg: (dmath.atan2(PRIMER_AC.motorQvar, PRIMER_AC.loadW) * 180) / Math.PI };
 }
 
 /** "tap": the street voltage at night and at peak with the transformer on tap step `tap` (ratio = nominal x (1 + tap x stepPct %)). */
@@ -141,7 +141,7 @@ export function primerInertia(hS: number): PrimerInertia {
 export function primerFault(zOhm: number): PrimerFault {
   const c = PRIMER_FAULT;
   const r = solveMna([
-    { kind: 'V', id: 'src', a: 'b', b: GROUND, e: cx((c.kv * 1000) / Math.sqrt(3)), z: cx(0, zOhm) },
+    { kind: 'V', id: 'src', a: 'b', b: GROUND, e: cx((c.kv * 1000) / dmath.sqrt(3)), z: cx(0, zOhm) },
     { kind: 'R', id: 'fault', a: 'b', b: GROUND, r: c.rFaultOhm },
   ], 2 * Math.PI * 50);
   if (!r.ok) return { ok: false, zOhm, faultKA: 0, breakerKA: c.breakerKA, tooBig: false, reason: r.error.key };

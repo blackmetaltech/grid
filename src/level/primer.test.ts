@@ -15,6 +15,7 @@ import { idmtTime } from '../sim/protection/relays';
 import { SC } from '../sim/ch7/data';
 import { MACHINE } from './ch2/machine';
 import { Engine } from '@core/kit';
+import { dmath } from '@core/numerics';
 import { GAME } from '../game';
 
 describe('primer demos', () => {
@@ -121,7 +122,7 @@ describe('primer demos, chapters 2-8', () => {
   it('fault: I = V / Z through MNA; halving Z doubles the fault current; the smallest Z is too much for the breaker', () => {
     for (const z of PRIMER_FAULT.zSourceOhm) {
       const a = primerFault(z), vph = (PRIMER_FAULT.kv * 1000) / Math.sqrt(3);
-      expect(a.ok).toBe(true); expect(a.faultKA * 1000).toBeCloseTo(vph / Math.hypot(z, PRIMER_FAULT.rFaultOhm), 3);
+      expect(a.ok).toBe(true); expect(a.faultKA * 1000).toBeCloseTo(vph / dmath.hypot(z, PRIMER_FAULT.rFaultOhm), 3);
     }
     expect(primerFault(0.4).faultKA / primerFault(0.8).faultKA).toBeCloseTo(2, 3);
     expect(primerFault(PRIMER_FAULT.zSourceOhm[0]).tooBig).toBe(true); expect(primerFault(PRIMER_FAULT.zSourceOhm[3]).tooBig).toBe(false);
