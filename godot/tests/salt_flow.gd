@@ -86,7 +86,13 @@ func _initialize() -> void:
 	T.check(tg2.ins_lines[0] == "Insulator: fog disc, %d mm creepage" % int(round(float(sp2.creepageMm))) and int(round(float(sp2.creepageMm))) == 430 and not bool(tg2.short), "tag after the fog disc: %s, not short" % tg2.ins_lines[0])
 	T.check(RouteTray.INS_MM[str(sp2.insulatorId)] == int(sp2.creepageMm), "the tray's label creepage is the engine's")
 	# ---- Retry keeps the insulators ----
-	tray.select_kit("insulator", "disc2"); sync.call()
+	# 1128c B37: the tray loses its level (a refresh with no terrain) and meets the job again with the player's line standing: the tile must still re-string it
+	# (the tray used to take the line for the district's, so the click highlighted the tile and changed nothing)
+	var spent_b := float(T.b.g.budget.spent)
+	tray.level = ""; sync.call()
+	T.check(tray.player_routes().size() == 1 and str(tray.player_routes()[0].branchId) == str(T.b.g.routes.back().branchId), "after the tray meets the job again the harbour line is still the player's, the district's L05 line is not")
+	var rs3 := tray.select_kit("insulator", "disc2"); sync.call()
+	T.check(int(rs3.get("restrung", 0)) == 1 and str(T.b.g.routes.back().request.insulatorId) == "disc2" and float(T.b.g.budget.spent) != spent_b, "the insulator tile re-strings the line after the tray lost its level (restrung %s, spent %.0f -> %.0f)" % [str(rs3.get("restrung")), spent_b, float(T.b.g.budget.spent)])
 	var design := ShiftReport.design_of(fake)
 	var br_a: Array = design.filter(func(a): return a[0] == "buildRoute")
 	T.check(br_a.size() == 2 and (br_a[1][1] as Array).size() == 9 and br_a[1][1][7] == "disc2" and br_a[1][1][8] == "fog1", "the design record replays both insulator ids: %s" % str(br_a[1][1].slice(7)))
@@ -96,6 +102,8 @@ func _initialize() -> void:
 	T.check(bad == 0 and T.b.g.routes.size() == 2 and str(T.b.g.routes.back().request.insulatorId) == "disc2" and str(T.b.g.routes.back().request.coastInsulatorId) == "fog1", "Retry rebuilds the line with its insulators and does not stack the district's own line again (refused %d)" % bad)
 	# ---- the naive pin line loses by salt flashover ----
 	T.level("L29"); sync.call()
+	tray.select_kit("family", "pcc-11"); tray.select_kit("conductor", "rabbit"); tray.select_kit("span", "90")   # the tray met the job again above: its kit is the default one
+	if float(tray.kit.kv) < 1.0: tray.step_kv(1)
 	tray.kit.insulator = "pin"; tray.kit.coast = "pin"
 	tray.activate(tray.item_index("survey")); tray.press_yard("B3")
 	for p in WP: tray.press_ground(p)

@@ -71,7 +71,6 @@ var focus := -1                     ## pad / keyboard focus
 var engaged := false
 var level := ""
 var preview := {}                   ## last routePreview result
-var _district: Array = []           ## branch ids of lines the job started with (L29: the district's L05 line); the kit never re-strings them
 var _note_of := {}                  ## {text, note}: the amber salt line of the chip that shows `text`
 var chip_text := ""
 var chip_dot := Color.TRANSPARENT   ## green / amber / red dot of the chip; transparent = none
@@ -118,8 +117,6 @@ func refresh() -> void:
 		_read_yards(w); kit.kv = kvs()[0] if not kvs().is_empty() else 0.42
 		var rs: Array = b.g.get("routes", [])
 		if not rs.is_empty(): kit.kv = float(rs[0].request.kv)   # a kept design (Retry): the cell shows the line's own voltage
-		_district = []
-		if ins_allowed(b) and int(b.g.get("tick", 0)) <= int(b.g.get("levelStart", 0)): for r in rs: _district.append(str(r.branchId))   # a fresh job: whatever stands already is the district's, not the player's
 		if ins_allowed(b):   # insulators are a kit part only where the level allows them (L05 keeps its 7 args)
 			kit.insulator = "pin"; kit.coast = "pin"
 			var pr := player_routes()
@@ -177,9 +174,12 @@ func _parts(action: String, fallback: Array) -> Array:
 		for a in pal.actions: if str(a.action) == action and not (a.parts as Array).is_empty(): return a.parts
 	return fallback
 
-## The lines the player laid: every route except the ones the job started with.
+## The lines the player laid: every route the player bought. The district's own line (L29's L05 line) was placed by the scenario and is in no `purchases` entry (the level's
+## setup clears them), so the kit never re-strings it. This reads the engine's state: the tray used to remember at the first refresh which lines stood, and when it lost its
+## level (a refresh with no terrain) and met the job again it took the player's own line for the district's, so a tile click changed nothing (1128c B37).
 func player_routes() -> Array:
-	return (b.g.get("routes", []) as Array).filter(func(r): return not _district.has(str(r.branchId)))
+	var pur = b.g.get("purchases", {})
+	return (b.g.get("routes", []) as Array).filter(func(r): return pur is Dictionary and pur.has(str(r.branchId)))
 
 ## Does the running level let the player choose insulators? The palette lists them when the engine exposes `buildRoute.insulator`; until then the level's fog rule says so.
 static func ins_allowed(bridge) -> bool:
