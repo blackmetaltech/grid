@@ -1394,7 +1394,7 @@ func _build_plant(u: Dictionary) -> void:
 				var g := Gradient.new(); g.set_color(0, Color(0.8, 0.82, 0.86, 0.6)); g.set_color(1, Color(0.8, 0.82, 0.86, 0.0)); var gt := GradientTexture1D.new(); gt.gradient = g; sm2.color_ramp = gt
 				win.add_child(steam)   # the steam stops with the unit
 		var heap := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 3.0; hc.bottom_radius = 36.0; hc.height = 20.0; hc.radial_segments = 24; heap.mesh = hc   # 1128c: a pile, not a flat black disc on the new yard
-		var coal := StandardMaterial3D.new(); coal.albedo_color = Color(0.16, 0.15, 0.15); coal.roughness = 0.85; coal.metallic = 0.15; heap.material_override = coal; heap.position = Vector3(-40, 10, -75); n.add_child(heap)
+		var coal := Assets3D.pbr("gravel", Color(0.30, 0.29, 0.29), 0.9); coal.uv1_triplanar = true; coal.uv1_scale = Vector3.ONE * 0.15; heap.material_override = coal   # 11-29 (C28): a lumpy dark-grey pile; the flat near-black read as a hole in the yard at night; heap.position = Vector3(-40, 10, -75); n.add_child(heap)
 	else:
 		for k in 2:   # heat-recovery boilers and their stacks
 			var hr := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(18, 30, 26); hr.mesh = hb; hr.material_override = clad; hr.position = Vector3(hall_l * 0.5 + 14.0, 15, -18.0 + 36.0 * k); n.add_child(hr)

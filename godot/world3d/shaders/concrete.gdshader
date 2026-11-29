@@ -44,8 +44,11 @@ void fragment() {
 	c *= 1.0 - 0.28 * rain;
 	c *= 1.0 - 0.06 * smoothstep(0.9, 1.0, fract(ly / 1.5));
 	if (ly < inlet_h) {   // the air inlet: a dark ring behind diagonal columns
-		float col = abs(fract(u / 4.0 + ly / 9.0 * 0.5) - 0.5) < 0.09 || abs(fract(u / 4.0 - ly / 9.0 * 0.5) - 0.5) < 0.09 ? 1.0 : 0.0;
-		c = mix(vec3(0.03, 0.03, 0.035), c * 0.8, col);
+		// 11-29 (art review: the foot read as white teeth on black): soft-edged columns a shade darker than the shell, the inside a dim grey (the far wall and the steam, not a void)
+		float d1 = abs(fract(u / 4.0 + ly / 9.0 * 0.5) - 0.5); float d2 = abs(fract(u / 4.0 - ly / 9.0 * 0.5) - 0.5);
+		float aa = max(fwidth(u / 4.0), 0.01);
+		float col = max(1.0 - smoothstep(0.09 - aa, 0.09 + aa, d1), 1.0 - smoothstep(0.09 - aa, 0.09 + aa, d2));
+		c = mix(c * 0.22 + vec3(0.02), c * 0.62, col);
 	}
 	c *= 0.85;
 	ALBEDO = c;
