@@ -213,9 +213,10 @@ class CueBox extends Control:
 	func strip() -> float: return float(GridTheme.fs(15)) + 14.0
 	func _paint() -> void:
 		if not _more: return
-		var sz := ov.size; var h := 26.0 + strip(); var y0 := sz.y - h
-		ov.draw_rect(Rect2(Vector2(0, sz.y - strip()), Vector2(sz.x, strip())), Color(fade_col, 1.0))
-		ov.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(sz.x, y0), Vector2(sz.x, sz.y), Vector2(0, sz.y)]), PackedColorArray([Color(fade_col, 0.0), Color(fade_col, 0.0), Color(fade_col, 1.0), Color(fade_col, 1.0)]))
+		var solid := strip() + 8.0   # sweep 8 (jobs list): a row caught under a 26 px fade read as clipped ("Chapter 2" header half cut); a solid band and a longer fade
+		var sz := ov.size; var h := 56.0 + solid; var y0 := sz.y - h
+		ov.draw_rect(Rect2(Vector2(0, sz.y - solid), Vector2(sz.x, solid)), Color(fade_col, 1.0))
+		ov.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(sz.x, y0), Vector2(sz.x, sz.y - solid), Vector2(0, sz.y - solid)]), PackedColorArray([Color(fade_col, 0.0), Color(fade_col, 0.0), Color(fade_col, 1.0), Color(fade_col, 1.0)]))
 		var f := GridTheme.font("mono"); var fs := GridTheme.fs(15); var txt := TranslationServer.translate("UI_MORE")
 		var ts := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		var cx := sz.x * 0.5; var by := sz.y - 8.0
