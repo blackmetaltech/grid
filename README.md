@@ -1,31 +1,35 @@
 # ⚡ GRID — build a power grid, keep the lights on
 
-**[Site](https://grid.blackmetal.tech)** · **[Wiki](https://grid.blackmetal.tech/wiki/)** · **[Releases](https://github.com/blackmetaltech/grid/releases)** · **[Changelog](CHANGELOG.md)** · **[Critique](docs/CRITIQUE-1.18.md)** · **[Issues](https://github.com/blackmetaltech/grid/issues)**
+**[Site](https://grid.blackmetal.tech)** · **[Wiki](https://grid.blackmetal.tech/wiki/)** · **[Releases](https://github.com/blackmetaltech/grid/releases)** · **[Changelog](CHANGELOG.md)** · **[Critique](docs/CRITIQUE-1.19.md)** · **[Issues](https://github.com/blackmetaltech/grid/issues)**
 
 **Build a power grid one job at a time. Then run the day and watch it hold, or fail.** Demand climbs at dusk. A storm opens a line. Towns go dark street by street, because the windows are lit by your own power flow.
 
 The game runs in **Godot 4.7**. Every rule runs in a **deterministic TypeScript engine**: an AC load flow, the swing equation, harmonics, relay curves. The same inputs always give the same day.
 
-> **Alpha, 1.18.** The whole campaign, eight chapters and a finale, is playable and has been played to a win at every chapter. **The title, chapter 1, chapter 2's map jobs, chapter 3 and the finale are drawn in the new 3D look.** The prologue, the benches and the other chapters keep the classic 2D look for now; their job cards say "Classic". The Career uses the glass panels of the new look.
+> **Alpha, 1.19.** The whole campaign, a prologue, 36 jobs in eight chapters and a finale, is playable. **Every job is now drawn in the 3D look.** The art is not finished: an art review of all 37 jobs gives 5.0 out of 10 on average, and the aim is 7 for every job.
 
-![The finale in the new look: a town at street level at dusk](docs/readme/new115/street.jpg)
+![The island hamlet lit after the first cable, with the lighthouse on the point](docs/readme/new119/hero.jpg)
 
-### What's new in 1.18: the island has a shape, and chapter 2 goes 3D
+### What's new in 1.19: every job in 3D, night, idea cards
 
-| The title: dunes, a headland under the lighthouse, a jetty and homes with porches | Chapter 1 at night: the hut, the cable and the lit hamlet under the moon |
+| WO-10: a street at dusk, the neutral glowing with its current | WO-17: a town and its substation by day |
 |---|---|
-| ![title](docs/readme/new118/title.jpg) | ![chapter 1](docs/readme/new118/l01.jpg) |
-| **Chapter 2: The River Line on the Mainland, with farms and a bridge** | **The finale opens on the harbour and Saltmarsh Island, and starts in about 4 s** |
-| ![chapter 2](docs/readme/new118/l05.jpg) | ![finale](docs/readme/new118/finale.jpg) |
+| ![street](docs/readme/new119/street.jpg) | ![province by day](docs/readme/new119/province-day.jpg) |
+| **WO-19: after a unit trips, the report goes to the plant** | **WO-23: the breaker that did not open** |
+| ![steam report](docs/readme/new119/steam-report.jpg) | ![breaker report](docs/readme/new119/breaker-report.jpg) |
+| **An idea card with a live demo** | **WO-06: the Town Line** |
+| ![idea card](docs/readme/new119/primer.jpg) | ![town line](docs/readme/new119/townline.jpg) |
 
-![The first cable is laid and the hamlet lights up at the voltage it gets](docs/readme/new118/lights.gif)
+![The camera turns round the island hamlet at night](docs/readme/new119/orbit.gif)
+![A cable card: the length slider moves and the lamp dims](docs/readme/new119/primer.gif)
+![A failed run: the shift is over and the report opens on the plant](docs/readme/new119/report.gif)
 
-- The island has relief, rocks, surf, paths, a jetty and boats. The water shows the land and the lamps.
-- Towns grow streets along their roads and rivers. The pale halo round towns is gone.
-- Chapter 2's map jobs, The River Line and Salt Wind, are in 3D. Wood and concrete poles, no lattice towers at 11 kV.
-- The finale loads in about 4 s (was 14 to 22 s). A banner says the report is coming.
-- The pad's Back button changes the speed. The frequency dial holds a trip's dip in red.
-- Four new sounds: a breaker closing, a town coming on, a trip and a blackout. They are made in code. No human has listened to them yet.
+- All 37 jobs are 3D places with CC0 models, PBR ground and HDRI skies. Night has its own palette.
+- Failure reports go to what failed and show it.
+- New places: the mill, the waterworks, a PV farm, dressed plant yards.
+- 52 idea cards, basics first, most with a live demo. They are in the Codex.
+- One camera rule: wheel zooms, left-drag moves, right-drag turns.
+- The coach no longer gives answers away. `make run SAVE=fresh` plays from the beginning on a separate save.
 
 ### 1.17: the game opens on a dark bay, and chapter 1 is in 3D
 
@@ -82,9 +86,9 @@ Older releases: see the [CHANGELOG](CHANGELOG.md).
 
 *Recorded in the game.*
 
-## Classic look (the prologue, chapters 2 and 4 to 8, and the Career)
+## Classic look (older screenshots)
 
-These chapters still use the 2D look.
+The 2D look is still there (`make run CLASSIC=1`). These screenshots are from older builds.
 
 
 | The work order | The river line (chapter 2) |
@@ -120,7 +124,7 @@ An Android debug APK can be built locally with `core/qa/buildapk.sh`.
 Needs **Node.js 18+**, **pnpm** and **Godot 4.7**.
 
 ```sh
-git clone --recursive <this repo>        # core/ is the cobanana-core submodule (not public yet)
+git clone --recursive <this repo>        # core/ is a private submodule (not public yet)
 pnpm install
 pnpm bridge                              # builds the engine sidecar → godot/sidecar/bridge.mjs
 godot --headless --path godot --import   # once, and after adding class_name scripts
@@ -156,18 +160,22 @@ godot/                   Godot 4.7 front end (GDScript)
   ui/                    trays, work order, shift report, radio, dials, chapter panels (ch2-ch8, chf = the finale), career/ (Career screens)
   tests/                 flow and truth tests run by scripts/test-godot.mjs
   sidecar/bridge.mjs     the built engine (pnpm bridge)
-core/                    cobanana-core (submodule): engine kit, Godot app shell, QA harness, CI and packaging
+core/                    private submodule: engine kit, Godot app shell, QA harness, CI and packaging
 ```
 
 ## Status
 
-1.14. **1528 engine tests in 71 files** and **26 Godot steps** (25 flow and truth tests plus the UI smoke, paper flow and Career flow) pass on every tag. Wall-clock perf budgets are re-run alone when the machine is loaded. Every clock time and quantity a level's text quotes is checked against the engine by a test.
+1.19. **1702 tests in 78 files** and **41 Godot steps** (flow and truth tests, the UI smoke and the text audit) pass locally before every tag. Wall-clock perf budgets are re-run alone when the machine is loaded. Every clock time and quantity a level's text quotes is checked against the engine by a test.
 
 - Played on desktop Linux only. The gamepad pass used scripted pad events in the game window at 1280×800, not a physical pad; no one has played it on a phone; the phone layout was checked on a desktop window at 2424×1080. On the phone layout chapter 8's study screens pan (drag or wheel) to clear the coach card.
 - The Windows build is produced but not played on Windows. The macOS build (from 1.18.0) passes a headless smoke run on a Mac build server but no one has opened it on a Mac.
 - Sound: four synthesised tracks and a cue per interaction, measured (loudness, clipping, structure) but not yet listened to by a person.
-- Building from source needs the cobanana-core submodule, which is not public yet.
-- The weekly board needs a cobanana-scores host. None is public yet, so it has only been tested against a local development server.
+- Building from source needs the private core submodule, which is not public yet.
+- The weekly board needs a scores host. None is public yet, so it has only been tested against a local development server.
 - Not yet in the game: substation bus schemes, earth faults, multi-machine stability, a week of unit commitment.
 
-See [docs/CRITIQUE-1.18.md](docs/CRITIQUE-1.18.md) for the harsh version.
+See [docs/CRITIQUE-1.19.md](docs/CRITIQUE-1.18.md) for the harsh version.
+
+## Credits
+
+Models, ground textures and skies are CC0: Kenney (City Kits, Blocky Characters, Car Kit), Quaternius (Stylized Nature), Poly Haven (textures, props, HDRI skies) and ambientCG (textures). Fonts are IBM Plex and Big Shoulders Display (SIL Open Font License, texts in `godot/ui/fonts/`). Every file with its source, author and licence is listed in [docs/ASSETS.md](docs/ASSETS.md).
