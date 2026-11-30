@@ -12,6 +12,7 @@ static func toggle(app: CbApp) -> bool:
 	GridUi.load_strings()
 	app.get_viewport().gui_release_focus()
 	var compact := PaperKit.compact(app)   # landscape phone: the card must fit the safe area, so the entries sit in two columns under a small title
+	PaperKit.glass = GridTheme.look2   # 11-28 audit: the pause card was cream paper over the 3D scene (the old look)
 	var d := PaperKit.sheet(app, "menu", 640.0 if compact else 440.0, 0.0, 0.6, 16.0 if compact else 28.0)
 	app.menu_ui = d.host
 	var vb: VBoxContainer = d.vb; vb.add_theme_constant_override("separation", 6 if compact else 10)
@@ -24,7 +25,9 @@ static func toggle(app: CbApp) -> bool:
 	if in_level: entries.append(["PAUSE_WO", false, func(): app.menus.close_menu(); WorkOrder.open(app)])
 	entries.append(["PAUSE_SETTINGS", false, func(): app.menus.close_menu(); app.open_settings()])
 	entries.append(["PAUSE_JOBS", false, func(): app.menus.close_menu(); Jobs.open(app)])
+	entries.append(["PAUSE_CODEX", false, func(): app.menus.close_menu(); PrimerCodex.open(app)])
 	entries.append(["PAUSE_TITLE_BTN", false, func(): app.menus.close_menu(); app.to_title()])
+	if OS.has_feature("pc") and not OS.has_feature("web"): entries.append(["PAUSE_SAVE_QUIT", false, func(): app.quit_game()])   # 11-28b (B30): only Ctrl+Q did it; a new player never found it
 	var holder: Container = vb
 	if compact:
 		var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 10); gr.add_theme_constant_override("v_separation", 6); gr.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.add_child(gr); holder = gr
@@ -42,6 +45,7 @@ static func toggle(app: CbApp) -> bool:
 	app.audio.play("open")
 	(d.host as PaperHost).primary = first
 	app.focus_dialog()
+	PaperKit.glass = false
 	return true
 
 static func _restart(app: CbApp) -> void:

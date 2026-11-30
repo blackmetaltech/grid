@@ -218,11 +218,12 @@ describe('the island on the map, determinism, lesson numbers', () => {
     const early = play(spec.reference); expect((early.engine.q('levelInfo') as any).lesson).toMatch(/The test comes at 21:00, when the cable is cut/);
     for (const [acts, id] of [[spec.reference, 'ref'], [spec.lesson, 'lesson']] as const) {
       const e = run(play(acts)); const li = (e.engine.q('levelInfo') as any).lesson as string;
-      const m = li.match(/Your (\d+) mm² cable runs ([\d.]+) km under the sea at \$([\d,]+) per km, ([\d.]+) times the \$([\d,]+) per km of the overhead line.*Q = V² × ω × C × ℓ = ([\d.]+) kvar at (\d+) kV \(about ([\d.]+) A/)!;
+      const m = li.match(/Your (\d+) mm² cable runs ([\d.]+) km under the sea at \$([\d,]+) per km, ([\d.]+) times the \$([\d,]+) per km of the overhead line.*at (\d+) kV about ([\d.]+) A flows in the cable with nothing switched on/)!;
       expect(m, id).not.toBeNull();
       const mm2 = Number(m[1]), c = SUBMARINE_CABLES.find((x) => x.mm2 === mm2)!, perKm = Number(m[3].replace(/,/g, '')), over = Number(m[5].replace(/,/g, ''));
-      near(Number(m[6]), (Number(m[7]) * 1000) ** 2 * 2 * Math.PI * 50 * c.cUfKm * 1e-6 * Number(m[2]) / 1000, 2e-3);
-      near(Number(m[8]), Number(m[6]) / (Math.sqrt(3) * Number(m[7])), 0.02);
+      // the charging current recomputed from the cable's capacitance (Q = V² × ω × C × ℓ, I = Q ÷ (√3 · V)); the lesson no longer prints Q in kvar before the reactive power card (terms-before-cards)
+      const qKvar = (Number(m[6]) * 1000) ** 2 * 2 * Math.PI * 50 * c.cUfKm * 1e-6 * Number(m[2]) / 1000;
+      near(Number(m[7]), qKvar / (Math.sqrt(3) * Number(m[6])), 0.02);
       near(Number(m[4]), perKm / over, 0.02); expect(perKm / over).toBeGreaterThan(5); expect(perKm / over).toBeLessThan(10);   // the design's rule: 6-10 x an overhead line (this district's wood and concrete line comes out near 5-6)
       const b = li.match(/(\d+) kWh drawn from the cells by 23:00, of (\d+) kWh installed.*?(\d+) % of the window was left\). The inverter is (\d+) kW against a peak of (\d+) kW/)!;
       expect(b, id).not.toBeNull();

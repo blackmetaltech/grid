@@ -10,6 +10,7 @@ const M := 14.0
 const PANEL_H := 138.0
 const SLOWMO := 25.0           ## the rotor is drawn this many times slower than the shaft turns (500 rpm is 8 turns a second)
 const SCOPE_MS := 40.0         ## the scope's horizontal span
+const NEUTRAL := Color("#C9D2E3")   ## the trace and the voltage cells before the prediction: green on target gave the answer away
 
 var app: CbApp
 var q: Dictionary = {}         ## the engine's ch2Bench
@@ -24,6 +25,10 @@ var predict_msg := ""
 var _t := 0.0
 var _level := ""
 var _hover := ""
+var pad_row := 0               ## the pad ring: a row of the panel (a knob, the ratio chips, the kVA chips, the prediction box) ...
+var pad_col := 0               ## ... and a chip in that row
+var pad_held := true           ## the panel has the pad (B hands it to the shell, so the D-pad reaches the radio's why?, the log and the menu)
+var _dpad_shell := false       ## a D-pad press went to the shell this frame from outside the panel: if it lands on the panel, the panel takes the ring back
 
 static func T(key: String) -> String: return TranslationServer.translate(key)
 
@@ -32,12 +37,32 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	predict_edit = LineEdit.new(); predict_edit.placeholder_text = "0"; predict_edit.custom_minimum_size = Vector2(80, 30); predict_edit.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	predict_edit.text_submitted.connect(func(_s): _on_predict()); predict_edit.visible = false; add_child(predict_edit)
+	predict_edit.focus_mode = Control.FOCUS_CLICK   # a click types in it; the pad never parks there (a focused box ate left / right for its cursor), A on the panel opens the number pad
 	predict_btn = Button.new(); predict_btn.pressed.connect(_on_predict); predict_btn.visible = false; add_child(predict_btn)
+	_focus_look()
 	GridUi.load_strings(); TrayStrings.load_strings()
 	predict_btn.text = T("C2_PREDICT_BTN")
 
+## The core pad node takes the D-pad for the shell's focus, which never reaches these drawn knobs: a relay after it on the app hands D-pad and A to the panel first.
+func _ready() -> void:
+	if app == null: return
+	var rl := PadRelay.new(); rl.bench = self; rl.name = "Ch2PadRelay"
+	app.add_child.call_deferred(rl)
+
 func _locked() -> bool:
 	return app == null or app.speed > 0 or str(app.b.g.get("status", "playing")) != "playing"
+
+## The 3D bench (world3d/bench3d.gd) is showing: the place is drawn in 3D and this stage keeps only its instruments and the panel, in glass.
+func _look3() -> bool:
+	var w = app.get("grid_world") if app != null else null
+	return w != null and w.look3d != null and w.look3d.visible and w.look3d is Bench3D
+
+## In 3D only the panel (and a price tag hung above a narrow panel) takes the mouse; drags on the stage reach the world and turn the camera.
+func _has_point(p: Vector2) -> bool:
+	if not _look3(): return Rect2(Vector2.ZERO, size).has_point(p)
+	var r := panel.grow(4.0)
+	if _tag_above(): r = r.grow_side(SIDE_TOP, 72.0)
+	return r.has_point(p)
 
 # ---- state ------------------------------------------------------------------------------------------------------------------------
 func refresh() -> void:
@@ -48,8 +73,9 @@ func refresh() -> void:
 	q = r; kind = str(r.kind); visible = true
 	var li = app.b.q("levelInfo")
 	var id: String = str(li.id) if li is Dictionary and li.get("active", false) else ""
-	if id != _level: _level = id; predict_msg = ""; predict_edit.text = ""
-	predict_edit.editable = not _locked(); predict_btn.disabled = _locked()
+	if id != _level: _level = id; predict_msg = ""; predict_edit.text = ""; pad_row = 0; pad_col = -1; pad_held = true; _focus_look()   # a new job: the ring starts on the first row
+	predict_edit.editable = not _locked() and not predicted_this(); predict_btn.disabled = _locked()   # 1.19: one prediction per design
+	predict_btn.modulate = Color(1, 1, 1, 0.45) if predicted_this() else Color.WHITE   # dimmed, not disabled: a disabled button is no focus target and the core pad moved its focus to why?
 	layout(); queue_redraw()
 
 func layout() -> void:
@@ -80,10 +106,14 @@ func layout() -> void:
 
 func _narrow() -> bool: return panel.size.x < 540.0
 
+## The price tag hangs above the panel: on a narrow panel, and in 3D on any panel under 760 px (the 3D world has room above it; the predict row needs its width).
+func _tag_above() -> bool: return _narrow() or (_look3() and panel.size.x < 760.0)
+
 func _place_predict(row: Rect2) -> void:
 	predict_edit.visible = true; predict_btn.visible = true
 	var bw := 90.0
-	var tag_room := 0.0 if _narrow() else 186.0   # a narrow panel hangs the price tag above itself and gives the row to the prediction
+	var tag_room := 0.0 if _tag_above() else 186.0
+	if _look3() and not _tag_above(): tag_room = minf(_tag_w() + 22.0, row.size.x * 0.4)   # 3D: the tag grows with an over-budget figure; the row steps clear of it (never more than 40 % of the row)   # a narrow panel hangs the price tag above itself and gives the row to the prediction
 	predict_btn.position = row.position + Vector2(row.size.x - bw - tag_room, 4.0); predict_btn.size = Vector2(bw, 30.0)
 	predict_edit.position = predict_btn.position - Vector2(88.0, 0.0); predict_edit.size = Vector2(80.0, 30.0)
 
@@ -128,7 +158,7 @@ func _spec(id: String) -> Dictionary:
 	match id:
 		"poles": return {"act": "setPoles", "min": float(rg.poles.min), "max": float(rg.poles.max), "step": 2.0, "log": false}
 		"turns": return {"act": "setTurns", "min": float(rg.turns.min), "max": float(rg.turns.max), "step": 1.0, "log": true}
-		"field": return {"act": "setField", "min": float(rg.fieldT.min), "max": float(rg.fieldT.max), "step": 0.01, "log": false}
+		"field": return {"act": "setField", "min": float(rg.fieldT.min), "max": float(rg.fieldT.max), "step": 0.01, "nudge": 0.05, "log": false}   # a press is 0.05 T (0.01 took 18 presses); the slider keeps 0.01
 		_: return {"act": "setArea", "min": float(rg.areaM2.min), "max": float(rg.areaM2.max), "step": 0.005, "log": false}
 
 func _value(id: String) -> float:
@@ -166,7 +196,7 @@ func _knob_drag(h: Dictionary, p: Vector2) -> void:
 	if not is_equal_approx(v, _value(id)): _queue(str(_spec(id).act), v if id in ["field", "area"] else int(v))
 
 func _nudge(id: String, dir: int) -> void:
-	var s := _spec(id); var v := clampf(_value(id) + float(s.step) * dir, float(s.min), float(s.max))
+	var s := _spec(id); var v := clampf(_value(id) + float(s.get("nudge", s.step)) * dir, float(s.min), float(s.max))
 	v = snappedf(v, float(s.step) if float(s.step) >= 1.0 else 0.001)
 	_send(str(s.act), v if id in ["field", "area"] else int(v))
 
@@ -175,6 +205,10 @@ func _queue(act: String, arg) -> void: pending[act] = arg
 func _process(dt: float) -> void:
 	if not visible: return
 	_t += dt
+	var l3 := _look3()
+	if l3 != _was3: _was3 = l3; layout()   # the 3D bench came up (or went) after this level's first layout: the predict row and the tag move
+	if not pad_held and _dpad_shell and _on_panel_focus(): pad_held = true; _focus_look(); queue_redraw()   # the shell's D-pad walked back onto the panel
+	_dpad_shell = false
 	for act in pending.keys():   # one action per knob per frame, whatever the drag sent
 		var arg = pending[act]; _send(String(act), arg)
 	pending.clear()
@@ -189,12 +223,126 @@ func _send(act: String, arg) -> void:
 func _on_predict() -> void:
 	var txt := predict_edit.text.strip_edges().replace(",", ".")
 	if txt == "" or not txt.is_valid_float(): predict_msg = T("C2_PREDICT_BAD"); queue_redraw(); return
+	if predicted_this(): app.toast(T("C2_PREDICT_DONE"), "warn"); app.sfx("bad"); return   # the engine refuses it too; say it here without a round trip
 	var unit := "V" if kind == "machine" else "kW"
 	var r: Dictionary = app.b.act("predict", [str(q.predictId), float(txt), unit])
 	predict_msg = ""
 	if r.get("ok", false): app.sfx("click")
 	else: app.sfx("bad"); app.toast(str(r.get("message", "")), "bad")
-	predict_edit.release_focus(); app.game_on_changed()
+	predict_edit.release_focus(); predict_edit.release_focus.call_deferred(); app.game_on_changed()   # deferred too: the number pad hands the focus back after it submits
+
+# ---- pad --------------------------------------------------------------------------------------------------------------------------
+## The rows the ring walks: L04 one knob a row (left / right nudge it), L06 the ratio chips, the kVA chips; last the prediction box.
+func _pad_rows() -> Array:
+	var rows: Array = []
+	if kind == "machine":
+		for h in hits: if str(h.kind) == "knob": rows.append([h])
+	elif kind == "town":
+		for id in ["ratio", "kva"]: rows.append(hits.filter(func(h): return str(h.id) == id))
+	if predict_edit.visible: rows.append([{"kind": "predict", "id": "predict", "rect": Rect2(predict_edit.position, Vector2(predict_btn.position.x + predict_btn.size.x - predict_edit.position.x, predict_btn.size.y))}])
+	return rows.filter(func(r): return not (r as Array).is_empty())
+
+## The chip of a row that is chosen now (the ring lands there coming from another row).
+func _chosen_col(row: Array) -> int:
+	for i in row.size():
+		var h: Dictionary = row[i]
+		if str(h.kind) == "chip" and int(h.arg) == int(q.town.ratio if str(h.id) == "ratio" else q.town.kva): return i
+	return 0
+
+## The stop under the ring ({} when there is none).
+func pad_stop() -> Dictionary:
+	var rows := _pad_rows()
+	if rows.is_empty(): return {}
+	pad_row = clampi(pad_row, 0, rows.size() - 1)
+	var row: Array = rows[pad_row]
+	if pad_col < 0 or pad_col >= row.size(): pad_col = _chosen_col(row)
+	return row[pad_col]
+
+func numpad_host() -> Node: return app.root if app != null and app.get("root") != null else self
+
+## The panel has the pad unless a dialog, the number pad, the drawer or another tray is up.
+func pad_free() -> bool:
+	if not visible or kind == "" or app == null or app.modal() != null or app.world_cover() > 0.0: return false
+	if numpad_host().get_node_or_null("Numpad") != null: return false
+	var ch = app.get("chrome")
+	if ch != null:
+		for t in [ch.get("tray"), ch.get("rtray"), ch.get("gtray")]: if t != null and (t as Control).visible: return false
+	return true
+
+## A pad button press, from the relay (or a test). True when the panel used it.
+func pad_input(e: InputEvent) -> bool:
+	if not (e is InputEventJoypadButton) or not e.pressed or not pad_free(): return false
+	var idx := (e as InputEventJoypadButton).button_index
+	if not pad_held:   # the shell has the pad: A on the panel's own box or button takes the ring back; a D-pad press may land there (checked next frame)
+		if idx == JOY_BUTTON_A and _on_panel_focus(): pad_held = true; _focus_look(); queue_redraw(); return true
+		if idx in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]: _dpad_shell = not _on_panel_focus()   # from Predict (where B leaves it) the press walks away
+		return false
+	if idx == JOY_BUTTON_B: pad_held = false; _dpad_shell = false; _focus_look(); queue_redraw(); return true   # hand the pad to the shell
+	return pad_button(idx)
+
+## The shell's focus sits on the panel's own prediction box or button.
+func _on_panel_focus() -> bool:
+	if not is_inside_tree(): return false
+	var fo := get_viewport().gui_get_focus_owner()
+	return fo != null and (fo == predict_btn or fo == predict_edit)
+
+## While the panel holds the pad, Predict's focus outline is blank (the core pad parks its focus there and the outline read as a second ring);
+## once B hands the pad back it is the shell's focus again and shows.
+func _focus_look() -> void:
+	if pad_held: predict_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	else: predict_btn.remove_theme_stylebox_override("focus")
+
+func pad_button(idx: int) -> bool:
+	var st := pad_stop()
+	if st.is_empty(): return false
+	var rows := _pad_rows()
+	match idx:
+		JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN:   # rows; the ring stays inside the panel at either end
+			var nr := clampi(pad_row + (-1 if idx == JOY_BUTTON_DPAD_UP else 1), 0, rows.size() - 1)
+			if nr != pad_row: pad_row = nr; pad_col = _chosen_col(rows[nr])
+			queue_redraw(); return true
+		JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+			var d := -1 if idx == JOY_BUTTON_DPAD_LEFT else 1
+			match str(st.kind):
+				"knob":   # the same as the − / + steps
+					if _locked(): app.toast(T("C2_LOCKED"), "warn"); app.sfx("bad")
+					else: _nudge(str(st.id), d)
+				"chip": pad_col = clampi(pad_col + d, 0, (rows[pad_row] as Array).size() - 1)
+			queue_redraw(); return true
+		JOY_BUTTON_A:
+			match str(st.kind):
+				"chip":
+					if _locked(): app.toast(T("C2_LOCKED"), "warn"); app.sfx("bad")
+					else: _send("setLineRatio" if str(st.id) == "ratio" else "setTransformerKva", st.arg)
+				"predict":
+					if predicted_this(): app.toast(T("C2_PREDICT_DONE"), "warn"); app.sfx("bad")
+					elif not predict_edit.editable: app.toast(T("C2_LOCKED"), "warn"); app.sfx("bad")
+					else: predict_edit.grab_focus(); GridNumpad.open_for(predict_edit, numpad_host())
+			queue_redraw(); return true
+	return false
+
+## Heard before the core pad (it is added to the app after it): D-pad and A go to the panel while it has the pad.
+class PadRelay extends Node:
+	var bench: Ch2Bench
+	func _input(e: InputEvent) -> void:
+		if CbPad.enabled and is_instance_valid(bench) and bench.pad_input(e): get_viewport().set_input_as_handled()
+
+# ---- the prediction's answer stays hidden until it is made ---------------------------------------------------------------------------
+## L04 asks for the winding's peak e0 (the rms is e0 ÷ √2), L06 for the loss at 4 kV (the kW, the % and the line current lead straight to it).
+func hide_answer() -> bool: return not q.is_empty() and not predicted_this()
+
+## The engine holds a prediction for the design that is built now (DECISIONS 29: a new design asks for a new one).
+func predicted_this() -> bool: return not q.is_empty() and bool(q.get("predictedThis", q.get("prediction") != null))
+
+## The scope trace: green / amber / red against the band, one neutral colour until the prediction is made.
+func trace_colour() -> Color:
+	if hide_answer(): return NEUTRAL
+	return GridTheme.GOOD if bool(q.ok) else (GridTheme.WARN if (bool(q.vOk) or bool(q.fOk)) else GridTheme.BAD)
+
+## A voltage value's colour (rms, peak): in band or not, neutral until the prediction is made.
+func value_colour(ok: bool) -> Color: return NEUTRAL if hide_answer() else _good(ok)
+
+func shown(x: float, d: int) -> String: return "?" if hide_answer() else _f(x, d)
 
 # ---- drawing helpers --------------------------------------------------------------------------------------------------------------
 func _text(font: Font, fsz: int, at: Vector2, s: String, col: Color, w := -1.0, align := 0) -> void:
@@ -203,12 +351,22 @@ func _text(font: Font, fsz: int, at: Vector2, s: String, col: Color, w := -1.0, 
 	if w > 0.0: x = at.x + (w - tw) * (0.5 if align == 1 else 1.0 if align == 2 else 0.0)
 	GridText.ds(self, font, Vector2(x, at.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, f, col)
 
+## The right edge of the free stage: the screen, less the drawer when one is open.
+func _right() -> float: return size.x - (app.world_cover() if app != null else 0.0)
+
 func _money(x: float) -> String: return CbRegion.money(x, false, 0)
 func _f(x: float, d: int) -> String: return String.num(x, d)
 func _good(ok: bool) -> Color: return GridTheme.GOOD if ok else GridTheme.BAD
 
 func _draw() -> void:
 	if not visible or q.is_empty(): return
+	if _look3():
+		_chips.clear()
+		if _tag_above(): _chips.append(Rect2(Vector2(panel.end.x - 240.0, panel.position.y - 80.0), Vector2(240.0, 80.0)))   # the hanging price tag
+		if kind == "machine": _draw_machine3()
+		elif kind == "town": _draw_town3()
+		_draw_panel()
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), GridTheme.NIGHT, true)   # an opaque stage: the island the world draws underneath is not this level's place
 	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(0, size.y)]), PackedColorArray([Color("#0E1432"), Color("#0E1432"), Color("#2A3768"), Color("#2A3768")]))
 	for i in 38: # stars
@@ -243,9 +401,9 @@ func _draw_waterfall(at: Vector2, hh: float) -> void:
 	draw_rect(Rect2(cut + Vector2(-4, hh), Vector2(54, 10)), Color("#4A8FD0", 0.8))   # the pool, the Francis runner's penstock leads on to the machine
 	draw_line(cut + Vector2(40, hh + 4), Vector2(cut.x + 70.0, cut.y + hh - 20.0), Color("#6C7A8C"), 8.0)
 
-func _draw_scope(r: Rect2) -> void:
+func _draw_scope(r: Rect2, boxed := true) -> void:
 	var mono := GridTheme.font("mono"); var semi := GridTheme.font("semi")
-	draw_style_box(GridTheme.ink_sb(0.82, 10, 0.0), r)
+	if boxed: draw_style_box(GridTheme.ink_sb(0.82, 10, 0.0), r)
 	draw_rect(r.grow(-6.0), Color(GridTheme.LIVE, 0.05), true)
 	var mid := r.position.y + r.size.y * 0.5; var scale := (r.size.y * 0.5 - 12.0) / 400.0   # px per volt, ±400 V full scale
 	for k in [-300, -200, -100, 0, 100, 200, 300]: draw_line(Vector2(r.position.x + 8, mid - k * scale), Vector2(r.end.x - 8, mid - k * scale), Color(GridTheme.LIVE, 0.14 if k != 0 else 0.3), 1.0)
@@ -254,7 +412,7 @@ func _draw_scope(r: Rect2) -> void:
 	var pk := float(q.vPeakTargetV); var tol := float(q.machine.vTolPct) / 100.0
 	for sgn in [-1.0, 1.0]:
 		draw_rect(Rect2(Vector2(r.position.x + 8, mid - sgn * pk * (1.0 + tol) * scale), Vector2(r.size.x - 16.0, pk * 2.0 * tol * scale)), Color(GridTheme.GOOD, 0.22), true)
-	var e0 := float(q.e0V); var f := float(q.fHz); var col: Color = GridTheme.GOOD if bool(q.ok) else (GridTheme.WARN if (bool(q.vOk) or bool(q.fOk)) else GridTheme.BAD)
+	var e0 := float(q.e0V); var f := float(q.fHz); var col := trace_colour()
 	var n := 220; var pts := PackedVector2Array(); var x0 := r.position.x + 8.0; var wd := r.size.x - 16.0
 	var drift := _t * 0.004 if not CbSettings.reduced_motion else 0.0   # the trace crawls: the scope runs 250 times slower than the clock on the wall
 	for i in n + 1:
@@ -264,7 +422,7 @@ func _draw_scope(r: Rect2) -> void:
 	draw_polyline(pts, Color(col, 0.22), 7.0, true)
 	draw_polyline(pts, col, 2.5, true)
 	_text(semi, 11, r.position + Vector2(12, 16), T("C2_SCOPE") % int(SCOPE_MS), Color(GridTheme.LIVE, 0.8))
-	_text(mono, 13, Vector2(r.position.x + 210.0, r.position.y + 17.0), T("C2_SCOPE_E0") % _f(e0, 1), col)
+	_text(mono, 13, Vector2(r.position.x + 210.0, r.position.y + 17.0), T("C2_SCOPE_E0") % shown(e0, 1), col)
 	_text(mono, 11, Vector2(r.end.x - 200.0, r.end.y - 8.0), T("C2_SCOPE_BAND") % _f(pk, 0), Color(GridTheme.GOOD, 0.9), 190.0, 2)
 	# one period's width, measured on the trace: a ruler under the first cycle
 	var per_px := wd * (1.0 / f) / (SCOPE_MS / 1000.0)
@@ -353,14 +511,17 @@ func _draw_readouts(r: Rect2) -> void:
 	var m: Dictionary = q.machine
 	var rows := [
 		[T("C2_R_FREQ"), T("C2_R_FREQ_V") % _f(float(q.fHz), 2), T("C2_R_NEED") % [_f(float(q.fLoHz), 2), _f(float(q.fHiHz), 2)], bool(q.fOk)],
-		[T("C2_R_RMS"), T("C2_R_RMS_V") % _f(float(q.eRmsV), 1), T("C2_R_NEED") % [_f(float(q.vLoV), 1), _f(float(q.vHiV), 1)], bool(q.vOk)],
-		[T("C2_R_PEAK"), T("C2_R_PEAK_V") % _f(float(q.e0V), 1), T("C2_R_NEED_PEAK"), bool(q.vOk)],
+		[T("C2_R_RMS"), T("C2_R_RMS_V") % shown(float(q.eRmsV), 1), T("C2_R_NEED") % [_f(float(q.vLoV), 1), _f(float(q.vHiV), 1)], bool(q.vOk), true],
+		[T("C2_R_PEAK"), T("C2_R_PEAK_V") % shown(float(q.e0V), 1), T("C2_R_NEED_PEAK"), bool(q.vOk), true],
 		[T("C2_R_NBA"), T("C2_R_NBA_V") % [_f(float(q.nba), 3), _f(float(q.omega), 1)], "", true],
 		[T("C2_R_COPPER"), T("C2_R_COPPER_V") % _f(float(q.kg), 0), "", true],
 	]
+	var vx := 140.0
+	if _look3():   # 3D: the value column starts after the widest caption (the fixed 140 px ran "PEAK e0 = rms x sqrt 2" into its value)
+		for row in rows: vx = maxf(vx, semi.get_string_size(str(row[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(11)).x + 14.0)
 	for row in rows:
 		_text(semi, 11, Vector2(x, y), str(row[0]), Color(GridTheme.TEXT, 0.65))
-		_text(mono, 15, Vector2(x + 140.0, y), str(row[1]), _good(bool(row[3])) if str(row[2]) != "" else GridTheme.TEXT)
+		_text(mono, 15, Vector2(x + vx, y), str(row[1]), (value_colour(bool(row[3])) if row.size() > 4 else _good(bool(row[3]))) if str(row[2]) != "" else GridTheme.TEXT)
 		if str(row[2]) != "": _text(mono, 10, Vector2(r.end.x - 150.0, y), str(row[2]), Color(GridTheme.DIM, 0.95), 140.0, 2)
 		y += lh
 
@@ -418,7 +579,7 @@ func _draw_town() -> void:
 		for d in 14:
 			var u2 := fposmod(float(d) / 14.0 + (_t * speed) * (1.0 if wi == 0 else -1.0), 1.0)
 			var idx := int(u2 * 59.0); draw_circle(pts[idx] + Vector2(0, -3), 2.4, Color(GridTheme.LIVE, 0.9))
-	_text(mono, 14, Vector2((xs0 + xs1) * 0.5 - 120.0, ground - th - 38.0 * sc), T("C2_LINE_KV") % _f(float(q.vLineV) / 1000.0, 0) + "   " + T("C2_LINE_AMPS") % _f(iA, 0), wire.lightened(0.25), 240.0, 1)
+	_text(mono, 14, Vector2((xs0 + xs1) * 0.5 - 120.0, ground - th - 38.0 * sc), T("C2_LINE_KV") % _f(float(q.vLineV) / 1000.0, 0) + "   " + T("C2_LINE_AMPS") % shown(iA, 0), wire.lightened(0.25), 240.0, 1)
 	# the town: houses whose windows light with the voltage the town gets
 	var cols := [Color("#C9A27A"), Color("#B88A6B"), Color("#D2B48C"), Color("#BFA58A")]
 	var hs := 1.25 * sc
@@ -432,25 +593,28 @@ func _draw_town() -> void:
 			draw_rect(Rect2(wc - wh, wh * 2.0), Color("#141A33"))
 			draw_rect(Rect2(wc - wh, wh * 2.0), Color(Color("#FFD27A"), clampf(vtown * vtown, 0.0, 1.0) * (0.35 + 0.65 * float((i + wy) % 2 == 0 or vtown > 0.6))), true)
 			if GridSettings.cute: _face(wc, 7.5 * hs, vtown >= 0.97, 0.7 if vtown > 0.3 else 0.9)
-	var tv := T("C2_TOWN_V") % _f(vtown * 100.0, 0); var tvw := mono.get_string_size(tv, HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(13)).x
+	var tv := T("C2_TOWN_V") % shown(vtown * 100.0, 0); var tvw := mono.get_string_size(tv, HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(13)).x
 	_text(mono, 13, Vector2(minf(x_town - 20.0, w - 14.0 - tvw), ground + 20.0), tv, _good(bool(q.ok)))
 	# Sankey: the 800 kW as sent; green what arrives, red what the wire kept
-	_draw_sankey(Rect2(Vector2(w * 0.10, maxf(h * 0.20, 134.0)), Vector2(w * 0.82, 92.0)))
+	_draw_sankey(Rect2(Vector2(w * 0.10, maxf(h * 0.20, 134.0)), Vector2(minf(w * 0.82, _right() - M - w * 0.10), 92.0)))
 
 func _draw_sankey(r: Rect2) -> void:
 	var mono := GridTheme.font("mono"); var semi := GridTheme.font("semi")
 	var tw: Dictionary = q.town; var p := float(tw.pW) / 1000.0; var lossk := float(q.lossKw); var arr := float(q.deliveredKw)
 	draw_style_box(GridTheme.ink_sb(0.82, 10, 0.0), r)
 	_text(semi, 11, r.position + Vector2(12, 18), T("C2_SANKEY"), Color(GridTheme.TEXT, 0.7))
-	var lt := T("C2_LOST") % [_f(lossk, 1 if lossk < 100.0 else 0), _f(loss_pct(), 2 if loss_pct() < 10.0 else 0)]
-	_text(mono, 13, Vector2(r.end.x - 12.0 - 460.0, r.position.y + 18.0), lt, _good(bool(q.ok)), 460.0, 2)
+	var hid := hide_answer()   # before the prediction: the bar is one plain bar and its numbers read "?"
+	var lt := T("C2_LOST") % [shown(lossk, 1 if lossk < 100.0 else 0), shown(loss_pct(), 2 if loss_pct() < 10.0 else 0)]
+	_text(mono, 13, Vector2(r.end.x - 12.0 - 460.0, r.position.y + 18.0), lt, _good(bool(q.ok)) if not hid else Color(GridTheme.TEXT, 0.8), 460.0, 2)
 	var bar := Rect2(r.position + Vector2(12, 28), Vector2(r.size.x - 24.0, 24.0)); var gw := bar.size.x * arr / p
-	draw_rect(Rect2(bar.position, Vector2(gw, bar.size.y)), GridTheme.GOOD); draw_rect(Rect2(bar.position + Vector2(gw, 0), Vector2(bar.size.x - gw, bar.size.y)), GridTheme.BAD)
+	if hid: gw = bar.size.x; draw_rect(bar, Color(GridTheme.DIM, 0.45))
+	else: draw_rect(Rect2(bar.position, Vector2(gw, bar.size.y)), GridTheme.GOOD); draw_rect(Rect2(bar.position + Vector2(gw, 0), Vector2(bar.size.x - gw, bar.size.y)), GridTheme.BAD)
 	var limit_x := bar.position.x + bar.size.x * (1.0 - float(tw.lossMaxPct) / 100.0)   # the loss limit marks where green must reach
 	draw_line(Vector2(limit_x, bar.position.y - 4), Vector2(limit_x, bar.end.y + 4), Color.WHITE, 2.0)
 	_text(mono, 12, Vector2(limit_x - 190.0, bar.end.y + 15.0), T("C2_R_LIMIT") % WorkOrder.num(float(tw.lossMaxPct)), Color(Color.WHITE, 0.85), 186.0, 2)
-	_text(mono, 13, bar.position + Vector2(8, 17), T("C2_ARRIVES") % _f(arr, 0), GridTheme.NIGHT)
-	_text(mono, 12, Vector2(r.position.x + 12, r.end.y - 10.0), T("C2_LOSS_EQ") % [_f(float(q.iA), 1), _f(float(q.iA), 1), _f(float(tw.rLoopOhm), 0), _f(lossk, 2)], Color(GridTheme.TEXT, 0.9))
+	_text(mono, 13, bar.position + Vector2(8, 17), T("C2_ARRIVES") % shown(arr, 0), GridTheme.NIGHT)
+	var eq := T("C2_LOSS_EQ_HIDE") if hid else T("C2_LOSS_EQ") % [_f(float(q.iA), 1), _f(float(q.iA), 1), _f(float(tw.rLoopOhm), 0), _f(lossk, 2)]
+	_text(mono, 12, Vector2(r.position.x + 12, r.end.y - 10.0), eq, Color(GridTheme.TEXT, 0.9))
 
 func loss_pct() -> float: return float(q.lossPct)
 
@@ -502,15 +666,28 @@ func _draw_panel() -> void:
 	var pr = q.get("prediction")
 	var unit := "V" if kind == "machine" else "kW"
 	if predict_msg != "": _text(mono, 12, Vector2(inner.position.x + 10.0, inner.position.y + 118.0), predict_msg, GridTheme.WARN)
+	elif pr is Dictionary and not predicted_this():   # the prediction was for another design
+		_text(mono, 12, Vector2(inner.position.x + 10.0, inner.position.y + 118.0), T("C2_PREDICT_AGAIN"), GridTheme.WARN)
 	elif pr is Dictionary:
 		var s2 := T("C2_PREDICTED") % [_f(float(pr.predicted), 1), unit] if pr.get("actual") == null else T("C2_PREDICTED_ACT") % [_f(float(pr.predicted), 1), unit, _f(float(pr.actual), 1)]
 		_text(mono, 12, Vector2(inner.position.x + 10.0, inner.position.y + 118.0), s2, GridTheme.SODIUM)
+	if CbKit.pad_mode and pad_held and pad_free():   # the pad ring: where D-pad and A act
+		var st := pad_stop()
+		if not st.is_empty(): draw_style_box(GridTheme.focus_sb(), (st.rect as Rect2).grow(2.0))
 	_draw_price_tag(panel)
 
 func _cell_sb(fill: Color, lit: bool) -> StyleBoxFlat:
+	if _look3(): return GridTheme.glass_cell_sb(fill, lit)
 	var s := StyleBoxFlat.new(); s.bg_color = fill; s.set_corner_radius_all(7)
 	s.border_color = GridTheme.SODIUM if lit else Color(GridTheme.SODIUM_DIM, 0.28); s.set_border_width_all(2 if lit else 1)
 	return s
+
+## The price tag's width as _draw_price_tag sizes it (it grows to its words at the 16 px floor).
+func _tag_w() -> float:
+	if q.is_empty(): return 176.0
+	var txt := T("C2_SPENT") % [_money(float(q.get("spent", 0.0))), _money(float(q.get("budget", 0.0)))]
+	var fz16 := GridText.floor_size(self, 13)
+	return maxf(176.0, maxf(GridTheme.font("semi").get_string_size(tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, fz16).x + 34.0, GridTheme.font("mono").get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz16).x + 20.0))
 
 func _draw_price_tag(pn: Rect2) -> void:
 	var spent := float(q.get("spent", 0.0)); var budget := float(q.get("budget", 0.0))
@@ -520,13 +697,123 @@ func _draw_price_tag(pn: Rect2) -> void:
 	var w := 176.0; var h := 44.0
 	var fz16 := GridText.floor_size(self, 13)   # 1.9: the tag grows to its words at the 16 px floor (it clipped "build incl. starting kit")
 	w = maxf(w, maxf(semi.get_string_size(tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, fz16).x + 34.0, mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz16).x + 20.0)); h = maxf(h, fz16 * 2.0 + 16.0)
-	var org := Vector2(pn.end.x - 12.0 - w, pn.end.y - 12.0 - h) if not _narrow() else Vector2(pn.end.x - 12.0 - w, pn.position.y - h - 6.0)
-	draw_set_transform(org + Vector2(w, h) * 0.5, deg_to_rad(-1.4), Vector2.ONE)
+	var org := Vector2(pn.end.x - 12.0 - w, pn.end.y - 12.0 - h) if not _tag_above() else Vector2(pn.end.x - 12.0 - w, pn.position.y - h - 6.0)
+	var g3 := _look3()
+	draw_set_transform(org + Vector2(w, h) * 0.5, 0.0 if g3 else deg_to_rad(-1.4), Vector2.ONE)
 	var rect := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
-	draw_style_box(GridTheme.paper_sb(3, 0.0), rect)
-	draw_circle(Vector2(-w * 0.5 + 11.0, -h * 0.5 + 11.0), 3.5, GridTheme.INK)
+	draw_style_box(GridTheme.glass_sb(0.8, 4, 0.0) if g3 else GridTheme.paper_sb(3, 0.0), rect)
+	if not g3: draw_circle(Vector2(-w * 0.5 + 11.0, -h * 0.5 + 11.0), 3.5, GridTheme.INK)
 	var fsz := GridTheme.fs(13); var tw2 := mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	while tw2 > w - 16.0 and fsz > 9: fsz -= 1; tw2 = mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
-	GridText.ds(self, semi, Vector2(-w * 0.5 + 22.0, -h * 0.5 + 15.0), tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(10), Color(GridTheme.PAPER_INK, 0.7))
-	GridText.ds(self, mono, Vector2(-tw2 * 0.5, h * 0.5 - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, GridTheme.BAD.darkened(0.15) if over else GridTheme.PAPER_INK)
+	var ink := GridTheme.G_TEXT if g3 else GridTheme.PAPER_INK
+	GridText.ds(self, semi, Vector2(-w * 0.5 + (12.0 if g3 else 22.0), -h * 0.5 + 15.0), tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(10), Color(GridTheme.G_DIM if g3 else ink, 1.0 if g3 else 0.7))
+	GridText.ds(self, mono, Vector2(-tw2 * 0.5, h * 0.5 - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, (GridTheme.BAD if g3 else GridTheme.BAD.darkened(0.15)) if over else ink)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# ---- the 3D bench: glass instruments over the world, place names as chips on the 3D objects ---------------------------------------------
+const TOP := 92.0              ## below the work order pin
+var _chips: Array = []         ## rects of the chips drawn this frame (a later chip steps clear of an earlier one)
+var _top_y := TOP              ## chips stay below the instruments at the top
+var _was3 := false
+
+## A caption from the 2D bench's capitals, in sentence case for a chip ("GENERATOR 4 kV" -> "Generator 4 kV"); units keep their case.
+static func sentence(s: String) -> String:
+	var words := s.split(" ")
+	for i in words.size():
+		var wd := words[i]
+		if wd.length() > 1 and wd == wd.to_upper() and wd != wd.to_lower(): words[i] = wd.to_lower()
+	var out := " ".join(words)
+	return out.substr(0, 1).to_upper() + out.substr(1) if out != "" else out
+
+func _draw_machine3() -> void:
+	var w := size.x
+	var pw := minf(w * 0.44, w * 0.5 - 76.0 - M)   # left of the clock
+	var mono := GridTheme.font("mono"); var fz := GridTheme.fs(13)
+	var m: Dictionary = q.machine
+	var dim := GridTheme.G_DIM
+	# the numbers the player needs, as compact cells under the scope: each value against its target
+	var cells := [
+		[[T("C2_R_FREQ_V") % _f(float(q.fHz), 2), _good(bool(q.fOk))], [T("C2_R_NEED") % [_f(float(q.fLoHz), 2), _f(float(q.fHiHz), 2)], dim]],
+		[[T("C2_C_RMS_V") % shown(float(q.eRmsV), 1), value_colour(bool(q.vOk))], [T("C2_R_NEED") % [_f(float(q.vLoV), 1), _f(float(q.vHiV), 1)], dim]],
+		[[T("C2_C_PEAK_V") % shown(float(q.e0V), 1), value_colour(bool(q.vOk))], [T("C2_C_NEED_PK") % _f(float(q.vPeakTargetV), 0), dim]],
+		[[T("C2_C_NBA") % [_f(float(q.nba), 3), _f(float(q.omega), 1)], GridTheme.G_TEXT]],
+		[[T("C2_C_COPPER") % _f(float(q.kg), 0), GridTheme.G_TEXT]],
+	]
+	var gap := 26.0; var inner := pw - 24.0
+	var lines: Array = [[]]; var lw := 0.0
+	for c in cells:
+		var cw := 0.0
+		for part in c: cw += mono.get_string_size(str(part[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 10.0
+		if lw > 0.0 and lw + gap + cw > inner: lines.append([]); lw = 0.0
+		(lines[lines.size() - 1] as Array).append(c); lw += (gap if lw > 0.0 else 0.0) + cw
+	var lh := float(fz) + 8.0; var sh := 104.0
+	var box := Rect2(Vector2(M, TOP), Vector2(pw, sh + lh * lines.size() + 10.0))
+	draw_style_box(GridTheme.glass_sb(0.78, 4, 0.0), box)
+	_draw_scope(Rect2(box.position, Vector2(pw, sh)), false)
+	draw_line(Vector2(box.position.x + 10.0, box.position.y + sh), Vector2(box.end.x - 10.0, box.position.y + sh), GridTheme.HAIR, 1.0)
+	var y := box.position.y + sh + lh - 4.0
+	for ln in lines:
+		var x := box.position.x + 12.0
+		for c in ln:
+			for part in c:
+				_text(mono, 13, Vector2(x, y), str(part[0]), part[1])
+				x += mono.get_string_size(str(part[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x + 10.0
+			x += gap - 10.0
+		y += lh
+	_top_y = box.end.y + 10.0
+	_chip("alternator", [sentence(T("C2_POLES")) + " " + T("C2_V_POLES") % int(m.poles) + " · " + T("C2_FORMULA_F"), T("C2_RPM") % int(m.rpm) + " · " + T("C2_SLOWMO") % int(SLOWMO)], [GridTheme.G_TEXT, GridTheme.G_DIM], 150.0)   # above the roof: the machine stays clear
+	_chip("village", [sentence(T("C2_VILLAGE"))], [GridTheme.G_TEXT])
+
+func _draw_town3() -> void:
+	var w := size.x
+	var semi := GridTheme.font("semi"); var sans := GridTheme.font("sans")
+	var t1 := sentence(T("C2_TEXTBOOK")); var t2 := T("C2_TEXTBOOK_SUB")
+	var bw := maxf(semi.get_string_size(t1, HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(14)).x, sans.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(11)).x) + 24.0
+	var badge := Rect2(Vector2(M, TOP), Vector2(bw, 52.0))
+	draw_style_box(GridTheme.glass_sb(0.78, 4, 0.0), badge)
+	_text(semi, 14, badge.position + Vector2(12, 21), t1, GridTheme.G_TEXT)
+	_text(sans, 11, badge.position + Vector2(12, 43), t2, GridTheme.G_DIM)
+	var sk := Rect2(Vector2(w * 0.10, badge.end.y + 10.0), Vector2(minf(w * 0.80, _right() - M - w * 0.10), 92.0))   # left of an open drawer (1.19: it ran over the drawer's labels)
+	_draw_sankey(sk)
+	_top_y = sk.end.y + 10.0
+	var tw: Dictionary = q.town; var ratio := int(tw.ratio)
+	_chip("gen", [sentence(T("C2_GEN_KV") % _f(float(tw.vGenV) / 1000.0, 0))], [GridTheme.G_TEXT])
+	if ratio > 1:
+		_chip("up", ["%d:1" % ratio], [GridTheme.SODIUM])
+		_chip("down", ["1:%d" % ratio], [GridTheme.SODIUM])
+	var heat := Bench3D.line_heat(float(q.lossPct))
+	_chip("line", [sentence(T("C2_LINE_KV") % _f(float(q.vLineV) / 1000.0, 0)) + " · " + T("C2_LINE_AMPS") % shown(float(q.iA), 0), T("C2_LINE_KM") % _f(float(q.kmOneWay), 0)], [GridTheme.G_TEXT.lerp(Bench3D.heat_colour(heat).lightened(0.3), heat), GridTheme.G_DIM])
+	_chip("town", [T("C2_TOWN_V") % shown(clampf(float(q.vTownPu), 0.0, 1.0) * 100.0, 0)], [_good(bool(q.ok))])
+
+## A glass chip hung over a 3D place (Bench3D.anchors), with a leader line down to it; off screen or behind the camera it is not drawn.
+func _chip(key: String, lines: Array, cols: Array, lift := 34.0) -> void:
+	var wv = app.get("grid_world")
+	var l3 = wv.look3d
+	var a = l3.anchors.get(key)
+	if a == null: return
+	var wp: Vector2 = l3.project(a)
+	if wp.x < -9000.0: return
+	var sp: Vector2 = get_global_transform_with_canvas().affine_inverse() * ((wv as Control).get_global_transform_with_canvas() * wp)
+	if not Rect2(Vector2.ZERO, Vector2(_right(), size.y)).grow(-4.0).has_point(sp): return   # a place under the open drawer gets no chip
+	var semi := GridTheme.font("semi"); var fz := GridTheme.fs(13)
+	var cw := 0.0
+	for ln in lines: cw = maxf(cw, semi.get_string_size(str(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x)
+	var lh := float(fz) + 6.0
+	var r := Rect2(Vector2(sp.x - (cw + 24.0) * 0.5, sp.y - lift * size.y / 1080.0 - (lh * lines.size() + 12.0)), Vector2(cw + 24.0, lh * lines.size() + 12.0))
+	r.position.x = clampf(r.position.x, M, _right() - M - r.size.x)
+	r.position.y = clampf(r.position.y, _top_y, panel.position.y - 8.0 - r.size.y)
+	for c in _chips:   # step clear of the chips already drawn: to the side first (a chip pushed down lands on its own place), below only if no side fits
+		var cr := c as Rect2
+		if not cr.grow(4.0).intersects(r): continue
+		if cr.end.x + 10.0 + r.size.x <= _right() - M and sp.x >= cr.get_center().x: r.position.x = cr.end.x + 10.0
+		elif cr.position.x - 10.0 - r.size.x >= M: r.position.x = cr.position.x - 10.0 - r.size.x
+		else: r.position.y = cr.end.y + 8.0
+	if r.end.y > panel.position.y - 8.0: return
+	_chips.append(r)
+	var foot := Vector2(clampf(sp.x, r.position.x + 8.0, r.end.x - 8.0), r.end.y)
+	if sp.y > r.end.y + 4.0:
+		draw_line(foot, sp, Color(GridTheme.G_TICK, 0.7), 1.0, true)
+		draw_circle(sp, 3.0, GridTheme.G_TICK)
+	draw_style_box(GridTheme.glass_sb(0.78, 4, 0.0), r)
+	for i in lines.size():
+		_text(semi, 13, Vector2(r.position.x + 12.0, r.position.y + 6.0 + lh * (i + 1) - 6.0), str(lines[i]), cols[mini(i, cols.size() - 1)])

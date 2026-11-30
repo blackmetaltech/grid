@@ -20,7 +20,7 @@ const S := {
 	# L12 over the hill
 	"C4_KESTREL": "Highfell Falls", "C4_CITY": "the city", "C4_LINE": "%d × 300 km, 220 kV, sending %s MW", "C4_ROTOR": "Rotor angle, E′ against the bus V", "C4_PDELTA": "P-δ: before (blue), after the trip (orange), P_m (white)",
 	"C4_PD_KEY": "the rotor must turn back before δu", "C4_SWING": "Rotor angle through the swing", "C4_STAR70": "★ 70°", "C4_SW_OK": "in step, peak %s°", "C4_SW_NOEQ": "no balance after the trip", "C4_SW_SLIP": "slips a pole past %s°",
-	"C4_AVR_CAP": "AVR SET-POINT", "C4_SERIES_CAP": "SERIES CAPACITORS (both circuits)", "C4_THIRD": "3rd circuit", "C4_PEAKS": "CHECKS", "C4_CHK_SYNC": "stays in step (peak %s°)", "C4_CHK_70": "peak under 70° (★)",
+	"C4_AVR_CAP": "AVR SET-POINT", "C4_SERIES_CAP": "SERIES CAPACITORS (both circuits)", "C4_THIRD": "3rd circuit", "C4_PEAKS": "CHECKS", "C4_CHK_SYNC": "stays in step (peak %s°)", "C4_CHK_70": "peak under 70°", "C4_CHK_60": "under 60° (★)",
 	# L13 the exam
 	"C4_RATED_CASE": "Rated case: V = 1 pu, I = 1 pu, pf 0.8 lagging, X_s = 1.2 pu", "C4_E_HIDDEN": "E = V + jX_s I: close the triangle, predict E", "C4_RATED_NOTE": "I lags V by 36.9°; jX_s I is ⟂ I.",
 	"C4_NIGHT": "Night, P = %s pu: the excitation sets E, the governor holds P", "C4_SET_EXC": "Set the excitation", "C4_NO_STEADY": "E too small: no steady angle", "C4_P_Q": "P = %s pu, Q = %s pu",
@@ -35,5 +35,8 @@ const S := {
 	"C4_MATCHED_BEST": "Your design: %s. You matched the best of the %d designs.",
 	"C4_PD_TITLE": "P-δ at E = %s pu: P_max = E V ÷ X_s = %s pu", "C4_PD_LIMIT": "δ < %d°",
 	"C4_BANK_RD": "bank %s / %s kVAr", "C4_HEADLINE": "KEEP THE FIRST SWING UNDER 70°  (now %s°)", "C4_EMF_NOW": "E′ = %s pu now", "C4_ENTER": "enter E, δ, P_max to score", "C4_ENTERED": "predictions in: press Run to score",
+	"C4_GLOSS_L3": "pu: 1.0 is the rated value. X_s: the generator's own reactance.",
+	"C4_L12_MORE": "rotor and numbers", "C4_L12_LESS": "hide rotor, numbers",
 	"C4_PANEL_TITLE": "Build panel (tap ▸ to open)",
+	"C4_SERIES_PIN": "Series capacitor, %d %%", "C4_GEN_PIN": "Generator", "C4_EXC_PIN": "Exciter, E = %s pu",
 }

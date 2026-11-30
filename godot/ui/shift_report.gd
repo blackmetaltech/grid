@@ -15,6 +15,30 @@ static var _force_short := false   ## a report taller than the screen (L16's lon
 static func T(key: String) -> String: return TranslationServer.translate(key)
 
 static func is_open() -> bool: return not _d.is_empty() and is_instance_valid(_d.host) and not (_d.host as Node).is_queued_for_deletion()
+## 1128c (art review: "the DARK report renders at 08:00 in full daylight"): while a failed job's report is open, the 3D places
+## hold the night (22:30) if the clock has run into daylight, so the dark homes read as dark beside the lit ones.
+## Art review 2: only when the run itself passed through night (a noon PV failure keeps its sun: WO-21, WO-35).
+static var _run_dark := false
+static var _last_mn := -1.0
+## 1128c r4: a failed report in which the engine shed part of a live town also holds the night, so lit and dead read through the windows (the 3D place asks
+## with set_shed_hold when it frames the shed town).
+static var _shed_hold := false
+static func set_shed_hold(v: bool) -> void: _shed_hold = v
+static var _fixed_mn := -1.0
+## 11-29 class 4: a place may hold its report at its own hour (two jobs on one site read as two places); cleared when the report closes.
+static func set_report_minute(m: float) -> void: _fixed_mn = m
+static func held_minute(mn: float, open_: bool, lost: bool, run_dark: bool, shed: bool) -> float:
+	return 1350.0 if open_ and lost and (run_dark or shed) and WorldMath.night(mn) < 0.5 else mn
+static func night_hold(mn: float) -> float:
+	if not is_open():
+		_shed_hold = false; _fixed_mn = -1.0
+		if mn < _last_mn - 1.0: _run_dark = false   # the clock went back: a new run (Retry, another job)
+		_last_mn = mn
+		if WorldMath.night(mn) >= 0.5: _run_dark = true
+		return mn
+	if _fixed_mn >= 0.0: return _fixed_mn
+	return held_minute(mn, true, bool(_d.get("lost", false)), _run_dark, _shed_hold)
+static func holding() -> bool: return is_open() and _d.get("lost", false) and (_run_dark or _shed_hold)
 static func host_node() -> Control: return _d.host if is_open() else null
 
 ## cfg hook: build the report and own the end state. Returns true (the kit card is skipped).
@@ -31,9 +55,11 @@ static func open(app: CbApp) -> bool:
 	var short: bool = app.vs_h() < 920.0 or _force_short
 	var dock := _dock(app, minf(700.0, app.vw() * (0.52 if app.vw() >= 1000.0 else 0.94)))   # {left, w}: the side that keeps the built island visible
 	var w: float = dock.w
-	if PaperKit.glass: w = clampf(app.vw() / 3.0, 360.0, w); dock.left = 16.0
+	if PaperKit.glass:   # 11-28b (B03): under 560 px the won report clipped (lamps, loss column, histogram)
+		w = clampf(app.vw() * 0.29, minf(560.0, app.vw() - 32.0), 600.0)   # 1128c (art review): a narrower sheet on the right; the left two thirds show what happened
+		dock.left = app.vw() - 16.0 - w
 	var d := PaperKit.sheet(app, "end", w, (app.vs_h() - 24.0) if short and not compact else 0.0, 0.0 if PaperKit.glass else 0.34, (14.0 if compact else 22.0) if PaperKit.glass else (16.0 if compact else 30.0))
-	_d = d
+	_d = d; _d["lost"] = not won or lid == "P0"   # the prologue always ends dark
 	app.sfx("page")
 	var host: Control = d.host; var pn: PanelContainer = d.panel
 	app.end_ui = host
@@ -46,7 +72,8 @@ static func open(app: CbApp) -> bool:
 	var vb: VBoxContainer = d.vb
 	if compact: vb.add_theme_constant_override("separation", 6)
 	var col := VBoxContainer.new(); col.add_theme_constant_override("separation", 6 if compact else 12); col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if short: vb.add_child(PaperKit.scroll_box(col))
+	var sbx: Control = null
+	if short: sbx = PaperKit.scroll_box(col); vb.add_child(sbx)
 	else: vb.add_child(col)
 	var lamps: Array = []
 	if lid == "P0":   # the prologue is a scene, not a job: no lamps, no cost; Ada's line and the way to the island
@@ -56,7 +83,12 @@ static func open(app: CbApp) -> bool:
 		vb.add_child(PaperKit.rule())
 		var prow := HFlowContainer.new(); prow.add_theme_constant_override("h_separation", 12); vb.add_child(prow)
 		var again := PaperKit.btn(T("REP_P0_AGAIN"), false, func(): app.start_level("P0", true), 20); again.name = "Retry"; prow.add_child(again)
-		var go := PaperKit.btn(T("REP_P0_GO"), true, func(): app.start_level("L01", true), 20); go.name = "Next"; prow.add_child(go)
+		var go := PaperKit.btn(T("REP_P0_GO"), true, func():   # the cascade primer follows the blackout once (owner 11-29), then the island
+			var aft: Array = PrimerData.after_job("P0").filter(func(x): return not GridSettings.seen("primer:" + str(x)))
+			if aft.is_empty(): app.start_level("L01", true)
+			else: PrimerCard.open(app, aft, func(): app.start_level("L01", true)), 20); go.name = "Next"; prow.add_child(go)
+		if GridTheme.look2: _frame_for_report(app, w)   # 11-29 class 2: the prologue's report goes to the line that overloaded, like every job's
+		else: _hold_now(app)
 		go.call_deferred("grab_focus")
 		PaperKit.glass = false
 		return true
@@ -87,10 +119,49 @@ static func open(app: CbApp) -> bool:
 	PaperKit.slide_in(d, 60.0)
 	(host as PaperHost).primary = primary
 	app.focus_dialog()
-	for i in 2: app.get_tree().process_frame.connect(func(): _redock(app, d, minf(700.0, app.vw() * (0.52 if app.vw() >= 1000.0 else 0.94))), CONNECT_ONE_SHOT)   # the world may still be refitting on the frame the job ended
+	for i in 2: app.get_tree().process_frame.connect(func(): _redock(app, d, minf(700.0, app.vw() * (0.52 if app.vw() >= 1000.0 else 0.94))), CONNECT_ONE_SHOT)
+	if short and sbx != null and pn.has_meta("rep_glass"):   # 11-28b audit: the scrolling layout was a full-height slab of empty glass; fit it to its text
+		pn.set_meta("rep_full_h", app.vs_h() - 24.0)
+		col.resized.connect(func(): if pn.has_meta("rep_fit"): _shrink_short(app, d, sbx, col))   # re-fit whenever the text lays out late (a slow machine: B02); never during the slide-in (it fought the tween)
+		app.get_tree().create_timer(0.45).timeout.connect(func(): if is_instance_valid(pn): pn.set_meta("rep_fit", true); _shrink_short(app, d, sbx, col))   # the world may still be refitting on the frame the job ended
 	if primary != null: primary.call_deferred("grab_focus")   # won: Next job is focused; lost: Retry
 	_stamp_lamps(app, lamps)
+	if pn.has_meta("rep_glass"): _frame_for_report(app, w)
 	return true
+
+## 1128c: the report covers the right of the screen; slide the world so what was in the middle of the view (the job's subject) sits
+## in the middle of the part the sheet leaves free, and let the 3D place frame its own consequence when it knows one (report_focus).
+## Apply night_hold at once (the places otherwise redraw their sky only when the clock moves).
+static func _hold_now(app: CbApp) -> void:
+	var chm = app.get("chrome")
+	if chm != null and chm.get("instruments") != null and chm.instruments.clock != null: chm.instruments.clock.visible = chm.instruments.clock_on()
+	if chm != null and chm.get("instruments") != null: chm.instruments.visible = app.vw() >= 1500.0
+	var wv = app.get("grid_world")
+	var l3 = wv.get("look3d") if wv != null else null
+	if l3 == null or not is_instance_valid(l3): return
+	if l3.has_method("_update_sky") and l3.get("_minute") != null and float(l3._minute) >= 0.0: l3._update_sky(float(l3._minute))
+	elif l3.has_method("_update_dynamic") and l3.get("model") != null: l3._update_dynamic()
+
+static func _frame_for_report(app: CbApp, w: float) -> void:
+	var chm = app.get("chrome")
+	if chm != null and chm.get("breaker") != null: (chm.breaker as CanvasItem).visible = false
+	var wv = app.get("grid_world")
+	if wv == null: return
+	var l3 = wv.get("look3d")
+	if l3 == null or not is_instance_valid(l3) or not (l3 as Node3D).visible: return
+	if bool(_d.get("lost", false)) and l3.has_method("fail_focus") and l3.fail_focus(FailStage.facts(app)): pass   # 11-29 class 2: what failed, from the engine
+	elif l3.has_method("report_focus") and l3.report_focus(): pass
+	_hold_now(app)
+	var c3: Camera3D = l3.get("cam")
+	if c3 == null or l3.get("_g_target") == null: return
+	# shift the goal right by the ground width that half the sheet covers, so the old centre sits mid-way in the free part
+	var vr := app.get_viewport().get_visible_rect().size
+	var aspect := vr.x / maxf(1.0, vr.y)
+	var half_w := float(l3._g_dist) * tan(deg_to_rad(c3.fov) * 0.5) * aspect   # ground half-width at the goal distance
+	var frac := (w * 0.5) / maxf(1.0, app.vw())
+	var yw := float(l3._g_yaw)
+	l3._g_target += Vector3(cos(yw), 0.0, -sin(yw)) * (2.0 * half_w * frac)
+	if l3.has_method("_clamp_goal"): l3._clamp_goal()
 
 ## Where the sheet goes: {left, w} in the UI root's coordinates. It sits on the side that overlaps the built island (hamlets, hut: WorldView.object_rects) the
 ## least, and gets narrower (down to 460) when neither side is clear. No island rects (grid levels): left.
@@ -128,6 +199,23 @@ static func _fit_v(app: CbApp, d: Dictionary, left: float, w: float) -> void:
 	if h > bottom - 20.0 or bottom <= 0.0: return
 	var top := maxf(10.0, (bottom - h) * 0.5)
 	pn.anchor_top = 0.0; pn.anchor_bottom = 0.0; pn.grow_vertical = Control.GROW_DIRECTION_END; pn.offset_top = top; pn.offset_bottom = top + h
+
+## Pure part of `_shrink_short` (tests/island_flow.gd): the panel's new height, or -1 to leave it. `content` under 40 px means the text is not laid
+## out yet (B02: on a slow machine the first fit cut the report down to its buttons); the result never passes `full`.
+static func fit_height(cur_h: float, scroll_h: float, content: float, full: float) -> float:
+	if content < 40.0: return -1.0
+	var need := minf(full, cur_h - scroll_h + content + 4.0)
+	return -1.0 if absf(need - cur_h) < 2.0 else need
+
+## The scrolling layout fills the window's height; once laid out, a report shorter than that shrinks to its content (the top stays where it was).
+static func _shrink_short(app: CbApp, d: Dictionary, sbx: Control, col: Control) -> void:
+	if not is_instance_valid(d.get("panel")) or not is_instance_valid(sbx) or not is_instance_valid(col) or _d != d: return
+	var pn: Control = d.panel
+	var need := fit_height(pn.size.y, sbx.size.y, maxf(col.get_combined_minimum_size().y, col.size.y), float(pn.get_meta("rep_full_h", app.vs_h() - 24.0)))
+	if need < 0.0: return
+	var top := minf(pn.global_position.y, app.vs_h() - 12.0 - need)
+	pn.anchor_top = 0.0; pn.anchor_bottom = 0.0; pn.grow_vertical = Control.GROW_DIRECTION_END
+	pn.offset_top = top; pn.offset_bottom = top + need
 
 static func _overlap(a: Rect2, b: Rect2) -> float:
 	var l := maxf(a.position.x, b.position.x); var r := minf(a.end.x, b.end.x)
@@ -181,6 +269,18 @@ static func _retry(app: CbApp, lid: String, mode: String) -> void:
 
 ## The bench design now on the table as a list of [action, args] (empty on grid levels or before anything is built).
 static func design_of(app: CbApp) -> Array:
+	var out := _built_design(app)
+	var log: Array = app.b.g.get("levelActions", [])
+	if log.any(func(a): return str(a[0]) == "predict"): out = out.filter(func(a): return str(a[0]) != "predict")   # the prediction comes back from the log, in the order played
+	var have := {}
+	for a in out: have[str(a[0])] = true
+	for a in log:   # 1128c Q01: settings (poles, ratios, phases, banks, conductors, taps, fuses, sizes, limits) are the design too; replay them in the order played
+		var n := str(a[0])
+		if have.has(n): continue
+		if n.begins_with("set") or n.begins_with("assign") or n == "placeSeriesCap" or n == "predict": out.append([n, JSON.parse_string(JSON.stringify(a[1]))])
+	return out
+
+static func _built_design(app: CbApp) -> Array:
 	var bs = app.b.q("benchStatus")
 	if not (bs is Dictionary and bs.get("active", false)): return _grid_design(app)
 	var bench: Dictionary = bs.bench
@@ -338,7 +438,7 @@ static func _note(text: String, ink: Color, title := "", compact := false) -> Co
 	sb.content_margin_left = 14 if compact else 18; sb.content_margin_right = 14 if compact else 18; sb.content_margin_top = 8 if compact else 12; sb.content_margin_bottom = 10 if compact else 14; sb.shadow_color = Color(0, 0, 0, 0.18); sb.shadow_size = 4; sb.shadow_offset = Vector2(1, 2)
 	pc.add_theme_stylebox_override("panel", sb); pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); pc.add_child(v)
-	v.add_child(PaperKit.lbl(title if title != "" else T("REP_ADA") + " ›", 14, "mono", Color(ink, 0.8)))
+	v.add_child(PaperKit.lbl(title if title != "" else T("REP_ADA") + " ›", 16, "mono", Color(ink, 0.85)))
 	v.add_child(PaperKit.lbl(text, 15 if compact else 18, "semi", ink, true))
 	pc.rotation = 0.0 if PaperKit.glass else deg_to_rad(-0.8)
 	if PaperKit.glass: sb.shadow_size = 0
@@ -356,8 +456,9 @@ static func _lost(app: CbApp, col: VBoxContainer, e: Dictionary, li: Dictionary,
 	var over_budget: bool = bud is Dictionary and float(bud.get("capexLimit", 0.0)) > 0.0 and float(bud.get("spent", 0.0)) > float(bud.get("capexLimit", 0.0)) + 1e-6
 	if not compact and not PaperKit.glass: head.add_child(Stamp.new(T("REP_STAMP_COST" if over_budget else "REP_STAMP_LOST")))   # an over-budget line may well light the market: the stamp must not say it did not
 	col.add_child(PaperKit.rule())
-	col.add_child(PaperKit.lbl(T("REP_CAUSE"), 14, "mono", Color(PaperKit.INK, 0.6)))
-	col.add_child(PaperKit.lbl(str(e.reason), 18 if compact else 23, "semi", PaperKit.RED, true))
+	if str(e.get("reason", "")) != "":   # 11-28b: a report opened before the end has no cause yet; no empty heading
+		col.add_child(PaperKit.lbl(T("REP_CAUSE"), 16, "mono", Color(PaperKit.INK, 0.72)))
+		col.add_child(PaperKit.lbl(str(e.reason), 18 if compact else 23, "semi", PaperKit.RED, true))
 	var bs = app.b.q("benchStatus")
 	if bs is Dictionary and bs.get("active", false) and bool(bs.get("powered", false)) and (bs.bench as Dictionary).get("limits", {}).get("vMinV") != null:
 		col.add_child(PaperKit.lbl(T("REP_NUMBERS") % [WorkOrder.num(snappedf(float(bs.vMinV), 0.1)), WorkOrder.num(float(bs.bench.limits.vMinV))], 18, "sans", PaperKit.INK, true))
@@ -417,7 +518,8 @@ static func chapter_end(app: CbApp, preview_id: String, lid := "") -> void:
 	app.end_ui = null; app.end_seen = true
 	_d = {}
 	var compact := PaperKit.compact(app)
-	var d := PaperKit.sheet(app, "chapter", minf(780.0, app.vw() - 24.0), 0.0, 0.55, 14.0 if compact else 30.0)
+	PaperKit.glass = GridTheme.look2   # 11-28 audit: the chapter card was cream paper over the 3D scene (the old look); glass like the report
+	var d := PaperKit.sheet(app, "chapter", minf(780.0, app.vw() - 24.0), 0.0, 0.45 if PaperKit.glass else 0.55, 14.0 if compact else 30.0)
 	_chapter = d
 	app.sfx("page")
 	var host: PaperHost = d.host
@@ -446,7 +548,7 @@ static func chapter_end(app: CbApp, preview_id: String, lid := "") -> void:
 	for id in jobs: earned += GridSettings.stars(id)
 	var lr := PaperKit.lbl(T(p + "LAMPS") % [earned, jobs.size() * 3], 16 if compact else 20, "semi", PaperKit.INK, true); lr.name = "ChapterLamps"; col.add_child(lr)
 	var soon := PanelContainer.new(); soon.name = "Soon"; soon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := StyleBoxFlat.new(); sb.draw_center = false; sb.border_color = Color(PaperKit.INK, 0.55); sb.set_border_width_all(2); sb.set_corner_radius_all(6)
+	var sb := StyleBoxFlat.new(); sb.draw_center = false; sb.border_color = GridTheme.HAIR if PaperKit.glass else Color(PaperKit.INK, 0.55); sb.set_border_width_all(1 if PaperKit.glass else 2); sb.set_corner_radius_all(6)
 	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 6 if compact else 10; sb.content_margin_bottom = 6 if compact else 10
 	soon.add_theme_stylebox_override("panel", sb)
 	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 0); soon.add_child(sv)
@@ -462,6 +564,7 @@ static func chapter_end(app: CbApp, preview_id: String, lid := "") -> void:
 	PaperKit.slide_in(d, 60.0)
 	app.focus_dialog()
 	pv.call_deferred("grab_focus")
+	PaperKit.glass = false
 
 static func _chapter_close(app: CbApp, d: Dictionary) -> void:
 	if is_instance_valid(d.host): (d.host as Node).queue_free()
@@ -485,9 +588,10 @@ class PaperPen:
 
 ## Doodle of Saltmarsh at night with every window lit: a mound of island, palm, huts with sodium windows, a lighthouse with its beam, stars and waves.
 class IslandDoodle extends Control:
+	var _ink := PaperKit.ink(PaperKit.INK)   # captured at build: light ink on glass
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		var k := minf(size.x / 300.0, size.y / 150.0); var ink := Color(PaperKit.INK, 0.8)
+		var k := minf(size.x / 300.0, size.y / 150.0); var ink := Color(_ink, 0.8)
 		draw_set_transform(Vector2((size.x - 300.0 * k) * 0.5, (size.y - 150.0 * k) * 0.5), 0.0, Vector2(k, k))
 		var sod := GridTheme.SODIUM
 		for p in [Vector2(22, 18), Vector2(70, 34), Vector2(262, 22), Vector2(214, 40), Vector2(120, 12)]:   # stars
@@ -522,10 +626,11 @@ class IslandDoodle extends Control:
 ## and the trawler's anchor that did not get the cable (crossed out).
 ## Chapters 3-7: a pencil doodle of the chapter's idea (a phasor pair, three phases, a P-V nose, a frequency dip, a relay curve).
 class ChapterDoodle extends Control:
+	var _ink := PaperKit.ink(PaperKit.INK)   # captured at build: light ink on glass
 	var chapter := 3
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		var k := minf(size.x / 300.0, size.y / 150.0); var ink := Color(PaperKit.INK, 0.8); var o := Vector2(20, 20) * k; var w := 260.0 * k; var h := 110.0 * k
+		var k := minf(size.x / 300.0, size.y / 150.0); var ink := Color(_ink, 0.8); var o := Vector2(20, 20) * k; var w := 260.0 * k; var h := 110.0 * k
 		draw_line(o + Vector2(0, h), o + Vector2(w, h), ink, 2.0); draw_line(o, o + Vector2(0, h), ink, 2.0)
 		var pts := PackedVector2Array()
 		for i in 61:
@@ -544,9 +649,10 @@ class ChapterDoodle extends Control:
 			draw_polyline(p2, Color("#2F6FB5"), 3.0, true)
 
 class CableDoodle extends Control:
+	var _ink := PaperKit.ink(PaperKit.INK)   # captured at build: light ink on glass
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		var k := minf(size.x / 300.0, size.y / 150.0); var ink := Color(PaperKit.INK, 0.8)
+		var k := minf(size.x / 300.0, size.y / 150.0); var ink := Color(_ink, 0.8)
 		draw_set_transform(Vector2((size.x - 300.0 * k) * 0.5, (size.y - 150.0 * k) * 0.5), 0.0, Vector2(k, k))
 		var sod := GridTheme.SODIUM
 		for p in [Vector2(30, 16), Vector2(96, 30), Vector2(190, 14), Vector2(268, 24), Vector2(150, 40)]:   # stars

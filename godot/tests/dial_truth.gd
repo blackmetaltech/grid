@@ -52,4 +52,13 @@ func _initialize() -> void:
 	T.near(DialMath.angle_deg(float(q2.stdLo), float(q2.f0)), DialMath.angle_deg(49.95, 50.0), 1e-9, "the standard range is the pack's")
 	T.check((q2.uflsHz as Array).size() > 0 and float((q2.uflsHz as Array)[0]) < float(q2.stdLo), "UFLS stages sit below the standard range")
 	T.check(DialMath.zone(50.0, q2) == 0 and DialMath.zone(49.5, q2) == 1 and DialMath.zone(float((q2.uflsHz as Array)[0]) - 0.01, q2) == 2, "zone colours: normal / outside / shedding")
+	# 1128c C38: the dial and the Hz readout show only on jobs where frequency is part of the job (levelInfo.freqInPlay), not on relay or voltage jobs
+	var app := CbApp.new(); app.audio = CbAudio.new(); app.b = T.b; app.started = true
+	var hud := GridHud.new(); hud.app = app; root.add_child(hud)
+	for id in ["L24", "L23", "L07", "L26", "L12"]:
+		T.level(id); hud.refresh()
+		T.check(not Instruments.freq_in_play(T.b) and not hud.dial.visible and not hud.read.visible, "%s: no frequency dial (frequency is not in play)" % id)
+	for id in ["P0", "L19", "L22", "L28"]:
+		T.level(id); hud.refresh()
+		T.check(Instruments.freq_in_play(T.b) and hud.dial.visible and hud.read.visible, "%s: the frequency dial shows" % id)
 	T.finish("DIAL-TRUTH", self)

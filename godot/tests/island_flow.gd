@@ -159,7 +159,7 @@ func _initialize() -> void:
 	while str(T.b.g.get("status", "playing")) == "playing" and n < 60: T.b.act("tick", [1]); n += 1; sync.call()
 	T.check(str(T.b.g.status) == "lost" and str(T.b.g.block.verdictKey) == "level.lost.islandNoBattery" and int(T.b.g.clock.block) == 84, "the cable-only island is dark at 21:00 (%s, %s, block %s)" % [str(T.b.g.status), str(T.b.g.block.get("verdictKey", "")), str(T.b.g.clock.block)])
 	var li2: Dictionary = T.b.q("levelInfo")
-	T.check(str(li2.lesson).contains("No battery stood on the island") and str(li2.lesson).contains("Q = V²"), "the lesson reads in the player's numbers: %s" % str(li2.lesson).left(120))
+	T.check(str(li2.lesson).contains("No battery stood on the island") and str(li2.lesson).contains("A flows in the cable with nothing switched on"), "the lesson reads in the player's numbers: %s" % str(li2.lesson).left(120))
 	T.check(str(li2.tryHint).begins_with("From the cut at 21:00") and str(li2.tryHint).contains("inverter must give at least"), "the try hint names what carries the island: %s" % str(li2.tryHint))
 	T.check(not ins.vil.blank or true, "voltmeter after the loss")
 	T.check(ins.bat_k == 1.0 and ins.vil.caption == "ISLAND", "after the cut the gauge is full size, and the voltmeter is the island's (%s)" % ins.vil.caption)
@@ -170,6 +170,12 @@ func _initialize() -> void:
 	var out: Array = []; _texts(col, out)
 	var all := " | ".join(out)
 	T.check(all.contains("At 21:00 the island went dark") and all.contains("No battery stood on the island") and all.contains("From the cut at 21:00") and all.contains("WO-30"), "incident report: cause, lesson, hint and the job (%s)" % all.left(200))
+	# ---- B02 (11-28b): the glass report fits its text, and a report whose text is not laid out yet keeps its full height ----
+	T.check(Career.score_int(173.6) == 174 and Career.score_int(173.4) == 173, "the saved career score rounds like the screen (B31)")
+	T.check(TitleScreen.first_job(["P0", "L01", "L02"]) == "P0" and TitleScreen.first_job(["L01", "L02"]) == "L01" and TitleScreen.first_job(["L05"]) == "L05", "a new night shift opens on the prologue (B21)")
+	T.check(ShiftReport.fit_height(1056.0, 900.0, 0.0, 1056.0) < 0.0, "a report with no laid-out text is not shrunk to its buttons (B02)")
+	T.check(is_equal_approx(ShiftReport.fit_height(1056.0, 900.0, 300.0, 1056.0), 460.0), "a short report shrinks to its text (156 + 300 + 4)")
+	T.check(is_equal_approx(ShiftReport.fit_height(460.0, 304.0, 1400.0, 1056.0), 1056.0), "a report that grows never passes the window")
 	# ---- the chapter-end card is wired ----
 	T.check(ShiftReport.CHAPTER_END.get("L30", "") == "L07" and GridStrings.S.has("CH2_TOBI") and GridStrings.S["CH2_TOBI"] == "Island's on the grid. Mind the anchor.", "L30 opens the chapter 2 card, Tobi has the last word")
 	T.finish("ISLAND-FLOW", self)

@@ -12,7 +12,7 @@
 <meta property="og:description" content="Build a province's power grid one job at a time, then run the day. A full AC load flow every 15 minutes, named conductors with their resistances, IEC relay curves. Free, Linux, Windows and macOS (untested).">
 <meta property="og:url" content="https://grid.blackmetal.tech/">
 <meta property="og:image" content="https://grid.blackmetal.tech/assets/og.jpg">
-<meta property="og:image:alt" content="GRID: the province map on the finale, buses labelled with their voltages">
+<meta property="og:image:alt" content="GRID: the island hamlet lit at night after the first cable, with the lighthouse on the point">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://grid.blackmetal.tech/assets/og.jpg">
@@ -21,7 +21,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap">
-<link rel="preload" href="assets/shots/street-3d.jpg" as="image" fetchpriority="high">
+<link rel="preload" href="assets/shots/hero-island.jpg" as="image" fetchpriority="high">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="home.css">
 </head>
@@ -44,7 +44,7 @@
   <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow"><b>Alpha</b><span>Free</span><span>No account</span><span>Linux</span><span>Windows (untested)</span><span>macOS (untested)</span></p>
+      <p class="eyebrow"><b>Alpha 1.19</b><span>Free</span><span>No account</span><span>Linux</span><span>Windows (untested)</span><span>macOS (untested)</span></p>
       <h1>GRID</h1>
       <p class="tagline">Build the grid. Run the day. Keep the lights on.</p>
       <p class="lede">Build a power grid one job at a time. Then run the day and watch it hold, or fail. The rules are textbook equations.</p>
@@ -52,10 +52,10 @@
         <a class="btn go" id="dl-main" href="https://github.com/blackmetaltech/grid/releases/latest">Download <small id="dl-main-sub">latest release</small></a>
         <a class="btn" href="wiki/">Player wiki</a>
       </div>
-      <p class="fine" id="dl-note">Free. Source on <a href="https://github.com/blackmetaltech/grid">GitHub</a>.</p>
+      <p class="fine" id="dl-note">Free. Version 1.19.0, "Night Shift". Source on <a href="https://github.com/blackmetaltech/grid">GitHub</a>.</p>
     </div>
     <figure class="hero-shot">
-      <a href="assets/shots/island-lit.jpg" class="zoom"><img src="assets/shots/island-lit.jpg" alt="The first job at night: an island with a lighthouse, a battery hut, a cable along the beach and a hamlet with its lamps on" width="1280" height="720"></a>
+      <a href="assets/shots/hero-island.jpg" class="zoom"><img src="assets/shots/hero-island.jpg" alt="The first job at night: the hamlet lit after the cable is laid, the battery hut on the beach and the lighthouse on the point" width="2000" height="1125"></a>
       <figcaption>The first job. You ran the cable. The hamlet has light.</figcaption>
     </figure>
   </div>
@@ -65,27 +65,27 @@
   <div class="wrap">
     <p class="kicker">How it plays</p>
     <h2>One shift, start to finish</h2>
-    <p class="intro">Shown in the finale, in the new 3D look.</p>
+    <p class="intro">Shown on WO-23, Fault Level.</p>
     <ol class="steps">
       <li class="step">
-        <a href="assets/shots/look-job.jpg" class="zoom"><img src="assets/shots/look-job.jpg" alt="The finale's work order over the province: the goal, the pass conditions and three people on the radio" width="1600" height="900" loading="lazy"></a>
+        <a href="assets/shots/step-order.jpg" class="zoom"><img src="assets/shots/step-order.jpg" alt="The work order for WO-23: the goal, the pass condition with its number, and three lamps to earn" width="1600" height="900" loading="lazy"></a>
         <h3><b>1</b> Take the job</h3>
         <p>A goal, the numbers to pass, three lamps to earn.</p>
       </li>
       <li class="step">
-        <a href="assets/shots/look-build.jpg" class="zoom"><img src="assets/shots/look-build.jpg" alt="The finale before the run at midnight: the parts shelf with prices on the right, the parts tray at the bottom" width="1600" height="900" loading="lazy"></a>
+        <a href="assets/shots/step-build.jpg" class="zoom"><img src="assets/shots/step-build.jpg" alt="The substation estate at night with the parts tray at the bottom: breaker ratings, bus coupler, reactor and transformer impedance" width="1600" height="900" loading="lazy"></a>
         <h3><b>2</b> Build</h3>
         <p>Every part has a price. The budget will not buy the safe set.</p>
       </li>
       <li class="step">
-        <a href="assets/shots/look-run.jpg" class="zoom"><img src="assets/shots/look-run.jpg" alt="The capital lit at dusk while the day runs, with the two calls you can make during the run" width="1600" height="900" loading="lazy"></a>
-        <h3><b>3</b> Run the day</h3>
-        <p>Pull the lever. Make the calls the radio asks for while the clock runs.</p>
+        <a href="assets/shots/step-run.jpg" class="zoom"><img src="assets/shots/step-run.jpg" alt="The run: the fault is cleared, smoke rises at the transformer and the banner says the report is coming" width="1600" height="900" loading="lazy"></a>
+        <h3><b>3</b> Run</h3>
+        <p>Pull the lever and watch the place. Make the calls the radio asks for while the clock runs.</p>
       </li>
       <li class="step">
-        <a href="assets/shots/look-report.jpg" class="zoom"><img src="assets/shots/look-report.jpg" alt="An incident report: the island went dark at 04:30 on Day 3; what to try gives the draw and the battery window, not the answer" width="1600" height="900" loading="lazy"></a>
+        <a href="assets/shots/step-report.jpg" class="zoom"><img src="assets/shots/step-report.jpg" alt="The shift report: three lamps earned, the cost, and the working behind the result, over the lit estate" width="1600" height="900" loading="lazy"></a>
         <h3><b>4</b> Read the report</h3>
-        <p>What happened, in your own numbers. It gives you the sum, not the answer.</p>
+        <p>What happened, in your own numbers. A failed run goes to what failed and shows it.</p>
       </li>
     </ol>
   </div>
@@ -94,15 +94,30 @@
 <section class="band dark" id="run">
   <div class="wrap run-grid">
     <figure class="gif">
-      <img src="assets/shots/blackout.gif" decoding="async" alt="Recorded in the game: lightning opens the island's only feeder at 23:30 and the island goes dark street by street" width="800" height="450" loading="lazy">
-      <figcaption>Recorded in the game: lightning takes the island's only feeder, and the streets go dark from the substation out.</figcaption>
+      <img src="assets/shots/orbit.gif" decoding="async" alt="Recorded in the game: the camera turns round the island hamlet at night, its windows and lamps lit by the cable you laid" width="720" height="405" loading="lazy">
+      <figcaption>Recorded in the game: the camera turns round the island after the first cable.</figcaption>
     </figure>
     <div>
-      <p class="kicker">See it run</p>
-      <h2>Three days, one province</h2>
-      <p>The finale runs three days: a heatwave, a storm, a holiday. You keep the province lit.</p>
-      <p class="fine">The map is drawn compressed so towns can be read. The screen says so.</p>
+      <p class="kicker">Every place is a model you can turn</p>
+      <h2>One camera rule</h2>
+      <p>The wheel zooms. Left-drag moves the view. Right-drag turns and tilts it. A drag does one thing.</p>
+      <p>Every job is a place: the island, the mill, a substation, a province. Night has its own light: a place with power stands out, and one without it reads dark.</p>
     </div>
+  </div>
+</section>
+
+<section class="band" id="ideas">
+  <div class="wrap run-grid">
+    <div>
+      <p class="kicker">Idea cards</p>
+      <h2>The idea first, then the job</h2>
+      <p>Before a job that needs a new idea, a short card explains it one step at a time, with a picture. Chapter 1 starts with current, voltage, resistance and power.</p>
+      <p>Most cards end in a live demo run by the game's engine: drag a slider and the numbers move. 52 cards in all. <a href="wiki/concepts.html">The cards in the wiki →</a></p>
+    </div>
+    <figure class="gif">
+      <img src="assets/shots/primer.gif" decoding="async" alt="Recorded in the game: an idea card about cable resistance; the length slider moves and the voltage at the lamp and the heat lost change" width="700" height="571" loading="lazy">
+      <figcaption>Recorded in the game: the length slider on the cable card.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -122,21 +137,19 @@
       <li><a href="wiki/chapter-8.html"><b>8</b><span>Distribution</span><em>Feeder voltage drop, SAIFI and SAIDI, fuse saving, rooftop solar</em></a></li>
       <li><a href="wiki/chapter-9.html"><b>F</b><span>Keep the Lights On</span><em>The whole province for three days</em></a></li>
     </ul>
-    <p class="fine">Chapters 1 and 3, chapter 2's map jobs and the finale are in the new look. The prologue, the benches and chapters 4 to 8 still use the classic 2D look:</p>
+    <p class="fine">Every job is drawn in 3D. Models, ground textures and skies are CC0 (credits below). Click a picture to enlarge it.</p>
     <div class="gallery" id="gallery">
-      <figure><a href="assets/shots/look-title.jpg"><img src="assets/shots/look-title.jpg" alt="The title screen: the island at dusk, a headland under the lighthouse, a jetty and a dark hamlet waiting for power" width="1280" height="720" loading="lazy"></a><figcaption><b>The title, new look.</b> The bay before the first lamp.</figcaption></figure>
-      <figure><a href="assets/shots/look-ch2.jpg"><img src="assets/shots/look-ch2.jpg" alt="Chapter 2 in the new look: The River Line on the Mainland, the river, farms and the town's yard" width="1280" height="720" loading="lazy"></a><figcaption><b>Chapter 2, new look.</b> The River Line on the Mainland.</figcaption></figure>
-      <figure><a href="assets/shots/look-ch1.jpg"><img src="assets/shots/look-ch1.jpg" alt="Chapter 1 at night in the new look: one cable from the battery hut, and the hamlet's windows glow by the voltage they get" width="1280" height="720" loading="lazy"></a><figcaption><b>Chapter 1, new look.</b> The windows glow by the voltage they get.</figcaption></figure>
-      <figure><a href="assets/shots/look-mill.jpg"><img src="assets/shots/look-mill.jpg" alt="Chapter 3: the mill works at 18:30, sheds with lit windows, two chimneys and a rail siding" width="1280" height="720" loading="lazy"></a><figcaption><b>The mill</b> · chapter 3</figcaption></figure>
-      <figure><a href="assets/shots/look-ch3.jpg"><img src="assets/shots/look-ch3.jpg" alt="Chapter 3 in the new look: the mill town lit at 18:30 with the phasor card; the bank has brought the power factor to 0.95" width="1600" height="900" loading="lazy"></a><figcaption><b>Chapter 3, new look.</b> A capacitor bank pulls the mill's current back toward the voltage.</figcaption></figure>
-      <figure><a href="assets/shots/phasors.jpg"><img src="assets/shots/phasors.jpg" alt="Chapter 4: generator phasors drawn from the player's answer" width="1600" height="900" loading="lazy"></a><figcaption><b>Generator phasors</b> · chapter 4</figcaption></figure>
-      <figure><a href="assets/shots/relays.jpg"><img src="assets/shots/relays.jpg" alt="Chapter 7: four inverse-time relay curves and their grading margins" width="1600" height="900" loading="lazy"></a><figcaption><b>Relay coordination</b> · chapter 7</figcaption></figure>
-      <figure><a href="assets/shots/tcc.jpg"><img src="assets/shots/tcc.jpg" alt="Chapter 8: recloser and fuse curves on a time-current chart" width="1600" height="900" loading="lazy"></a><figcaption><b>Fuse saving</b> · chapter 8</figcaption></figure>
-      <figure><a href="assets/shots/duck.jpg"><img src="assets/shots/duck.jpg" alt="Chapter 6: the shift report after the dusk ramp" width="1600" height="900" loading="lazy"></a><figcaption><b>The sun goes down</b> · chapter 6</figcaption></figure>
-      <figure><a href="assets/shots/fault.jpg"><img src="assets/shots/fault.jpg" alt="Chapter 7: an incident report naming the breaker and the fault current" width="1600" height="713" loading="lazy"></a><figcaption><b>An incident report</b> · chapter 7</figcaption></figure>
+      <figure><a href="assets/shots/look-street.jpg"><img src="assets/shots/look-street.jpg" alt="WO-10: a street at dusk, the neutral wire glowing with its current over a row of lit houses, and the planning card at the bottom" width="1600" height="900" loading="lazy"></a><figcaption><b>Balance the Phases</b> · chapter 4</figcaption></figure>
+      <figure><a href="assets/shots/look-steam-report.jpg"><img src="assets/shots/look-steam-report.jpg" alt="WO-19: the incident report after a unit trip, steam over the plant and the frequency dial showing the dip" width="1600" height="900" loading="lazy"></a><figcaption><b>A unit trips</b> · chapter 6 · the report goes to the plant</figcaption></figure>
+      <figure><a href="assets/shots/look-province-day.jpg"><img src="assets/shots/look-province-day.jpg" alt="WO-17: a town and its substation by day, among fields, roads and a chimney" width="1600" height="900" loading="lazy"></a><figcaption><b>The province by day</b> · chapter 5</figcaption></figure>
+      <figure><a href="assets/shots/look-breaker-report.jpg"><img src="assets/shots/look-breaker-report.jpg" alt="WO-23: the incident report, smoke at the breaker that failed to open and the estate dark" width="1600" height="900" loading="lazy"></a><figcaption><b>The breaker that did not open</b> · chapter 7</figcaption></figure>
+      <figure><a href="assets/shots/look-primer.jpg"><img src="assets/shots/look-primer.jpg" alt="An idea card, Spinning mass slows the fall, with the frequency dip and the inertia chips" width="1600" height="900" loading="lazy"></a><figcaption><b>An idea card</b> · chapter 6</figcaption></figure>
+      <figure><a href="assets/shots/look-townline.jpg"><img src="assets/shots/look-townline.jpg" alt="WO-06: a powerhouse in a valley and a 15 km line glowing with the power it wastes, running to a town" width="1600" height="900" loading="lazy"></a><figcaption><b>The Town Line</b> · chapter 2</figcaption></figure>
+      <figure><a href="assets/shots/look-mill.jpg"><img src="assets/shots/look-mill.jpg" alt="The mill in the evening: sheds with lit windows, two chimneys, tanks and a rail siding" width="1600" height="900" loading="lazy"></a><figcaption><b>The mill</b> · chapter 3</figcaption></figure>
+      <figure><a href="assets/shots/look-substation.jpg"><img src="assets/shots/look-substation.jpg" alt="WO-23: the 33 kV substation and the estate it feeds at night, with people under the street lamps and a car on the road" width="1600" height="900" loading="lazy"></a><figcaption><b>The substation estate</b> · chapter 7</figcaption></figure>
+      <figure><a href="assets/shots/look-province-night.jpg"><img src="assets/shots/look-province-night.jpg" alt="WO-16: the province at night, its towns lit and the lines between them" width="1600" height="900" loading="lazy"></a><figcaption><b>The province at night</b> · chapter 5</figcaption></figure>
     </div>
-  </div>
-</section>
+  </section>
 
 <section class="band" id="story">
   <div class="wrap">
@@ -161,7 +174,7 @@
     <h2>Ten years as a district engineer</h2>
     <div class="career-grid">
       <div class="career-copy">
-        <p>Two substations, nine feeders, about 40,000 customers. One quarter at a time. Each project card shows what it does before you buy it. Classic 2D look.</p>
+        <p>Two substations, nine feeders, about 40,000 customers. One quarter at a time. Each project card shows what it does before you buy it. The district is drawn in 3D, with each home lit by what its feeder delivers.</p>
         <dl class="terms">
           <dt>SAIDI</dt><dd>minutes off per customer in a year</dd>
           <dt>SAIFI</dt><dd>power cuts per customer in a year</dd>
@@ -169,12 +182,10 @@
         <p>Assets age. Load grows. Storms come with a forecast. Nine districts, plus one weekly district that is the same for everyone.</p>
         <p><a href="wiki/career.html">The Career guide in the wiki →</a></p>
       </div>
-      <figure class="taped"><img src="assets/shots/career-letter.jpg" alt="The Career screen: a letter from the hospital on the desk, the district map behind it" width="1400" height="787" loading="lazy"><figcaption>A letter on the desk. Each answer shows its cost first.</figcaption></figure>
+      <figure class="taped"><img src="assets/shots/look-career.jpg" alt="The Career district at the start of year 1: two substations, nine feeders with their loading, and the section being looked at" width="1600" height="899" loading="lazy"><figcaption>Home Counties, year 1: nine feeders, two primaries.</figcaption></figure>
     </div>
     <div class="districts">
-      <figure><img src="assets/shots/home-counties-map.jpg" alt="Home Counties: fields, named villages and the hospital on its feeder" width="980" height="500" loading="lazy"><figcaption><b>Home Counties</b> Balanced: fields, villages, the hospital on F1.</figcaption></figure>
-      <figure><img src="assets/shots/harbour-city-map.jpg" alt="Harbour City: cable routes along a street grid down to the harbour, cranes on the quays and a tram on the high street" width="980" height="500" loading="lazy"><figcaption><b>Harbour City</b> A street grid of underground cable: rare faults that take a day. Ties pay; auto-reclose stays off.</figcaption></figure>
-      <figure><img src="assets/shots/high-moor-map.jpg" alt="High Moor: one primary by the villages and one far up the moor, its feeders running long trunks down the valleys" width="980" height="500" loading="lazy"><figcaption><b>High Moor</b> One substation far up the moor, long trunks down the valleys, winter storms. Reclosers pay.</figcaption></figure>
+      <figure><img src="assets/shots/look-career-city.jpg" alt="Harbour City: cable routes down a street grid to the quays, two primaries and nine feeders" width="1600" height="899" loading="lazy"><figcaption><b>Harbour City</b> A street grid of underground cable: rare faults that take a day to joint.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -212,6 +223,7 @@
 
 <footer class="foot">
   <p>GRID is one of the <a href="https://blackmetal.tech">blackmetal.tech</a> learning games, where the equations are the rules. Places, people and companies are fictional.</p>
+  <p>Models, ground textures and skies are CC0, from Kenney, Quaternius, Poly Haven and ambientCG. Fonts are IBM Plex and Big Shoulders Display (SIL Open Font License). <a href="https://github.com/blackmetaltech/grid/blob/master/docs/ASSETS.md">Full credits</a>.</p>
   <p><a href="https://github.com/blackmetaltech/grid">Source</a> · <a href="wiki/">Wiki</a> · <a href="https://github.com/blackmetaltech/grid/issues">Issues</a></p>
 </footer>
 <dialog id="lightbox" aria-label="Screenshot"><img alt=""><button type="button" aria-label="Close">×</button></dialog>

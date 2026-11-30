@@ -52,7 +52,7 @@ static func conditions(app: CbApp, li: Dictionary) -> Array:
 		var t := _th_text(str(k), float(th[k]))
 		if str(k) in ["vLoadMinV", "loadBusMinPu"] and win != "": t += ", " + win
 		out.append(t)
-	if th.has("marginStar3M"): out.append(T("WO_COND_CLEARANCE"))   # route jobs: the survey refuses a span that sags too low, so clearance is a build rule the player must know up front
+	if th.has("marginStar3M"): out.append(T("WO_COND_CLEARANCE"))   # route jobs: a span that sags too low trips at the peak (the survey accepts it: 11-28b B35), so clearance is a build rule the player must know up front
 	if li.get("fogBlock") != null: out.append(T("WO_COND_FOG") % str(li.get("fogTime", "")))   # L29: the fog rolls in at a set time and every insulator is tested
 	var rules = app.b.g.get("rules", {})
 	if rules is Dictionary and rules.get("cableCutBlock") != null:   # L30: the anchor cuts the cable at a set time and the island has to ride on its battery to the end of the run
@@ -94,7 +94,7 @@ static func lamp_texts(li: Dictionary) -> Array:
 			var tx := _th_text(str(k), float(th[k])); var lw := tx.substr(0, 1).to_lower() + tx.substr(1)
 			if not extra.has(lw): extra.append(lw)   # two conditions can share a threshold (L28)
 		var sec: bool = str(li.get("histogram", "")) == "score" and str(li.get("scoreUnit", "money")) == "s"
-		var pct: bool = str(li.get("histogram", "")) == "score" and str(li.get("scoreUnit", "money")) == "pct"   # L36: the score is the mean prediction error in percent
+		var pct: bool = str(li.get("histogram", "")) == "score" and str(li.get("scoreUnit", "money")) == "pct"   # L36: the score is the worst prediction error in percent (11-28b: the lamp said mean; the engine takes the max)
 		var scored: bool = str(li.get("histogram", "")) == "score"
 		var fa := ("%s s" % WorkOrder.num(snappedf(float(fz.starA), 0.01))) if sec else (WorkOrder.num(snappedf(float(fz.starA), 0.01)) if pct else CbRegion.money(float(fz.starA), false, 0))
 		var fb := ("%s s" % WorkOrder.num(snappedf(float(fz.starB), 0.01))) if sec else (WorkOrder.num(snappedf(float(fz.starB), 0.01)) if pct else CbRegion.money(float(fz.starB), false, 0))
@@ -162,7 +162,7 @@ static func open(app: CbApp) -> void:
 	var fresh: bool = int(app.b.g.get("tick", 0)) <= int(app.b.g.get("levelStart", 0))
 	var w := minf(880.0, app.vw() - 40.0)
 	var compact := PaperKit.compact(app)   # landscape phone: Goal and "To pass" first, everything else scrolls under a "more" cue
-	var short: bool = app.vs_h() < 840.0 or _force_short
+	var short: bool = _force_short or (app.vs_h() < 840.0 and compact)   # 1.19: a short screen tries the card at its own height first (_fit switches to the scrolling sheet only if it does not fit); the prologue's card was a third empty at 720 px
 	PaperKit.glass = GridTheme.look2   # LOOK2: the work order in the glass language over the 3D province (1.16); reset below
 	var d := PaperKit.sheet(app, "workorder", w, (app.vs_h() - 24.0) if short else 0.0, 0.45 if PaperKit.glass else 0.8, (14.0 if compact else 24.0) if PaperKit.glass else (18.0 if compact else 30.0))
 	_d = d
@@ -243,6 +243,12 @@ static func _footer(app: CbApp, vb: VBoxContainer, li: Dictionary, fresh: bool) 
 			CbSettings.last_mode = id; CbSettings.save_all()
 			instant_next = true
 			GridLoading.start(app, str(li.id))))
+	var prs := PrimerData.for_job(str(li.id))
+	if not prs.is_empty():   # the job's concept primers again (owner 11-29): the work order steps aside while they show, then comes back
+		var pb := PaperKit.btn(T("PRIMER_WO_BTN"), false, func():
+			close_now()
+			PrimerCard.open(app, prs, func(): open(app), true), 18)
+		pb.name = "PrimerReplay"; left.add_child(pb)
 	var go := PaperKit.btn(T("WO_TAKE") if fresh else T("WO_BACK"), true, func(): close(app), 22)
 	go.name = "Take"; go.custom_minimum_size.x = 220; foot.add_child(go)
 	var chips: Array = left.find_children("Chip_*", "Button", true, false)

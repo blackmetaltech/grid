@@ -105,15 +105,16 @@ func _chip8(r: Rect2, label: String, sub: String, on: bool, id: String, arg, ena
 	var col := GridTheme.SODIUM if on else (GridTheme.TEXT if enabled else GridTheme.DIM)
 	if sub == "": _text(_mono(), 12, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 4.0), label, col, r.size.x, 1)
 	else:
-		_text(_mono(), 12, Vector2(r.position.x, r.position.y + r.size.y * 0.5 - 4.0), label, col, r.size.x, 1)
-		_text(_mono(), 9, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 12.0), sub, Color(GridTheme.TEXT, 0.6), r.size.x, 1)
+		var l3 := _look3()   # 3D: 18 px between the baselines of the two lines at the 16 px floor
+		_text(_mono(), 12, Vector2(r.position.x, r.position.y + r.size.y * 0.5 - (5.0 if l3 else 4.0)), label, col, r.size.x, 1)
+		_text(_mono(), 9, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + (13.0 if l3 else 12.0)), sub, Color(GridTheme.TEXT, 0.6), r.size.x, 1)
 
 ## A status line in the panel's lower-left corner (the bottom-right belongs to the price tag).
 func _status(ip: Rect2, text: String, col: Color, y := 124.0, w := 440.0) -> void:
 	GridText.dm(self, _mono(), ip.position + Vector2(0.0, y + 10.0), text, HORIZONTAL_ALIGNMENT_LEFT, w, GridTheme.fs(11), 3, col)
 
 # ---- stage helpers -----------------------------------------------------------------------------------------------------------------
-func _card(r: Rect2) -> void: draw_style_box(GridTheme.ink_sb(INK_CARD, 10, 0.0), r)
+func _card(r: Rect2) -> void: draw_style_box(_box_sb(INK_CARD), r)   # glass over the 3D place, navy ink on the classic stage
 
 func _lines(r: Rect2, title: String, lines: Array, fsz := 11, gap := 6.0) -> void:
 	_card(r); _text(_semi(), 11, r.position + Vector2(12.0, 20.0), title, GridTheme.SODIUM)
@@ -236,7 +237,7 @@ func _profile(r: Rect2, tree: Array, xs_km: Array, series: Array) -> void:
 	draw_rect(Rect2(_pt(0.0, hi), Vector2(pr.size.x, _pt(0.0, lo).y - _pt(0.0, hi).y)), Color(GridTheme.GOOD, 0.10))
 	draw_line(_pt(0.0, lo), _pt(total, lo), Color(GridTheme.BAD, 0.7), 1.5); draw_line(_pt(0.0, hi), _pt(total, hi), Color(GridTheme.BAD, 0.7), 1.5)
 	_text(_mono(), 10, _pt(total, lo) + Vector2(-190, 12), T("C8_BAND_LO") % WorkOrder.num(float(band.loV)), Color(GridTheme.BAD, 0.9))
-	_text(_mono(), 10, _pt(total, hi) + Vector2(-190, -4), T("C8_BAND_HI") % WorkOrder.num(float(band.hiV)), Color(GridTheme.BAD, 0.9))
+	_text(_mono(), 10, _pt(total, hi) + Vector2(-190, 18 if _look3() else -4), T("C8_BAND_HI") % WorkOrder.num(float(band.hiV)), Color(GridTheme.BAD, 0.9))
 	var lgx := 0.0
 	for s in series:
 		var pts := [[0.0, float(band.nominalV)]]
@@ -253,3 +254,15 @@ func _cum_km(tree: Array) -> Array:
 	var out := [0.0]; var c := 0.0
 	for n in tree: c += float(n.km); out.append(c)
 	return out
+
+# ---- the 3D countryside (world3d/stage3d_ch8.gd): the charts stay as glass cards over the sky, the places carry chips -----------------------------------
+## The height the glass cards take at the top of the 3D view: they stay clear of the panel, and a chip hung on the place never rises into them.
+func _cards3_h(maxh := 340.0) -> float: return clampf(_stage_bottom() - TOP - 12.0, 200.0, maxh)
+
+## A card on the left and one on the right of the top of the view, as wide as the screen allows; returns [left, right].
+func _cards3(lw: float, rw: float, h: float) -> Array:
+	var w := _right()
+	var l := Rect2(Vector2(M, TOP), Vector2(minf(lw, w * 0.44), h))
+	var r := Rect2(Vector2(w - M - minf(rw, w * 0.34), TOP), Vector2(minf(rw, w * 0.34), h))
+	_pins.append(l); _pins.append(r)   # the chips on the place step round the cards
+	return [l, r]

@@ -31,6 +31,7 @@ var _house_mm: Array[MultiMesh] = []
 var _house_map: Array = []       # per multimesh: Array of [town_id, energy index]
 var _town_lamps: Dictionary = {} # town id -> Array[Node3D] (lamps, light pools)
 var _yard_lights: Dictionary = {}# sub id -> Array[Node3D]
+var _yard_wins: Dictionary = {}  # sub id (or "town:<id>") -> the control-room window bands: lit while the bus is live, day or night
 var _wire_glow: Dictionary = {}  # line id -> MeshInstance3D (glow overlay of the conductors)
 var _cable: Dictionary = {}      # sea cable visuals
 var _battery: Dictionary = {}
@@ -49,9 +50,17 @@ var _cam_fresh := false
 var _big_centre := Vector2(INF, INF)   # the largest town's centre (world x, z): the opening camera looks at it when it is far from the map's middle (chapter 3 maps)
 var _town_lit := PackedFloat32Array()   # per town index: the lit share shown, eased toward the engine's over one wave
 var _wave := {}                  # town id -> {t0, sig}: when the town's energies last changed (the wave runs out from the centre)
+var _perf_off: PackedStringArray = OS.get_environment("CB_PERF_OFF").split(",")   # QA: switch a cost off to find what a frame spends (forests, houses, lamps, lines, water, shed, farterrain, 3d, glow, fsr)
+var _town_geo := {}              # town id -> {c: Vector2 centre (m), rot: float main-street angle, cnt: int energy sectors}
+var _subst := {}                 # town id -> {p: Vector3 yard centre, dir: Vector2 unit vector from the town towards the incoming transmission line}
+var _towers := {}                # line id -> PackedVector3Array of tower bases (the geometry a truth test reads; a headless MultiMesh keeps no transforms)
+var _edge_root: Node3D           # the glowing line along each boundary between served and shed sectors of a live town
+var _edge_sig := {}              # town id -> the boundaries drawn (angles), so a mesh is built only when they change
 var _warn: Array = []            # red warning lights on the yard gantries: blink at night
 var _warn_l: Array = []          # red warning lights on the tower tops
+var _night_lights: Array = []    # 1.19: works floodlights: on at night
 var dist_max := DIST_MAX
+var _rig := CamRig.new()   # the player's camera: angle kept, the eye comes in along its line (cam_rig.gd)
 const WAVE_S := 3.2              # seconds for a wave to cross a town
 
 # camera rig (smoothed toward the goal values)
@@ -63,6 +72,7 @@ var _g_target := Vector3.ZERO
 var _g_yaw := 0.0
 var _g_pitch := deg_to_rad(38.0)
 var _g_dist := 3000.0
+const LOW_SCALE := 0.8   # the low tier's 3D render scale (FSR 1 up to the window); CB_SCALE3D overrides it for measurement
 const PITCH_MIN := deg_to_rad(8.0)
 const PITCH_MAX := deg_to_rad(84.0)
 const DIST_MIN := 60.0
@@ -114,6 +124,9 @@ func _make_env() -> void:
 	var nt := NoiseTexture2D.new(); nt.seamless = true; nt.width = 512; nt.height = 512
 	var fn := FastNoiseLite.new(); fn.frequency = 0.012; fn.fractal_octaves = 5; nt.noise = fn
 	sky_mat.set_shader_parameter("noise", nt)
+	if ResourceLoader.exists("res://world3d/tex/sky_day_pano.hdr"):   # CC0 HDRIs (docs/ASSETS.md): a midday sky for the day, the night sky with its moon; the shader turns each to the scene's sun and moon
+		sky_mat.set_shader_parameter("pano_day", load("res://world3d/tex/sky_day_pano.hdr")); sky_mat.set_shader_parameter("pano_day_k", 1.0)
+		sky_mat.set_shader_parameter("pano", load("res://world3d/tex/sky_night_pano.hdr")); sky_mat.set_shader_parameter("pano_k", 1.0)
 	sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_256
 	sky.process_mode = Sky.PROCESS_MODE_REALTIME if quality == "high" else Sky.PROCESS_MODE_INCREMENTAL
 	env.sky = sky
@@ -124,7 +137,7 @@ func _make_env() -> void:
 	env.glow_enabled = quality != "low"
 	if quality == "low":   # integrated GPUs: ambient from a fixed colour set by the clock (no sky radiance updates), no reflections
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-		env.sky.process_mode = Sky.PROCESS_MODE_QUALITY; env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL; env.sky.radiance_size = Sky.RADIANCE_SIZE_32   # 11-29: QUALITY redid the whole radiance map at every clock change (about 0.5 ms on the iGPU), and low uses neither sky ambient nor reflections
 	env.glow_intensity = 0.7; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true
@@ -142,6 +155,8 @@ func _make_env() -> void:
 		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.00012; env.volumetric_fog_length = 2200.0
 		env.volumetric_fog_anisotropy = 0.6; env.volumetric_fog_ambient_inject = 0.35
 		env.volumetric_fog_gi_inject = 0.0   # 1.18: SDFGI lit the haze over every town into a pale disc (the "halo", lead's art review); proven by switching each effect off
+	if _perf_off.has("fsr"): get_viewport().scaling_3d_scale = 1.0
+	if _perf_off.has("3d"): RenderingServer.viewport_set_disable_3d(get_viewport().get_viewport_rid(), true)
 	var off := OS.get_environment("CB_FX_OFF").split(",")   # QA: switch single effects off to find what draws an artefact
 	if off.has("sdfgi"): env.sdfgi_enabled = false
 	if off.has("ssr"): env.ssr_enabled = false
@@ -154,7 +169,7 @@ func _make_env() -> void:
 	sun.light_angular_distance = 0.6
 	add_child(sun)
 	moon = DirectionalLight3D.new(); moon.name = "Moon"; moon.shadow_enabled = quality == "high"
-	moon.directional_shadow_max_distance = 6000.0; moon.light_color = Color(0.62, 0.72, 1.0)
+	moon.directional_shadow_max_distance = 6000.0; moon.light_color = Color(0.78, 0.82, 0.95)   # 11-28b: a silver moon (the saturated blue turned every wall and tower lavender)
 	add_child(moon)
 	# 1.18: the sun and moon lit the haze only inside their shadow range, so a disc of brighter haze sat round the town in view (Sigrid, r7-d);
 	# proven by switching it off alone (CB_FX_OFF=sunfog). The haze keeps its ambient light.
@@ -169,17 +184,21 @@ func _make_env() -> void:
 		get_viewport().msaa_3d = Viewport.MSAA_2X
 		get_viewport().use_taa = true
 	else:   # low: the 3D view renders at 60 % and is scaled up; the UI stays at full resolution
-		get_viewport().scaling_3d_scale = 0.6
+		get_viewport().scaling_3d_scale = float(OS.get_environment("CB_SCALE3D")) if OS.has_environment("CB_SCALE3D") else LOW_SCALE   # 11-28: was 0.6; at 0.6 the conductors were sub-pixel and striped
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; get_viewport().fsr_sharpness = 0.35   # FSR 1 upscale with sharpening, not a bilinear blur
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA   # 11-28 (Sigrid): with no AA the lattice towers and thin lines aliased into zebra stripes on the closer chapter 5-6 cameras
 
 ## Palette by minute of the day (docs/LOOK2.md "Light"): day, golden hour, blue hour, night.
 func _sky_at(mn: float) -> Dictionary:
 	var n := WorldMath.night(mn); var d := WorldMath.dusk(mn)
 	var zen := Color(0.20, 0.40, 0.74).lerp(Color(0.02, 0.035, 0.09), n).lerp(Color(0.09, 0.17, 0.42), d * 0.7)   # blue hour: a deep blue zenith
 	var hor := Color(0.70, 0.80, 0.90).lerp(Color(0.06, 0.09, 0.18), n).lerp(Color(0.95, 0.72, 0.52), d * 0.55)   # a peach band, not a red wash
+	var nsk := Look3D.night_sky(Color(0.20, 0.40, 0.74).lerp(Color(0.09, 0.17, 0.42), d * 0.7), Color(0.70, 0.80, 0.90).lerp(Color(0.95, 0.72, 0.52), d * 0.55), n)   # 11-29 class 1: one night palette
+	zen = nsk[0]; hor = nsk[1]
 	return {"n": n, "d": d, "zen": zen, "hor": hor}
 
 func _update_sky(mn: float) -> void:
+	mn = ShiftReport.night_hold(mn)
 	var s := _sky_at(mn)
 	var n: float = s.n; var d: float = s.d
 	sky_mat.set_shader_parameter("zenith", s.zen); sky_mat.set_shader_parameter("horizon", s.hor)
@@ -197,20 +216,22 @@ func _update_sky(mn: float) -> void:
 	if sun.visible: sun.look_at_from_position(Vector3.ZERO, -to_sun, Vector3.UP if absf(to_sun.y) < 0.99 else Vector3.FORWARD)
 	var lowk := clampf(elev / deg_to_rad(12.0), 0.0, 1.0)
 	sun.light_color = Color(1.0, 0.66, 0.40).lerp(Color(1.0, 0.95, 0.88), lowk)   # golden, not red
-	sun.light_energy = clampf((elev + deg_to_rad(4.0)) / deg_to_rad(10.0), 0.0, 1.0) * lerpf(0.9, 2.2, lowk)
+	sun.light_energy = clampf((elev + deg_to_rad(4.0)) / deg_to_rad(10.0), 0.0, 1.0) * lerpf(0.9, 1.75, lowk)   # 1128c: 2.2 washed noon fields to pastel
 	var mdir := Vector3(-0.45, 0.40, -0.80).normalized()   # a low moon: long moon shadows show the relief at night   # a high moon in the north-east sky, constant through the job's evening
 	moon.look_at_from_position(Vector3.ZERO, -mdir, Vector3.UP)
-	moon.light_energy = 0.85 * smoothstep(0.35, 0.85, n)
+	moon.light_energy = 0.6 * smoothstep(0.35, 0.85, n)   # 11-28b: was 0.85 (with the exposure lift, night read as flat blue day)
 	moon.visible = moon.light_energy > 0.01
 	if moon.visible and sun.visible: moon.shadow_enabled = false
 	elif quality == "high": moon.shadow_enabled = true
 	sky_mat.set_shader_parameter("moon_dir", mdir)
 	env.ambient_light_sky_contribution = lerpf(1.0, 0.45, n) * (1.0 - 0.55 * d)   # golden hour: cool shadows against the warm sun, not a maroon wash
-	env.ambient_light_color = Color(0.13, 0.17, 0.30).lerp(Color(0.30, 0.38, 0.55), d * (1.0 - n))
-	env.ambient_light_energy = lerpf(1.0, 1.1, n)
+	env.ambient_light_color = Color(0.12, 0.14, 0.20).lerp(Color(0.30, 0.38, 0.55), d * (1.0 - n))   # 11-28b: was (0.13, 0.17, 0.30), a blue night
+	env.ambient_light_energy = lerpf(1.0, 0.75, n)
+	if quality == "low":   # 11-28b (B09): the low tier takes its ambient from this colour alone, and by day it was the night colour: towers and walls went black on their shadow side
+		env.ambient_light_color = Color(0.58, 0.62, 0.70).lerp(Color(0.30, 0.38, 0.55), d).lerp(Color(0.12, 0.14, 0.20), n)
 	env.fog_light_color = (s.hor as Color).lerp(Color(0.46, 0.55, 0.72), 0.75 * d * (1.0 - n)).lerp(Color(0.05, 0.08, 0.15), n * 0.6)   # haze stays cool at golden hour
 	env.fog_light_energy = lerpf(1.0, 0.5, n)
-	env.tonemap_exposure = lerpf(1.0, 1.55, n)
+	env.tonemap_exposure = lerpf(1.0, 1.3, n)
 	if env.volumetric_fog_enabled:
 		env.volumetric_fog_albedo = Color(0.9, 0.85, 0.8).lerp(Color(0.5, 0.55, 0.7), n)
 		# 1.18 (manager review: L05 washed out under white haze): thin haze by day, the full haze only at dusk and night
@@ -219,6 +240,7 @@ func _update_sky(mn: float) -> void:
 	env.adjustment_contrast = lerpf(1.06, 1.14, day); env.adjustment_saturation = lerpf(1.04, 1.16, day)   # daylight colour with some bite
 	for wm in _water_mats: wm.set_shader_parameter("night", n)
 	if _terrain_mat != null: _terrain_mat.set_shader_parameter("night", n)
+	Look3D.grade(env, moon, n, d, quality, [_terrain_mat])
 
 # --------------------------------------------------------------------------------------------------------------------
 # Model in
@@ -235,6 +257,9 @@ func _tp(label: String) -> void:
 
 func set_model(m: Dictionary) -> void:
 	model = m
+	if not _rep_shed.is_empty():
+		if ShiftReport.is_open(): _apply_rep_shed()
+		else: _rep_shed = {}
 	_tp("")
 	var has_t: bool = m.get("terrain") is Dictionary and not (m.terrain as Dictionary).is_empty()
 	var tid: String = str(m.terrain.id) if has_t else "gen:" + str(m.level)
@@ -260,7 +285,9 @@ func set_model(m: Dictionary) -> void:
 	_cam_fresh = false
 	var rsig := JSON.stringify([m.routes.map(func(r): return [r.id, r.supports.size(), r.spans.map(func(s): return s.sag_m)]), m.lines.map(func(l): return [l.id, l.kind, l.pts])])
 	if rsig != _routes_sig:
-		_routes_sig = rsig; _build_lines(); _tp("lines")
+		_routes_sig = rsig; _tp("")
+		if not _perf_off.has("lines"): _build_lines()
+		_tp("lines")
 	_update_dynamic()
 	_tp("dynamic")
 
@@ -291,7 +318,11 @@ func _build_static() -> void:
 	var mn := NoiseTexture2D.new(); mn.seamless = true; mn.width = 512; mn.height = 512
 	var fn := FastNoiseLite.new(); fn.frequency = 0.008; fn.fractal_octaves = 4; mn.noise = fn
 	_terrain_mat.set_shader_parameter("macro_noise", mn)
-	if field is GenField: _terrain_mat.set_shader_parameter("grass_tint", Vector3(0.66, 0.92, 0.5))
+	if field is GenField:
+		_terrain_mat.set_shader_parameter("grass_tint", Vector3(0.62, 0.95, 0.58))
+		_terrain_mat.set_shader_parameter("grass_hue", Vector3(0.72, 1.0, 1.55)); _terrain_mat.set_shader_parameter("warm_drift", Vector3(1.03, 1.05, 1.0)); _terrain_mat.set_shader_parameter("crop_hue", Vector3(0.74, 1.04, 1.30))   # 1128c r3: fresh green and pale wheat, not olive and ochre
+		_terrain_mat.set_shader_parameter("wheat_c", Vector3(0.74, 0.68, 0.46)); _terrain_mat.set_shader_parameter("stubble_c", Vector3(0.60, 0.57, 0.43))
+	else: _terrain_mat.set_shader_parameter("grass_tint", Vector3(0.74, 0.95, 0.56))   # 1.19 (CRITIQUE-1.18: the Mainland read pale): greener pasture, the same family as the province
 	if quality == "low": _terrain_mat.set_shader_parameter("cheap", true)
 	var step := 12.5 if quality == "high" else (20.0 if quality == "medium" else 30.0)
 	var margin := 900.0
@@ -309,8 +340,10 @@ func _build_static() -> void:
 	fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if quality != "high" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_root_static.add_child(fm)
 	_tp("terrain_far")
-	_build_water(); _tp("water")
-	_build_forests(near); _tp("forests")
+	if not _perf_off.has("water"): _build_water()
+	_tp("water")
+	if not _perf_off.has("forests"): _build_forests(near)
+	_tp("forests")
 	_build_rocks(); _tp("rocks")
 	if not field is GenField: _build_farms(); _tp("farms")
 	print("LOOK2 terrain built in %d ms (step %.1f m)" % [Time.get_ticks_msec() - t0, step])
@@ -346,7 +379,7 @@ func _build_farms() -> void:
 			any = true
 	if not any: return
 	st.generate_normals()
-	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.9; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.9   # 1128c: closed and wound outward, so it culls like the rest
 	var mi := MeshInstance3D.new(); mi.name = "Farms"; mi.mesh = st.commit(); mi.material_override = mat; _root_static.add_child(mi)
 
 ## A box with a gable roof, at offset `off` (x along ax, z along az) from o, for _build_farms.
@@ -357,16 +390,16 @@ func _farm_box(st: SurfaceTool, o: Vector3, ax: Vector3, az: Vector3, off: Vecto
 	st.set_color(wall)
 	for k in 4:
 		var p0: Vector3 = b[k]; var p1: Vector3 = b[(k + 1) % 4]
-		st.add_vertex(p0); st.add_vertex(p1 + up); st.add_vertex(p1)
-		st.add_vertex(p0); st.add_vertex(p0 + up); st.add_vertex(p1 + up)
+		st.add_vertex(p0); st.add_vertex(p1); st.add_vertex(p1 + up)   # 1128c: walls and roofs were inside out (hidden by CULL_DISABLED, lit from inside)
+		st.add_vertex(p0); st.add_vertex(p1 + up); st.add_vertex(p0 + up)
 	var r0 := c - hx + up + Vector3(0, rh, 0); var r1 := c + hx + up + Vector3(0, rh, 0)
 	st.set_color(wall)   # gable ends
 	st.add_vertex(b[0] + up); st.add_vertex(r0); st.add_vertex(b[3] + up)
 	st.add_vertex(b[1] + up); st.add_vertex(b[2] + up); st.add_vertex(r1)
 	st.set_color(roof)
 	for q in [[b[0] + up, b[1] + up, r1, r0], [b[2] + up, b[3] + up, r0, r1]]:
-		st.add_vertex(q[0]); st.add_vertex(q[2]); st.add_vertex(q[1])
-		st.add_vertex(q[0]); st.add_vertex(q[3]); st.add_vertex(q[2])
+		st.add_vertex(q[0]); st.add_vertex(q[1]); st.add_vertex(q[2])
+		st.add_vertex(q[0]); st.add_vertex(q[2]); st.add_vertex(q[3])
 
 func _build_water() -> void:
 	_water_mats.clear()
@@ -431,7 +464,7 @@ func _build_water() -> void:
 		rv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_root_static.add_child(rv)
 
-func _mm_chunked(mesh: Mesh, xforms: Array, cols: Array, mat: Material, chunk_m: float, vis_end: float, name: String, shadows := true) -> void:
+func _mm_chunked(mesh: Mesh, xforms: Array, cols: Array, mat: Material, chunk_m: float, vis_end: float, name: String, shadows := true, vis_begin := 0.0) -> void:
 	var buckets := {}
 	for k in xforms.size():
 		var o: Vector3 = (xforms[k] as Transform3D).origin
@@ -446,6 +479,7 @@ func _mm_chunked(mesh: Mesh, xforms: Array, cols: Array, mat: Material, chunk_m:
 			mm.set_instance_transform(q, xforms[ids[q]]); mm.set_instance_color(q, cols[ids[q]])
 		var mi := MultiMeshInstance3D.new(); mi.name = "%s_%d_%d" % [name, key.x, key.y]; mi.multimesh = mm; mi.material_override = mat
 		mi.visibility_range_end = vis_end; mi.visibility_range_end_margin = vis_end * 0.1
+		if vis_begin > 0.0: mi.visibility_range_begin = vis_begin; mi.visibility_range_begin_margin = vis_begin * 0.1
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_root_static.add_child(mi)
@@ -472,7 +506,7 @@ func _clear_of_infra(x: float, z: float) -> bool:
 	return true
 
 func _build_forests(near: Rect2) -> void:
-	var tmat := ShaderMaterial.new(); tmat.shader = load("res://world3d/shaders/tree.gdshader")
+	var tmat := Look3D.tree_mat()   # 1128c: registered, so the night reaches it
 	var con := Props3D.conifer(); var brd := Props3D.broadleaf()
 	var xc: Array = []; var cc: Array = []; var xb: Array = []; var cb: Array = []
 	var dens := 1.0 if quality == "high" else (0.55 if quality == "medium" else 0.12)
@@ -515,8 +549,25 @@ func _forest_poll() -> void:
 
 func _place_forests(xc: Array, cc: Array, xb: Array, cb: Array, tmat: Material, con: Mesh, brd: Mesh) -> void:
 	var ve := (7000.0 if quality == "high" else 4500.0) * (1.6 if field is GenField else 1.0)
-	_mm_chunked(con, xc, cc, tmat, 600.0, ve, "Conifers", quality != "low")
-	_mm_chunked(brd, xb, cb, tmat, 600.0, ve, "Broadleaf", quality != "low")
+	var kit := ResourceLoader.exists(Assets3D.DIR + "trees/broad_a_lod1.glb")
+	# three LODs: the CC0 photogrammetry trees cut in Blender (LOD0 about 4-8 k triangles near the camera, LOD1 800 beyond it), then the generated
+	# trees from 1.4 km out, where one is a few pixels; the lists are split by kind first (two firs, one broadleaf)
+	var far_from := 1400.0 if kit else 0.0
+	if kit:
+		var kinds := {}
+		for tk in Assets3D.TREE_KINDS: kinds[tk] = [[], []]
+		for pass_i in 2:
+			var xs: Array = xc if pass_i == 0 else xb; var cs: Array = cc if pass_i == 0 else cb
+			for i in xs.size():
+				var o: Vector3 = (xs[i] as Transform3D).origin
+				var k := Assets3D.broad_kind(o.x, o.z) if pass_i == 1 else Assets3D.conifer_kind(o.x, o.z)
+				(kinds[k][0] as Array).append(xs[i]); (kinds[k][1] as Array).append(cs[i])
+		for k in kinds:
+			var l: Array = kinds[k]
+			if quality != "low": Assets3D.forest_lod(_root_static, k, l[0], l[1], 0, 160.0, 0.0, 190.0, quality == "high")
+			Assets3D.forest_lod(_root_static, k, l[0], l[1], 1, 320.0, 150.0 if quality != "low" else 0.0, far_from + 120.0, false)
+	_mm_chunked(con, xc, cc, tmat, 600.0, ve, "Conifers", quality != "low", far_from)
+	_mm_chunked(brd, xb, cb, tmat, 600.0, ve, "Broadleaf", quality != "low", far_from)
 	print("LOOK2 trees: %d conifers, %d broadleaf" % [xc.size(), xb.size()])
 
 func _forest_row(j: int, near: Rect2, cell: float, nx: int) -> Array:
@@ -536,6 +587,9 @@ func _forest_row(j: int, near: Rect2, cell: float, nx: int) -> Array:
 		var h := field.height(x, z)
 		if h < 2.5: continue
 		var forest := field.is_forest(x, z, h)
+		if not forest and inside and field is TerrainField and not field is GenField and _h(i, j, 313) > 0.8:   # 1.19: a fringe of scattered trees round a wood
+			var fr0: float = field.forest_raw(x, z)
+			forest = fr0 > 0.14 and fr0 < 0.45
 		var lone := not forest and inside and lone_roll and field.kind_at_tile(int(x / tm), int(z / tm)) == TerrainField.K_GRASS   # a lone field tree
 		var hedge := false
 		if not forest and not lone and inside and hedge_line and field.kind_at_tile(int(x / tm), int(z / tm)) == TerrainField.K_GRASS:
@@ -594,11 +648,14 @@ func _nearest_town(p_tiles: Vector2) -> Dictionary:
 
 func _build_layout() -> void:
 	for c in _root_infra.get_children(): c.queue_free()
-	_house_mm.clear(); _house_map.clear(); _town_lamps.clear(); _yard_lights.clear(); _battery = {}; _lighthouse = {}; _unit_lights.clear()
-	_town_inst.clear(); _town_lampmm.clear(); _wave.clear(); _warn.clear()
+	_house_mm.clear(); _house_map.clear(); _town_lamps.clear(); _yard_lights.clear(); _yard_wins.clear(); _battery = {}; _lighthouse = {}; _unit_lights.clear()
+	_town_inst.clear(); _town_lampmm.clear(); _wave.clear(); _warn.clear(); _night_lights.clear(); _lamp_mats.clear()
+	_town_geo.clear(); _subst.clear(); _edge_sig.clear(); _works = {}; _solar = {}
+	if _edge_root != null: _edge_root.queue_free(); _edge_root = null
 	var hmat := ShaderMaterial.new(); hmat.shader = load("res://world3d/shaders/house.gdshader"); _hmat = hmat
+	hmat.set_shader_parameter("roof_far", PackedVector3Array(Assets3D.ROOF_TINTS_FAR))
 	var house := Props3D.house(); var block := Props3D.block()
-	var walls := [Color(0.86, 0.82, 0.74), Color(0.78, 0.72, 0.62), Color(0.9, 0.88, 0.84), Color(0.72, 0.62, 0.52), Color(0.82, 0.8, 0.76), Color(0.66, 0.6, 0.55)]
+	var walls := [Color(0.56, 0.34, 0.26), Color(0.62, 0.40, 0.30), Color(0.64, 0.60, 0.52), Color(0.80, 0.74, 0.62), Color(0.58, 0.58, 0.56), Color(0.72, 0.64, 0.52), Color(0.50, 0.30, 0.24)]   # 11-28b audit: brick, stone, cream and grey render (all pale creams read as sugar cubes)
 	if field is GenField: walls = [Color(0.78, 0.72, 0.62), Color(0.62, 0.36, 0.26), Color(0.84, 0.8, 0.72), Color(0.55, 0.32, 0.24), Color(0.7, 0.66, 0.6), Color(0.74, 0.6, 0.46), Color(0.5, 0.48, 0.46)]   # stone, brick, render
 	var places: Array = []   # [x, z, w, d, h, rot, town_id, idx, block?]
 	var gen := field is GenField
@@ -609,8 +666,34 @@ func _build_layout() -> void:
 	var garden: Array = []   # plots left as gardens (trees)
 	if gen:
 		places = tg.places
+		for cc in tg.centres:   # a core of taller blocks round each town's square, so a town has a silhouette from the map camera
+			var tid := str(cc[1]); var cnt := 1
+			for t in model.towns: if str(t.id) == tid: cnt = maxi(1, int(t.get("count", 1)))
+			for k in clampi(3 + cnt / 6, 3, 9):
+				var a := TAU * (float(k) + 0.5 * _h(k, cnt, 640)) / float(clampi(3 + cnt / 6, 3, 9)); var rr := 45.0 + 55.0 * _h(k, cnt, 641)
+				var bp: Vector2 = (cc[0] as Vector2) + Vector2(cos(a), sin(a)) * rr
+				var hh := 17.0 + 24.0 * _h(k, cnt, 642)
+				places.append([bp.x, bp.y, 16.0 + 6.0 * _h(k, cnt, 643), 14.0 + 5.0 * _h(k, cnt, 644), hh, a + PI * 0.5, tid, int(fposmod(a - float(cc[2]), TAU) / TAU * cnt) % cnt, true, 0.1 + 0.2 * _h(k, cnt, 645)])
+		var ncount := {}
+		for t in model.towns: ncount[str(t.id)] = maxi(1, int(t.get("count", 1)))
+		for ci in tg.centres.size():
+			var cc: Array = tg.centres[ci]
+			var rr := float((field as GenField).towns[ci].r) * 1.45 if field is GenField and ci < (field as GenField).towns.size() else 600.0
+			_town_geo[str(cc[1])] = {"c": cc[0], "rot": float(cc[2]), "cnt": mini(int(ncount.get(str(cc[1]), 1)), 64), "r": maxf(rr, 300.0)}   # each town's centre, main-street angle, energy sectors and edge radius
+		_gen_substations(tg.centres)
+		var pads: Array = []   # 1128c (audit: houses stood inside the WO-22 plant yard): [centre, radius]
+		for u in model.get("units", []):
+			if str(u.kind) in ["coal", "gas", "biomass", "nuclear", "diesel"]: pads.append([_plant_centre(u), 200.0 * _job_plant_scale()])
+		for id in _subst: pads.append([(_subst[id].p as Vector3), 70.0 * CITY_YARD_SCALE / 2.0])
+		if not pads.is_empty():
+			var keep: Array = []
+			for pl in places:
+				var ok := true
+				for c in pads: if Vector2(float(pl[0]) - (c[0] as Vector3).x, float(pl[1]) - (c[0] as Vector3).z).length() < float(c[1]): ok = false; break
+				if ok: keep.append(pl)
+			places = keep
 		var sm := MeshInstance3D.new(); sm.name = "Streets"; sm.mesh = TownGen.street_mesh(tg.streets, ground)
-		_street_mat = ShaderMaterial.new(); _street_mat.shader = load("res://world3d/shaders/street.gdshader"); sm.material_override = _street_mat
+		_street_mat = _new_street_mat(); sm.material_override = _street_mat
 		sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_infra.add_child(sm)
 		var radii: Array = []
 		for ti in tg.centres.size(): radii.append(float((field as GenField).towns[ti].r))
@@ -625,7 +708,7 @@ func _build_layout() -> void:
 		var names := {}
 		for t in model.towns: names[str(t.id)] = str(t.get("name", ""))
 		for cc in tg.centres:
-			if "Mill" in str(names.get(str(cc[1]), "")): _build_works(cc[0], cc[2], (field as GenField).town_edge(tg.centres.find(cc), cc[2]))
+			if "Mill" in str(names.get(str(cc[1]), "")): _build_works(cc[0], cc[2], (field as GenField).town_edge(tg.centres.find(cc), cc[2]), str(cc[1]))
 		for cc in tg.centres:
 			_build_hall(cc[0], cc[2], int(counts.get(str(cc[1]), 1)))
 			if int(counts.get(str(cc[1]), 1)) > best: best = int(counts.get(str(cc[1]), 1)); _big_centre = cc[0]
@@ -636,11 +719,14 @@ func _build_layout() -> void:
 		area_tg = TownGen.build(AreaTowns.new(field, model, big_areas), model, quality, ground)
 		places = area_tg.places
 		var sm2 := MeshInstance3D.new(); sm2.name = "Streets"; sm2.mesh = TownGen.street_mesh(area_tg.streets, ground)
-		_street_mat = ShaderMaterial.new(); _street_mat.shader = load("res://world3d/shaders/street.gdshader"); sm2.material_override = _street_mat
+		_street_mat = _new_street_mat(); sm2.material_override = _street_mat
 		sm2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_infra.add_child(sm2)
 		_core_mat = ShaderMaterial.new(); _core_mat.shader = load("res://world3d/shaders/town_core.gdshader")
 		_town_lit = PackedFloat32Array(); _town_lit.resize(64)
 		for k in places.size(): if _h(k, 1, 615) > 0.78: garden.append(Vector3(places[k][0], 0, places[k][1]) + Vector3(6, 0, 6).rotated(Vector3.UP, places[k][5]))
+		for cc in area_tg.centres:   # 1.19 (CRITIQUE-1.18: the Mainland town had no landmark): the church and its spire on the square, a water tower at the edge
+			_build_hall(cc[0], cc[2], 0)
+			_build_water_tower(cc[0] + Vector2(cos(cc[2] + 2.2), sin(cc[2] + 2.2)) * 150.0)
 	var plot_areas: Array = areas if area_tg.is_empty() else small_areas
 	for ai in plot_areas.size():
 		var tiles: Array = plot_areas[ai]
@@ -680,9 +766,17 @@ func _build_layout() -> void:
 				var x := ic.x * tm + cos(a) * r; var z := ic.y * tm + sin(a) * r * 0.8
 				places.append([x, z, 8.0 + 3.0 * _h(k, 5, 582), 6.5, 5.5 + 1.5 * _h(k, 6, 583), a + PI * 0.5, str(tw.id), k % count, false, float(k) / 16.0])
 			places.append([ic.x * tm + 8.0, ic.y * tm - 6.0, 22.0, 12.0, 7.0, 0.1, str(tw.id), 0, true, 0.0])   # the school hall
+	if _perf_off.has("houses"): places = []
+	if quality == "low": places = places.filter(func(p): return p[8] or _h(int(p[0] * 0.7), int(p[1] * 0.7), 650) < 0.72)   # the low tier keeps about 3 houses in 4 (the cores stay whole)
+	var kit_ok := ResourceLoader.exists(Assets3D.DIR + "houses/house_a.glb") and ResourceLoader.exists(Assets3D.DIR + "blocks/building-a.glb")
+	_kit_mats = Assets3D.kit_house_mats() if kit_ok else []
+	_kit_block_mats = Assets3D.kit_house_mats("block_palette_albedo.png", true) if kit_ok else []
 	for kind in [false, true]:
 		var sel: Array = places.filter(func(p): return p[8] == kind)
 		if sel.is_empty(): continue
+		if not _kit_mats.is_empty():
+			_build_kit_houses(sel, walls, block if kind else house, hmat, kind)
+			continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
 		mm.mesh = block if kind else house; mm.instance_count = sel.size()
 		var mp: Array = []
@@ -692,7 +786,7 @@ func _build_layout() -> void:
 			var g := minf(minf(ground(x - p[2] * 0.5, z), ground(x + p[2] * 0.5, z)), minf(ground(x, z - p[3] * 0.5), ground(x, z + p[3] * 0.5)))
 			mm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, p[5]).scaled(Vector3(p[2], p[4], p[3])), Vector3(x, g - 0.4, z)))
 			mm.set_instance_color(q, walls[q % walls.size()] if not kind else Color(0.8, 0.8, 0.78))
-			mm.set_instance_custom_data(q, Color(0, _h(q, 7, 590 if kind else 591), 0, 0))
+			mm.set_instance_custom_data(q, Color(0, _h(q, 7, 590 if kind else 591), 0, 1.0 if kind else 0.0))
 			mp.append([p[6], p[7]])
 			if not _town_inst.has(p[6]): _town_inst[p[6]] = []
 			_town_inst[p[6]].append([_house_mm.size(), q, int(p[7]), float(p[9]) + 0.06 * _h(q, 9, 592)])
@@ -743,11 +837,22 @@ func _build_layout() -> void:
 				var sc := 7.0 + 6.0 * _h(k, q, 612)
 				gm.set_instance_transform(k * 2 + q, Transform3D(Basis(Vector3.UP, TAU * _h(k, q, 613)).scaled(Vector3(sc, sc, sc)), Vector3(gp.x, ground(gp.x, gp.z) - 0.3, gp.z)))
 				gm.set_instance_color(k * 2 + q, Color(0.9 + 0.2 * _h(k, q, 614), 1.0, 0.85))
-		var gmi := MultiMeshInstance3D.new(); gmi.multimesh = gm; var tm3 := ShaderMaterial.new(); tm3.shader = load("res://world3d/shaders/tree.gdshader"); gmi.material_override = tm3
+		var gmi := MultiMeshInstance3D.new(); gmi.multimesh = gm; var tm3 := Look3D.tree_mat(); gmi.material_override = tm3
 		_root_infra.add_child(gmi)
+		if ResourceLoader.exists(Assets3D.DIR + "trees/broad_a_lod1.glb"):   # the same garden trees as the CC0 broadleaf model near the camera; the generated blob only beyond 900 m
+			var gx := {}; var gc := {}
+			for bk in Assets3D.BROAD_KINDS: gx[bk] = []; gc[bk] = []
+			for i in gm.instance_count:
+				var gt := gm.get_instance_transform(i); var bk := Assets3D.broad_kind(gt.origin.x, gt.origin.z)
+				(gx[bk] as Array).append(gt); (gc[bk] as Array).append(gm.get_instance_color(i))
+			for bk in Assets3D.BROAD_KINDS:
+				if quality != "low": Assets3D.forest_lod(_root_infra, bk, gx[bk], gc[bk], 0, 160.0, 0.0, 190.0, quality == "high")
+				Assets3D.forest_lod(_root_infra, bk, gx[bk], gc[bk], 1, 320.0, 150.0 if quality != "low" else 0.0, 900.0, false)
+			gmi.visibility_range_begin = 850.0; gmi.visibility_range_begin_margin = 80.0; gmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	_tp("houses")
-	if gen: _build_town_lamps(tg.lamps)
-	elif not area_tg.is_empty(): _build_town_lamps(area_tg.lamps)
+	if _perf_off.has("lamps"): pass
+	elif gen: _build_town_lamps(_lamps_with_sector(tg.lamps, tg.centres))
+	elif not area_tg.is_empty(): _build_town_lamps(_lamps_with_sector(area_tg.lamps, area_tg.centres))
 	else:
 		var ll: Array = []
 		for k in places.size():
@@ -756,10 +861,95 @@ func _build_layout() -> void:
 			ll.append([Vector3(lp.x, ground(lp.x, lp.y) + 7.0, lp.y), places[k][6], places[k][9]])
 		_build_town_lamps(ll)
 	for s in model.subs: _build_yard(s)
+	for id in _subst: _build_city_yard(str(id))
 	for u in model.units: _build_unit(u)
 	for b in model.get("batteries", []): _build_battery(b)
 	if model.has("island_c"): _build_lighthouse(model.island_c)
 	_build_trawler()
+
+## Which kit model a place gets: any house at random; a block by closeness of its height to the place's (a tower file above 19 m).
+func _kit_pick(blocks: bool, h: float, q: int, n: int, px := 0.0, pz := 0.0) -> int:
+	if not blocks: return mini(int(_h(int(px * 3.1) + q, int(pz * 2.3), 593) * n), n - 1)   # by position, so neighbours along a street are not the same house
+	var lo := 4 if h > 19.0 else 0
+	var best := lo; var second := lo
+	for i in 4:
+		var d := absf(float(Assets3D.BLOCK_HEIGHT[lo + i]) - h)
+		if d < absf(float(Assets3D.BLOCK_HEIGHT[best]) - h): second = best; best = lo + i
+		elif lo + i != best and (second == best or d < absf(float(Assets3D.BLOCK_HEIGHT[second]) - h)): second = lo + i
+	return second if _h(q, 13, 595) > 0.55 else best
+
+var _kit_block_mats: Array = []   # the same for the blocks (the Commercial kit's palette; lit bays from the wall grid)
+var _kit_mats: Array = []   # the near house LOD's four shader materials (Assets3D.kit_house_mats): Province3D sets their night
+const HOUSE_CHUNK := 250.0
+
+## Houses as chunked MultiMeshes with two LODs: the Kenney kit models (PBR, a lit pane each) within `near` metres, the generated box beyond it.
+## Both carry the engine's per-building energy in INSTANCE_CUSTOM.r, and both are listed in _town_inst, so the lit and dark waves reach each.
+func _build_kit_houses(sel: Array, walls: Array, box: Mesh, hmat: Material, blocks := false) -> void:
+	var near := 1300.0 if quality == "high" else (900.0 if quality == "medium" else 320.0)
+	var mats: Array = _kit_block_mats if blocks else _kit_mats
+	var meshes: Array = []   # [mesh, height in metres]
+	if blocks:
+		for t in [false, true]:
+			for i in (Assets3D.TOWERS if t else Assets3D.BLOCKS).size(): meshes.append([Assets3D.province_block(t, i), Assets3D.BLOCK_HEIGHT[int(t) * 4 + i]])
+	else:
+		for k in Assets3D.HOUSES.size(): meshes.append([Assets3D.province_house(k), 1.0])
+	for m in meshes:
+		var nm: Array = (m[0] as ArrayMesh).get_meta("names")
+		for si in nm.size(): (m[0] as ArrayMesh).surface_set_material(si, mats[Assets3D.KIT_SURFACES.find(str(nm[si]))])
+	var chunks := {}
+	for q in sel.size():
+		var key := Vector2i(floori(float(sel[q][0]) / HOUSE_CHUNK), floori(float(sel[q][1]) / HOUSE_CHUNK))
+		if not chunks.has(key): chunks[key] = []
+		(chunks[key] as Array).append(q)
+	for key in chunks:
+		var ids: Array = chunks[key]
+		var far_mm := MultiMesh.new(); far_mm.transform_format = MultiMesh.TRANSFORM_3D; far_mm.use_colors = true; far_mm.use_custom_data = true
+		far_mm.mesh = box; far_mm.instance_count = ids.size()
+		var far_idx := _house_mm.size()
+		_house_mm.append(far_mm); _house_map.append([])
+		var by_kind := {}
+		for i in ids.size():
+			var q: int = ids[i]; var p: Array = sel[q]
+			var x: float = p[0]; var z: float = p[1]
+			var g := minf(minf(ground(x - p[2] * 0.5, z), ground(x + p[2] * 0.5, z)), minf(ground(x, z - p[3] * 0.5), ground(x, z + p[3] * 0.5)))
+			var col: Color = walls[q % walls.size()]; var seed := _h(q, 7, 591)
+			far_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, p[5]).scaled(Vector3(p[2], p[4], p[3])), Vector3(x, g - 0.4, z)))
+			far_mm.set_instance_color(i, col if not blocks else Color(0.8, 0.8, 0.78)); far_mm.set_instance_custom_data(i, Color(0, seed, 0, 1.0 if blocks else 0.0))   # .a = a core block: the far LOD draws it taller (house.gdshader)
+			var kd := _kit_pick(blocks, float(p[4]), q, meshes.size(), x, z)
+			if not by_kind.has(kd): by_kind[kd] = []
+			(by_kind[kd] as Array).append(i)
+			if not _town_inst.has(p[6]): _town_inst[p[6]] = []
+			var dist := float(p[9]) + 0.06 * _h(q, 9, 592)
+			(_town_inst[p[6]] as Array).append([far_idx, i, int(p[7]), dist])
+		var fm := MultiMeshInstance3D.new(); fm.name = "HousesFar_%d_%d" % [key.x, key.y]; fm.multimesh = far_mm; fm.material_override = hmat
+		fm.visibility_range_begin = near + 20.0; fm.visibility_range_begin_margin = 20.0; fm.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		_root_infra.add_child(fm)
+		for kd in by_kind:
+			var kids: Array = by_kind[kd]
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
+			mm.mesh = meshes[kd][0]; mm.instance_count = kids.size()
+			var mi_idx := _house_mm.size()
+			_house_mm.append(mm); _house_map.append([])
+			for j in kids.size():
+				var i: int = kids[j]; var q: int = ids[i]; var p: Array = sel[q]
+				var x: float = p[0]; var z: float = p[1]
+				var g := minf(minf(ground(x - p[2] * 0.5, z), ground(x + p[2] * 0.5, z)), minf(ground(x, z - p[3] * 0.5), ground(x, z + p[3] * 0.5)))
+				var sc := clampf((float(p[2]) / 10.0 + float(p[3]) / 8.0) * 0.5, 0.85, 1.3) * (0.9 + 0.22 * _h(q, 14, 596))
+				var turn: float = p[10] if p.size() > 10 else PI * 0.5 * floorf(_h(q, 12, 594) * 4.0)
+				if blocks: sc = clampf(float(p[4]) / float(meshes[kd][1]), 0.55, 1.25); turn = PI * floorf(_h(q, 12, 594) * 2.0)
+				mm.set_instance_transform(j, Transform3D(Basis(Vector3.UP, float(p[5]) + turn + (_h(q, 15, 597) - 0.5) * 0.12).scaled(Vector3(sc * (0.95 + 0.1 * _h(q, 16, 598)), sc, sc)), Vector3(x, g - 0.2, z)))
+				mm.set_instance_color(j, (walls[(q + int(_h(q, 17, 599) * 5.0)) % walls.size()] * (1.0 + 0.45 * _h(q, 18, 600))) if not blocks else Color(0.86, 0.86, 0.84)); mm.set_instance_custom_data(j, Color(0, _h(q, 7, 591), 0, 0))
+				(_town_inst[p[6]] as Array).append([mi_idx, j, int(p[7]), float(p[9]) + 0.06 * _h(q, 9, 592)])
+			var nm := MultiMeshInstance3D.new(); nm.name = "HousesNear_%d_%d_%d" % [key.x, key.y, kd]; nm.multimesh = mm
+			nm.visibility_range_end = near + 40.0; nm.visibility_range_end_margin = 20.0; nm.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			nm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality != "low" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_root_infra.add_child(nm)
+
+func _new_street_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://world3d/shaders/street.gdshader")
+	var a := _tex("asphalt_albedo")
+	if a != null: m.set_shader_parameter("asp_a", a); m.set_shader_parameter("asphalt", true)
+	return m
 
 func _glow_mat(col: Color, power := 2.0, pulse := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://world3d/shaders/glow.gdshader")
@@ -767,32 +957,93 @@ func _glow_mat(col: Color, power := 2.0, pulse := 0.0) -> ShaderMaterial:
 	return m
 
 ## Street lamps along the town streets (on the town tiles' plot lines) and a few warm light pools; lit only while the town has voltage.
+var _lamp_mats: Array = []   # the lamp halo and road-pool materials: their night is set with the clock
+## One quad per surface: a billboard halo at the lamp head and a flat pool on the road 7 m below it (lamp_glow.gdshader). One instance per lamp, so the
+## engine's lit or dark area switches both together.
+func _lamp_mesh() -> ArrayMesh:
+	var am := ArrayMesh.new()
+	for mode in (1 if quality == "low" else 2):   # the low tier skips the road pools (overdraw) and keeps the halos
+		var a := []; a.resize(Mesh.ARRAY_MAX)
+		var vs := PackedVector3Array(); var ix := PackedInt32Array([0, 1, 2, 0, 2, 3])
+		if mode == 0: vs = PackedVector3Array([Vector3(-1, -1, 0), Vector3(1, -1, 0), Vector3(1, 1, 0), Vector3(-1, 1, 0)])
+		else: vs = PackedVector3Array([Vector3(-11, -6.6, -11), Vector3(11, -6.6, -11), Vector3(11, -6.6, 11), Vector3(-11, -6.6, 11)])
+		a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_INDEX] = ix
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var m := ShaderMaterial.new(); m.shader = load("res://world3d/shaders/lamp_glow.gdshader"); m.set_shader_parameter("mode", mode)
+		am.surface_set_material(mode, m); _lamp_mats.append(m)
+	return am
+
+## Each lamp's energy sector, by the formula TownGen gives the houses (the town's angle and count), so a shed sector's lamps go dark with its houses.
+func _lamps_with_sector(lamps: Array, centres: Array) -> Array:
+	var info := {}
+	var counts := {}
+	for t in model.towns: counts[str(t.id)] = maxi(1, int(t.get("count", 1)))
+	for cc in centres: info[str(cc[1])] = [cc[0], float(cc[2])]
+	var out: Array = []
+	for l in lamps:
+		var id := str(l[1]); var idx := -1
+		if info.has(id):
+			var c: Vector2 = info[id][0]; var cnt: int = counts.get(id, 1)
+			idx = int(fposmod(atan2(float(l[0].z) - c.y, float(l[0].x) - c.x) - float(info[id][1]), TAU) / TAU * cnt) % cnt
+		out.append([l[0], l[1], l[2], idx])
+	return out
+
+## C20: the thin black sticks of the province were these poles, 7 m tall and 0.2 m thick, seen by day with their halo off; lamps standing inside the
+## city substation's yard (the streets run under it) are dropped, and the pole is a grey post with a lamp head (origin at the lamp).
+static var _pole_mesh: ArrayMesh
+static func _lamp_pole_mesh() -> ArrayMesh:
+	if _pole_mesh != null: return _pole_mesh
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Props3D._cyl(st, Vector3(0, -7.1, 0), Vector3(0, -0.4, 0), 0.17, 0.10, 6, Color(0.4, 0.41, 0.43))
+	Props3D._cyl(st, Vector3(0, -0.45, 0), Vector3(0, -0.15, 0), 0.55, 0.40, 6, Color(0.46, 0.46, 0.48), true)   # the lamp head
+	st.generate_normals()
+	_pole_mesh = st.commit(); return _pole_mesh
+
+## C24: a street lamp on a plant's pad (WO-22: the town's streets run under the plant) is dropped, as it is inside the city yard.
+func _on_plant_pad(x: float, z: float) -> bool:
+	for u in model.get("units", []):
+		if not (str(u.kind) in ["coal", "gas", "biomass", "nuclear", "diesel"]): continue
+		var po := _plant_pose(u); var o: Vector3 = po.origin; var aw: Vector2 = po.away; var ps: float = po.scale
+		var r := Vector2(x - o.x, z - o.z)
+		var lx := r.dot(aw) / ps; var lz := r.dot(Vector2(-aw.y, aw.x)) / ps
+		if lx > -PLANT_EDGE - 6.0 and lx < 175.0 and absf(lz) < 112.0: return true
+	return false
+
+func _in_city_yard(x: float, z: float, margin := 4.0) -> bool:
+	for id in _subst:
+		var sd: Dictionary = _subst[id]; var d: Vector2 = sd.dir
+		var r := Vector2(x - (sd.p as Vector3).x, z - (sd.p as Vector3).z)
+		if absf(r.dot(d)) < 13.0 * CITY_YARD_SCALE + margin and absf(r.dot(Vector2(-d.y, d.x))) < 9.0 * CITY_YARD_SCALE + margin: return true
+	return false
+
 func _build_town_lamps(lamp_list: Array) -> void:
 	var by_town := {}
 	for l in lamp_list:
+		if _in_city_yard(float(l[0].x), float(l[0].z)) or _on_plant_pad(float(l[0].x), float(l[0].z)): continue
 		var id: String = l[1]
 		if not by_town.has(id): by_town[id] = []
 		by_town[id].append(l)
-	var sph := SphereMesh.new(); sph.radius = 0.55; sph.height = 1.1; sph.radial_segments = 6; sph.rings = 3
-	var pole_m := CylinderMesh.new(); pole_m.top_radius = 0.08; pole_m.bottom_radius = 0.12; pole_m.height = 7.0; pole_m.radial_segments = 5
-	var pole_mat := StandardMaterial3D.new(); pole_mat.albedo_color = Color(0.25, 0.26, 0.28); pole_mat.metallic = 0.5
+	var sph := _lamp_mesh()
+	var pole_m := _lamp_pole_mesh()
+	var pole_mat := StandardMaterial3D.new(); pole_mat.vertex_color_use_as_albedo = true; pole_mat.roughness = 0.7; pole_mat.metallic = 0.1   # C20: a lit grey pole with a lamp head, not a black stick
 	for id in by_town:
 		var ls: Array = by_town[id]
+		if quality == "low": ls = ls.filter(func(l): return (int(absf(l[0].x * 0.37 + l[0].z * 0.91)) % 4) == 0)   # a quarter of the lamps on the low tier
 		var nodes: Array = []
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = sph; mm.instance_count = ls.size()
 		var pm2 := MultiMesh.new(); pm2.transform_format = MultiMesh.TRANSFORM_3D; pm2.mesh = pole_m; pm2.instance_count = ls.size()
-		var dns := PackedFloat32Array(); var xfs: Array = []
+		var dns := PackedFloat32Array(); var xfs: Array = []; var sec := PackedInt32Array()
 		var c := Vector3.ZERO
 		for k in ls.size():
 			var lp: Vector3 = ls[k][0]
-			var xf := Transform3D(Basis(), lp); xfs.append(xf); dns.append(float(ls[k][2]))
-			mm.set_instance_transform(k, xf); pm2.set_instance_transform(k, Transform3D(Basis(), lp - Vector3(0, 3.6, 0)))
+			var xf := Transform3D(Basis(), lp); xfs.append(xf); dns.append(float(ls[k][2])); sec.append(int(ls[k][3]) if (ls[k] as Array).size() > 3 else -1)
+			mm.set_instance_transform(k, xf); pm2.set_instance_transform(k, Transform3D(Basis(), lp))
 			c += lp
 		c /= maxf(1.0, float(ls.size()))
 		var pmi := MultiMeshInstance3D.new(); pmi.multimesh = pm2; pmi.material_override = pole_mat; pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_infra.add_child(pmi)
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _glow_mat(Color(1.0, 0.66, 0.34), 2.6)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.extra_cull_margin = 40.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_infra.add_child(mi)
-		_town_lampmm[id] = [mm, dns, xfs, mi]
+		_town_lampmm[id] = [mm, dns, xfs, mi, sec]
 		var n_pool := clampi(ls.size() / 14, 1, 6 if quality != "low" else 2)
 		if quality == "low": n_pool = 0   # no dynamic lights on the low tier: the amber disc and the windows carry the town
 		for k in n_pool:   # warm pools of light on the streets (they also light the volumetric haze over the town)
@@ -810,14 +1061,14 @@ func _build_town_lamps(lamp_list: Array) -> void:
 func _build_hall(c: Vector2, rot: float, count := 1) -> void:
 	var n := Node3D.new(); n.position = Vector3(c.x, ground(c.x, c.y) - 0.3, c.y); n.rotation.y = -rot; _root_infra.add_child(n)
 	var hm := StandardMaterial3D.new(); hm.albedo_color = Color(0.8, 0.75, 0.66); hm.roughness = 0.9
-	var tower := MeshInstance3D.new(); tower.mesh = Props3D.lighthouse(); tower.scale = Vector3(2.6, 6.5, 2.6); var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.36, 0.33, 0.33); sm.roughness = 0.9; tower.material_override = sm;   # 1.16 (Sigrid): a dark spire that breaks the skyline
+	var tower := MeshInstance3D.new(); tower.mesh = Props3D.lighthouse(); tower.scale = Vector3(2.6, 6.5, 2.6) if count > 0 else Vector3(1.7, 3.2, 1.7);   # count 0: a market town's church (1.19), a spire to scale with two-storey homes var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.36, 0.33, 0.33); sm.roughness = 0.9; tower.material_override = sm;   # 1.16 (Sigrid): a dark spire that breaks the skyline
 	tower.position = Vector3(-14, 0, 0); n.add_child(tower)
 	var nave := MeshInstance3D.new(); var nb := BoxMesh.new(); nb.size = Vector3(28, 11, 13); nave.mesh = nb; nave.material_override = hm; nave.position = Vector3(4, 5.5, 0); n.add_child(nave)
 	var roof := MeshInstance3D.new(); var pr := PrismMesh.new(); pr.size = Vector3(13.5, 5.5, 29); roof.mesh = pr; roof.rotation.y = PI * 0.5
 	var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.3, 0.29, 0.3); roof.material_override = rm; roof.position = Vector3(4, 13.75, 0); n.add_child(roof)
 	if count >= 14:   # the works chimney: dark brick, 140 m, a red band and beacon (1.16, Sigrid: the light 84 m one did not read at play height)
 		var ch := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 4.0; cy.bottom_radius = 7.0; cy.height = 140.0; ch.mesh = cy
-		var cm2 := StandardMaterial3D.new(); cm2.albedo_color = Color(0.34, 0.24, 0.21); cm2.roughness = 0.9; ch.material_override = cm2; ch.position = Vector3(70, 70.0, 55); n.add_child(ch)
+		var cm2 := StandardMaterial3D.new(); cm2.albedo_color = Color(0.52, 0.31, 0.24); cm2.roughness = 0.9; ch.material_override = cm2; ch.position = Vector3(70, 70.0, 55); n.add_child(ch)
 		var band := MeshInstance3D.new(); var bc := CylinderMesh.new(); bc.top_radius = 4.05; bc.bottom_radius = 4.5; bc.height = 14.0; band.mesh = bc
 		var bm2 := StandardMaterial3D.new(); bm2.albedo_color = Color(0.85, 0.85, 0.82); band.material_override = bm2; band.position = Vector3(70, 128.0, 55); n.add_child(band)
 		var bk := MeshInstance3D.new(); var bs := SphereMesh.new(); bs.radius = 2.4; bs.height = 4.8; bk.mesh = bs
@@ -825,65 +1076,162 @@ func _build_hall(c: Vector2, rot: float, count := 1) -> void:
 	var sq := MeshInstance3D.new(); var sb := BoxMesh.new(); sb.size = Vector3(60, 0.3, 60); sq.mesh = sb
 	var sqm := StandardMaterial3D.new(); sqm.albedo_color = Color(0.55, 0.52, 0.47); sqm.roughness = 0.95; sq.material_override = sqm; sq.position = Vector3(0, 0.35, 0); n.add_child(sq)
 
-## 1.17 (manager, Sigrid): the mill as a place. Beyond the mill town's edge, along its main street: three weaving sheds with saw-tooth roofs,
-## an engine house with two brick chimneys, a yard of bales, and a rail siding running out across the fields. Presentation only; the engine's
-## mill is the load on its bus.
-func _build_works(c: Vector2, rot: float, edge: float) -> void:
+## A steel water tower on four legs (about 32 m): a landmark that reads above roofs and trees from play height.
+func _build_water_tower(c: Vector2) -> void:
+	var n := Node3D.new(); n.name = "WaterTower"; n.position = Vector3(c.x, ground(c.x, c.y) - 0.3, c.y); _root_infra.add_child(n)
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.72, 0.74, 0.72); steel.metallic = 0.4; steel.roughness = 0.5
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 4:
+		var a := TAU * float(k) / 4.0 + PI * 0.25
+		Props3D._cyl(st, Vector3(cos(a) * 7.0, 0, sin(a) * 7.0), Vector3(cos(a) * 4.0, 24.0, sin(a) * 4.0), 0.5, 0.4, 6, Color(0.6, 0.62, 0.6))
+		var b := TAU * float(k + 1) / 4.0 + PI * 0.25
+		Props3D._cyl(st, Vector3(cos(a) * 5.5, 12.0, sin(a) * 5.5), Vector3(cos(b) * 5.5, 12.0, sin(b) * 5.5), 0.25, 0.25, 5, Color(0.6, 0.62, 0.6))
+	st.generate_normals()
+	var legs := MeshInstance3D.new(); legs.mesh = st.commit(); var lm := StandardMaterial3D.new(); lm.vertex_color_use_as_albedo = true; lm.metallic = 0.4; lm.roughness = 0.55; legs.material_override = lm; n.add_child(legs)
+	var tank := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 6.5; cy.bottom_radius = 6.5; cy.height = 7.0; tank.mesh = cy; tank.material_override = steel; tank.position = Vector3(0, 27.5, 0); n.add_child(tank)
+	var cap := MeshInstance3D.new(); var cn := CylinderMesh.new(); cn.top_radius = 0.6; cn.bottom_radius = 6.8; cn.height = 3.0; cap.mesh = cn; cap.material_override = steel; cap.position = Vector3(0, 32.5, 0); n.add_child(cap)
+	var bk := MeshInstance3D.new(); var bs := SphereMesh.new(); bs.radius = 0.8; bs.height = 1.6; bk.mesh = bs; bk.material_override = _glow_mat(Color(1.0, 0.12, 0.08), 6.0); bk.position = Vector3(0, 34.4, 0); n.add_child(bk); _warn.append(bk)
+
+## 1.17 (manager, Sigrid): the mill as a place. Beyond the mill town's edge, along its main street. 11-29 (sweep 7: "the mill does not
+## exist"): the sheds, the boiler house, the store and the silos are the CC0 Kenney industrial kit (Look3D.industry_mat, lit while the mill
+## bus is live in working hours); between the town and the sheds stand the motor yard (the 11 kV incomer, its transformer and the big
+## induction motors whose magnetising current the job is about) and the fenced cap-bank pad, where the engine's bank is drawn when the
+## player places one (_sync_mill_bank). A yard of sacks, a rail siding, floodlights, an access road and parked lorries. Presentation only.
+var _works := {}
+func _build_works(c: Vector2, rot: float, edge: float, town_id := "") -> void:
+	rot += PI * 0.5   # 11-29: beside the main street, not on it: the feeder runs in along the street and crossed the sheds
 	var ax := Vector2(cos(rot), sin(rot)); var ay := Vector2(-ax.y, ax.x)
-	var o := c + ax * (edge + 140.0)
+	var o := c + ax * (edge * 0.6 + 190.0)
 	var n := Node3D.new(); n.name = "Works"; n.position = Vector3(o.x, ground(o.x, o.y) - 0.4, o.y); n.rotation.y = -rot; _root_infra.add_child(n)
+	if OS.has_environment("CB_WORKS_AT"): print("WORKS tile=%.1f,%.1f" % [o.x / tm - 0.5, o.y / tm - 0.5])   # QA: where to point CB_CAM
+	var gy := func(lx: float, lz: float) -> float:
+		var w: Vector2 = o + ax * lx + ay * lz
+		return ground(w.x, w.y) - n.position.y
+	var im := Look3D.industry_mat(Color(0.84, 0.80, 0.74))
+	var slate := StandardMaterial3D.new(); slate.albedo_color = Color(0.46, 0.44, 0.45); slate.roughness = 0.8
 	var brick := StandardMaterial3D.new(); brick.albedo_color = Color(0.5, 0.28, 0.22); brick.roughness = 0.95
-	var slate := StandardMaterial3D.new(); slate.albedo_color = Color(0.36, 0.34, 0.36); slate.roughness = 0.8   # 1.18 (manager review): lighter, so each tooth's lit slope reads from above
-	var lit := StandardMaterial3D.new(); lit.albedo_color = Color(0.2, 0.17, 0.12); lit.emission_enabled = true; lit.emission = Color(1.0, 0.78, 0.45); lit.emission_energy_multiplier = 1.6   # the mill runs 06:00-22:00: its windows are lit
-	var roof_lit: StandardMaterial3D = lit.duplicate(); roof_lit.emission_energy_multiplier = 1.1   # panes between bars, so bright skylights no longer read as rods
-	var yard := StandardMaterial3D.new(); yard.albedo_color = Color(0.42, 0.4, 0.37); yard.roughness = 1.0
-	var pad := MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(230, 0.5, 170); pad.mesh = pb; pad.material_override = yard; pad.position = Vector3(10, 0.2, 0); n.add_child(pad)
-	for k in 3:   # weaving sheds: long and low, a saw-tooth of north lights
-		var z := -55.0 + 42.0 * k
-		var shed := MeshInstance3D.new(); var sb := BoxMesh.new(); sb.size = Vector3(120, 9, 34); shed.mesh = sb; shed.material_override = brick; shed.position = Vector3(-10, 4.5, z); n.add_child(shed)
-		for t in 8:   # 1.17 (Sigrid): slate saw-teeth, the glazing only on each tooth's steep north face (it read as solar panels)
-			var tooth := MeshInstance3D.new(); var pr := PrismMesh.new(); pr.left_to_right = 0.0; pr.size = Vector3(15, 5, 34); tooth.mesh = pr
-			tooth.material_override = slate; tooth.position = Vector3(-62.5 + 15.0 * t + 7.5, 11.5, z); n.add_child(tooth)
-			for q in 7:   # 1.18 (Sigrid r7-d): panes between dark glazing bars, and dimmer than the walls, so a roof no longer reads as a glowing rod
-				var gl := MeshInstance3D.new(); var gb := BoxMesh.new(); gb.size = Vector3(0.3, 3.2, 3.4); gl.mesh = gb; gl.material_override = roof_lit
-				gl.position = Vector3(-62.5 + 15.0 * t + 0.3, 11.6, -13.8 + 4.6 * q + z); n.add_child(gl)
-		for sd in [-1.0, 1.0]:   # a row of lit windows down each long wall, one per bay
-			for q in 18:
-				var wr := MeshInstance3D.new(); var wb2 := BoxMesh.new(); wb2.size = Vector3(3.6, 2.2, 0.3); wr.mesh = wb2; wr.material_override = lit; wr.position = Vector3(-62.0 + 6.1 * q, 5.0, z + sd * 17.1); n.add_child(wr)
-	var eng := MeshInstance3D.new(); var eb := BoxMesh.new(); eb.size = Vector3(30, 22, 26); eng.mesh = eb; eng.material_override = brick; eng.position = Vector3(75, 11, -20); n.add_child(eng)
-	var er := MeshInstance3D.new(); var epr := PrismMesh.new(); epr.size = Vector3(31, 7, 27); er.mesh = epr; er.material_override = slate; er.position = Vector3(75, 25.5, -20); n.add_child(er)
-	for k in 2:   # two chimneys: the works reads from across the valley
-		var h := 78.0 - 16.0 * k
-		var ch := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 2.4; cy.bottom_radius = 4.6; cy.height = h; ch.mesh = cy
-		ch.material_override = brick; ch.position = Vector3(96 + 14 * k, h * 0.5, -36 + 30 * k); n.add_child(ch)
-		var cap := MeshInstance3D.new(); var cc2 := CylinderMesh.new(); cc2.top_radius = 3.0; cc2.bottom_radius = 2.6; cc2.height = 3.0; cap.mesh = cc2
-		cap.material_override = slate; cap.position = Vector3(96 + 14 * k, h + 1.5, -36 + 30 * k); n.add_child(cap)
-		if quality != "low": n.add_child(_smoke(Vector3(96 + 14 * k, h + 3.0, -36 + 30 * k)))
-	var cotton := StandardMaterial3D.new(); cotton.albedo_color = Color(0.86, 0.82, 0.72); cotton.roughness = 1.0
-	var coal := StandardMaterial3D.new(); coal.albedo_color = Color(0.09, 0.09, 0.1); coal.roughness = 1.0
-	for b in 42:   # stock in the yard: cotton bales in three stacks (1.18: a yard that reads as a works, manager review)
-		var bale := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(4, 3, 4); bale.mesh = bb; bale.material_override = cotton
-		var st := b / 14; var k := b % 14
-		bale.position = Vector3(30 + 32.0 * st + 5.0 * (k % 5), 1.5 + 3.0 * float(k / 5), 52 - 5.0 * float((k / 5) % 2)); n.add_child(bale)
-	var heap := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 1.0; hc.bottom_radius = 14.0; hc.height = 8.0; heap.mesh = hc
-	heap.material_override = coal; heap.position = Vector3(100, 4.0, 10); n.add_child(heap)   # the boiler house's coal heap
+	# the ground: a gravel apron the size of the works, the sheds and yards on concrete
+	var apron := MeshInstance3D.new(); var abm := BoxMesh.new(); abm.size = Vector3(262, 10.0, 160); apron.mesh = abm
+	apron.material_override = _yard_pbr("gravel", Color(0.40, 0.39, 0.37), 1.0); apron.position = Vector3(1, 0.4 - 5.0, 4); n.add_child(apron)
+	var slab := MeshInstance3D.new(); var sbm := BoxMesh.new(); sbm.size = Vector3(196, 10.0, 150); slab.mesh = sbm
+	slab.material_override = _yard_pbr("concrete", Color(0.66, 0.64, 0.61), 1.0); slab.position = Vector3(18, 0.55 - 5.0, 0); n.add_child(slab)
+	# three rows of saw-tooth sheds (three bays each) and the boiler house: the mill floor
+	for row in 3:
+		for bay in 3:
+			Assets3D.industry(n, "building-k", Vector3(-40.0 + 37.0 * bay, 0.5, -48.0 + 40.0 * row), PI * 0.5, Vector3(27.0, 12.0, 36.0), im)   # 35 x 33 m bays, 9 m to the ridge
+	Assets3D.industry(n, "building-m", Vector3(80, 0.5, -38), 0.0, Vector3(20.0, 15.0, 20.0), im)   # the boiler house, 26 x 34 m
+	Assets3D.industry(n, "building-s", Vector3(84, 0.5, 26), PI * 0.5, Vector3(22.0, 10.0, 22.0), im)   # the store, 47 m long
+	for k in 3:   # the paddy silos by the siding
+		Assets3D.industry(n, "detail-tank-large", Vector3(-34.0 + 17.0 * k, 0.5, 64), 0.0, Vector3(10.0, 16.0, 10.0), im)
+	for k in 2:   # the boiler chimneys: the works reads from across the valley
+		var h := 64.0 - 14.0 * k
+		var ch := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 2.2; cy.bottom_radius = 4.0; cy.height = h; ch.mesh = cy
+		ch.material_override = brick; ch.position = Vector3(104 + 12 * k, h * 0.5, -60 + 22 * k); n.add_child(ch)
+		var cap := MeshInstance3D.new(); var cc2 := CylinderMesh.new(); cc2.top_radius = 2.8; cc2.bottom_radius = 2.4; cc2.height = 3.0; cap.mesh = cc2
+		cap.material_override = slate; cap.position = Vector3(104 + 12 * k, h + 1.5, -60 + 22 * k); n.add_child(cap)
+		if quality != "low": n.add_child(_smoke(Vector3(104 + 12 * k, h + 3.0, -60 + 22 * k)))
+	# the motor yard: the 11 kV incomer from the line, a step-down transformer and four large motor sets on plinths (fans and the huller drive)
+	var steel := StandardMaterial3D.new(); steel.vertex_color_use_as_albedo = true; steel.roughness = 0.5; steel.metallic = 0.3
+	var mot := StandardMaterial3D.new(); mot.albedo_color = Color(0.30, 0.42, 0.40); mot.roughness = 0.55; mot.metallic = 0.25   # motor-frame green
+	var plinth := _yard_pbr("concrete", Color(0.7, 0.68, 0.64), 1.0)
+	var my := Node3D.new(); my.name = "MotorYard"; my.position = Vector3(-105, 0.5, -40); n.add_child(my)
+	var mp := MeshInstance3D.new(); var mpb := BoxMesh.new(); mpb.size = Vector3(34, 0.4, 30); mp.mesh = mpb; mp.material_override = plinth; my.add_child(mp)
+	var tr := MeshInstance3D.new(); tr.mesh = Props3D.transformer(); tr.material_override = steel; tr.scale = Vector3.ONE * 1.4; tr.position = Vector3(-9, 0.2, -6); my.add_child(tr)
+	var g := MeshInstance3D.new(); g.mesh = Props3D.gantry(); g.material_override = steel; g.position = Vector3(-9, 0.2, 7); my.add_child(g)
+	for k in 4:
+		var mz := -10.0 + 7.0 * k
+		var pl := MeshInstance3D.new(); var plb := BoxMesh.new(); plb.size = Vector3(7.0, 0.8, 3.4); pl.mesh = plb; pl.material_override = plinth; pl.position = Vector3(7, 0.6, mz); my.add_child(pl)
+		var body := MeshInstance3D.new(); var bc := CylinderMesh.new(); bc.top_radius = 1.25; bc.bottom_radius = 1.25; bc.height = 4.2; bc.radial_segments = 14; body.mesh = bc
+		body.material_override = mot; body.rotation.z = PI * 0.5; body.position = Vector3(6.2, 2.25, mz); my.add_child(body)
+		var tb := MeshInstance3D.new(); var tbb := BoxMesh.new(); tbb.size = Vector3(1.0, 0.9, 1.0); tb.mesh = tbb; tb.material_override = mot; tb.position = Vector3(6.2, 3.8, mz); my.add_child(tb)   # terminal box
+		var cpl := MeshInstance3D.new(); var cpc := CylinderMesh.new(); cpc.top_radius = 0.9; cpc.bottom_radius = 0.9; cpc.height = 2.6; cpl.mesh = cpc
+		cpl.material_override = plinth; cpl.rotation.z = PI * 0.5; cpl.position = Vector3(9.6, 2.0, mz); my.add_child(cpl)   # the driven fan housing
+	Kit3D.fence(my, Rect2(-17, -15, 34, 30), func(_x, _z): return 0.0, [Vector2(17, 0)])
+	# the cap-bank pad: fenced and empty until the player places a bank on the mill bus (drawn by _sync_mill_bank)
+	var bp := Node3D.new(); bp.name = "BankPad"; bp.position = Vector3(-105, 0.5, 18); n.add_child(bp)
+	var bpp := MeshInstance3D.new(); var bpb := BoxMesh.new(); bpb.size = Vector3(26, 0.4, 16); bpp.mesh = bpb; bpp.material_override = plinth; bp.add_child(bpp)
+	Kit3D.fence(bp, Rect2(-13, -8, 26, 16), func(_x, _z): return 0.0, [Vector2(13, 0)])
+	var racks := Node3D.new(); racks.name = "Racks"; bp.add_child(racks)
+	# sacks of paddy and the store yard
+	var sack := StandardMaterial3D.new(); sack.albedo_color = Color(0.80, 0.74, 0.60); sack.roughness = 1.0
+	for b in 36:
+		var bale := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(3.6, 2.4, 3.6); bale.mesh = bb; bale.material_override = sack
+		var stk := b / 12; var k := b % 12
+		bale.position = Vector3(30 + 22.0 * stk + 4.2 * (k % 4), 1.7 + 2.4 * float(k / 4), 60 - 4.2 * float((k / 4) % 2)); n.add_child(bale)
+	for k in 3:
+		Assets3D.industry(n, "shipping-container-a" if k != 1 else "shipping-container-b", Vector3(122, 0.5, 4.0 + 7.0 * k), PI * 0.5, Vector3(7.3, 7.3, 7.3), im)
+	# the access road from the town street to the gate, lorries at the loading doors, a car at the office
+	Assets3D.strip(n, gy, Vector2(-150, -4), Vector2(-60, -4), 8.0, "asphalt", Color(0.8, 0.8, 0.8), "WorksRoad")
+	_berm(n, Rect2(-130, -76, 262, 160), 0.4, _yard_pbr("grass", Color(0.62, 0.70, 0.50), 1.0), 3.0)   # sweep 8: an earth bank, not a grey table edge
+	Kit3D.fence(n, Rect2(-128, -74, 258, 156), func(_x, _z): return 0.45, [Vector2(-128, -4)])   # the works fence, the gate on the access road
+	Kit3D.van(n, Vector3(66, 0.5, 52), PI * 0.5, Color(0.82, 0.62, 0.2))
+	Kit3D.van(n, Vector3(66, 0.5, 44), PI * 0.5, Color(0.72, 0.74, 0.76))
+	Assets3D.car(n, Vector3(-72, 0.5, 8), 0.0, quality)
+	for k in 6:   # sodium floodlights round the yard, so the works reads as a lit place at night, not a slab
+		var lp := Vector3(-120.0 + 46.0 * k, 0.5, 86.0 if k % 2 == 0 else -86.0)
+		Kit3D.flood_mast(n, lp, Vector3(lp.x, 0, 0), quality, 16.0, "plant")
 	var rail := StandardMaterial3D.new(); rail.albedo_color = Color(0.22, 0.2, 0.19); rail.roughness = 0.6; rail.metallic = 0.5
 	var bed := StandardMaterial3D.new(); bed.albedo_color = Color(0.38, 0.34, 0.3); bed.roughness = 1.0
 	for seg in 30:   # the siding: ballast and two rails, 900 m out across the fields, following the ground
 		var x0 := 120.0 + 30.0 * seg
-		var wp := o + ax * x0 + ay * 70.0
-		var gy := ground(wp.x, wp.y) - (n.position.y)
-		var bl := MeshInstance3D.new(); var blm := BoxMesh.new(); blm.size = Vector3(30, 0.6, 4.5); bl.mesh = blm; bl.material_override = bed; bl.position = Vector3(x0, gy + 0.3, 70); n.add_child(bl)
+		var gyy: float = gy.call(x0, 76.0)
+		var bl := MeshInstance3D.new(); var blm := BoxMesh.new(); blm.size = Vector3(30, 0.6, 4.5); bl.mesh = blm; bl.material_override = bed; bl.position = Vector3(x0, gyy + 0.3, 76); n.add_child(bl)
 		for sd in [-0.75, 0.75]:
-			var r := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(30, 0.25, 0.2); r.mesh = rm; r.material_override = rail; r.position = Vector3(x0, gy + 0.75, 70 + sd); n.add_child(r)
-	var slm := MultiMesh.new(); slm.transform_format = MultiMesh.TRANSFORM_3D; var sbm := BoxMesh.new(); sbm.size = Vector3(0.5, 0.25, 2.6); slm.mesh = sbm
-	slm.instance_count = 300
-	for k in 300:   # sleepers every 3 m: it reads as track
-		var x1 := 120.0 + 3.0 * k; var wp1 := o + ax * x1 + ay * 70.0
-		slm.set_instance_transform(k, Transform3D(Basis(), Vector3(x1, ground(wp1.x, wp1.y) - n.position.y + 0.65, 70)))
-	var sli := MultiMeshInstance3D.new(); sli.multimesh = slm; var slmat := StandardMaterial3D.new(); slmat.albedo_color = Color(0.3, 0.22, 0.16); sli.material_override = slmat; n.add_child(sli)
+			var r := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(30, 0.25, 0.2); r.mesh = rm; r.material_override = rail; r.position = Vector3(x0, gyy + 0.75, 76 + sd); n.add_child(r)
 	for w in 3:   # three wagons waiting at the yard end
-		var wg := MeshInstance3D.new(); var wb := BoxMesh.new(); wb.size = Vector3(12, 3.6, 3.0); wg.mesh = wb; wg.material_override = brick; wg.position = Vector3(135 + 13.5 * w, 2.6, 70); n.add_child(wg)
+		var wg := MeshInstance3D.new(); var wb := BoxMesh.new(); wb.size = Vector3(12, 3.6, 3.0); wg.mesh = wb; wg.material_override = brick; wg.position = Vector3(135 + 13.5 * w, 2.6, 76); n.add_child(wg)
+	var pw := o - ax * 105.0
+	# the mill's own 11 kV spur: poles from the mill bus (the town's substation point, where the engine's feeder ends) to the motor yard gantry
+	var gp := o - ax * 114.0 - ay * 33.0
+	var spur := SurfaceTool.new(); spur.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var span := c.distance_to(gp); var npole := maxi(2, int(span / 45.0))
+	var tops: Array = []
+	for k in npole + 1:
+		var q := c.lerp(gp, float(k) / npole)
+		var y0 := ground(q.x, q.y)
+		Props3D._cyl(spur, Vector3(q.x, y0, q.y), Vector3(q.x, y0 + 11.0, q.y), 0.18, 0.14, 6, Color(0.42, 0.36, 0.3))
+		tops.append(Vector3(q.x, y0 + 10.6, q.y))
+	spur.generate_normals()
+	var spm := MeshInstance3D.new(); spm.name = "MillSpur"; spm.mesh = spur.commit(); var spmat := StandardMaterial3D.new(); spmat.vertex_color_use_as_albedo = true; spmat.roughness = 0.8; spm.material_override = spmat; _root_infra.add_child(spm)
+	var wst := SurfaceTool.new(); wst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in tops.size() - 1:
+		for side in [-0.9, 0.0, 0.9]:
+			var off: Vector3 = Vector3(ay.x, 0, ay.y) * float(side)
+			Props3D._cyl(wst, (tops[k] as Vector3) + off, (tops[k + 1] as Vector3) + off, 0.06, 0.06, 4, Color.WHITE)
+	var wmi := MeshInstance3D.new(); wmi.name = "MillSpurWires"; wmi.mesh = wst.commit(); wmi.material_override = _glow_mat(Color(1.0, 0.72, 0.36), 1.0); wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_infra.add_child(wmi)
+	_works = {"node": n, "mat": im, "town": town_id, "racks": racks, "sig": "", "centre": Vector3(o.x, ground(o.x, o.y), o.y), "pad": Vector3(pw.x, ground(pw.x, pw.y), pw.y)}
+
+## The engine's bank on the mill bus as racks of capacitor cans on the pad: one rack per switched step placed (at most four), the cans
+## of the steps the engine has switched in carry a lit lamp on the rack. Rebuilt only when the bank changes.
+func _sync_mill_bank() -> void:
+	if _works.is_empty() or not is_instance_valid(_works.racks): return
+	var tw := {}
+	for t in model.towns: if str(t.id) == str(_works.town): tw = t
+	var sh := {}
+	for h in model.get("shunts", []):
+		if not tw.is_empty() and (h.pos as Vector2).distance_to(tw.pos as Vector2) < 0.6: sh = h
+	var sig := "" if sh.is_empty() else "%d/%d" % [int(sh.steps), int(sh.on)]
+	(_works.mat as ShaderMaterial).set_shader_parameter("lit", 1.0 if not tw.is_empty() and float(tw.get("v", 0.0)) > 0.0 else 0.0)
+	if sig == str(_works.sig): return
+	_works.sig = sig
+	var racks: Node3D = _works.racks
+	for ch in racks.get_children(): ch.queue_free()
+	if sh.is_empty(): return
+	var frame := StandardMaterial3D.new(); frame.albedo_color = Color(0.5, 0.52, 0.54); frame.roughness = 0.5; frame.metallic = 0.3
+	var can := StandardMaterial3D.new(); can.albedo_color = Color(0.86, 0.86, 0.84); can.roughness = 0.4
+	var on_m := _glow_mat(Color(0.4, 1.0, 0.5), 4.0)
+	var steps := clampi(int(sh.steps), 1, 4)
+	for r in steps:
+		var rx := -8.0 + 5.4 * r
+		var fr := MeshInstance3D.new(); var fb := BoxMesh.new(); fb.size = Vector3(3.6, 0.2, 9.0); fr.mesh = fb; fr.material_override = frame; fr.position = Vector3(rx, 2.4, 0); racks.add_child(fr)
+		for leg in [-4.0, 4.0]:
+			var lg := MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(3.4, 2.4, 0.2); lg.mesh = lb; lg.material_override = frame; lg.position = Vector3(rx, 1.2, leg); racks.add_child(lg)
+		for row in 2:
+			for q in 6:
+				var cm := MeshInstance3D.new(); var cb := BoxMesh.new(); cb.size = Vector3(0.9, 1.4, 0.5); cm.mesh = cb; cm.material_override = can
+				cm.position = Vector3(rx - 0.8 + 1.6 * row, 3.2, -3.4 + 1.36 * q); racks.add_child(cm)
+		if r < int(sh.on):
+			var lamp := MeshInstance3D.new(); var lsm := SphereMesh.new(); lsm.radius = 0.3; lsm.height = 0.6; lamp.mesh = lsm; lamp.material_override = on_m; lamp.position = Vector3(rx, 4.4, 4.2); racks.add_child(lamp)
 
 
 ## Chimney smoke: a slow grey plume of soft billboards, drifting with the wind.
@@ -898,6 +1246,7 @@ func _smoke(at: Vector3) -> GPUParticles3D:
 	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.albedo_texture = _soft_dot(); q.material = m
 	p.draw_pass_1 = q
+	if _perf_off.has("smoke"): p.emitting = false; p.visible = false
 	return p
 
 var _dot: Texture2D
@@ -907,18 +1256,95 @@ func _soft_dot() -> Texture2D:
 	var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(1.0, 0.5); t.width = 64; t.height = 64
 	_dot = t; return t
 
+## The city substation of a job: where a transmission line ends at a town, the yard stands just inside the last tower (the line's ring is 140 m), drawn
+## CITY_YARD_SCALE times larger than a plain yard so it reads from play height. Only the jobs of chapters 5 and 6 (JOB_SUBJECT) get one.
+const CITY_YARD_SCALE := 4.5
+func _gen_substations(centres: Array) -> void:
+	if not JOB_SUBJECT.has(str(model.get("level", ""))): return
+	for cc in centres:
+		var id := str(cc[1]); var c: Vector2 = cc[0]
+		var tw := {}
+		for t in model.towns: if str(t.id) == id: tw = t
+		if tw.is_empty(): continue
+		var dir := Vector2.ZERO
+		for l in model.lines:
+			var kind := str(l.kind)
+			if kind == "xfmr" or kind == "cable" or float(l.get("kv", 11.0)) < 66.0: continue
+			var pts: Array = l.pts
+			if pts.size() < 2: continue
+			if (pts[0] as Vector2).distance_to(tw.pos) < 0.3: dir += ((pts[1] as Vector2) - (pts[0] as Vector2)).normalized()
+			elif (pts[pts.size() - 1] as Vector2).distance_to(tw.pos) < 0.3: dir += ((pts[pts.size() - 2] as Vector2) - (pts[pts.size() - 1] as Vector2)).normalized()
+		if dir.length() < 0.01: continue
+		dir = dir.normalized()
+		var p := c + dir * 90.0
+		_subst[id] = {"p": Vector3(p.x, ground(p.x, p.y), p.y), "dir": dir}
+
+func _build_city_yard(id: String) -> void:
+	var sd: Dictionary = _subst[id]
+	_yard_at(sd.p, "town:" + id, CITY_YARD_SCALE, -atan2((sd.dir as Vector2).y, (sd.dir as Vector2).x))
+	# C22: floodlight masts at the four corners of the city yard (world metres: a light's range does not follow a parent's scale), lit at night with the plant floods
+	var d: Vector2 = sd.dir; var nrm := Vector2(-d.y, d.x); var yp: Vector3 = sd.p
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			var q: Vector2 = Vector2(yp.x, yp.z) + d * (cx * 13.0 * CITY_YARD_SCALE * 0.94) + nrm * (cz * 9.0 * CITY_YARD_SCALE * 0.94)
+			Kit3D.flood_mast(_root_infra, Vector3(q.x, ground(q.x, q.y) + 0.2, q.y), yp, quality, 22.0, "plant")
+			_night_lights.append(_beacon(_root_infra, Vector3(q.x, ground(q.x, q.y) + 23.0, q.y), Color(1.0, 0.8, 0.5), 3.0, 0.009))
+
 func _build_yard(s: Dictionary) -> void:
-	var p := tile_to_world(s.pos as Vector2 + Vector2(0.5, 0.5))
-	var y := Node3D.new(); y.name = "Yard_%s" % s.id; y.position = p; _root_infra.add_child(y)
+	_yard_at(tile_to_world(s.pos as Vector2 + Vector2(0.5, 0.5)), str(s.id), 1.0, 0.0)
+
+## A yard surface: the ambientCG concrete or gravel set, triplanar so the box needs no UVs; about 3 m per repeat in the world whatever the yard's scale.
+## Sweep 8 (manager): a level pad on sloping ground showed its grey side wall downhill, a table on the field. An earth bank from the pad's
+## edge down to the terrain at about 1 in 2, in local coordinates of `n` (which must be placed and scaled): where the ground stands above
+## the pad the bank has no height and the terrain meets the pad edge (a cut). Rect `r` and `top` are local; `mat` an earth or grass material.
+func _berm(n: Node3D, r: Rect2, top: float, mat: Material, slope := 2.0, step := 6.0) -> void:
+	var lg := func(lx: float, lz: float) -> float:
+		var w := n.transform * Vector3(lx, 0.0, lz)
+		return (ground(w.x, w.z) - n.position.y) / maxf(0.001, n.scale.y)
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for e in 4:
+		var a: Vector2 = corners[e]; var b: Vector2 = corners[(e + 1) % 4]
+		var d := (b - a); var len := d.length(); var dn := d / len; var out := Vector2(dn.y, -dn.x)
+		var k := maxi(1, int(ceil(len / step)))
+		var prev_i := Vector3.ZERO; var prev_o := Vector3.ZERO
+		for i in k + 1:
+			var pp := a + d * (float(i) / k)
+			var h := maxf(0.0, top - float(lg.call(pp.x, pp.y)))
+			var o := pp + out * (h * slope + 0.5)
+			var vi := Vector3(pp.x, top - 0.02, pp.y); var vo := Vector3(o.x, float(lg.call(o.x, o.y)) - 0.3, o.y)
+			if i > 0:   # wound for Godot's clockwise front face, seen from outside and above
+				st.add_vertex(prev_i); st.add_vertex(prev_o); st.add_vertex(vo)
+				st.add_vertex(prev_i); st.add_vertex(vo); st.add_vertex(vi)
+			prev_i = vi; prev_o = vo
+	st.generate_normals()
+	var mi := MeshInstance3D.new(); mi.name = "Berm"; mi.mesh = st.commit(); mi.material_override = mat; n.add_child(mi)
+
+func _yard_pbr(set_name: String, tint: Color, sc: float) -> StandardMaterial3D:
+	var m := Assets3D.pbr(set_name, tint, 1.0)
+	m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE * sc / 3.0
+	return m
+
+func _yard_at(p: Vector3, key: String, sc: float, yaw_y: float) -> void:
+	var y := Node3D.new(); y.name = "Yard_%s" % key; y.position = p; y.scale = Vector3.ONE * sc; y.rotation.y = yaw_y; _root_infra.add_child(y)
+	# C22: a PBR concrete slab on a dark gravel apron, so the yard separates from the grass by day (it was one grey slab on a green one)
+	var apron := MeshInstance3D.new(); var abm := BoxMesh.new(); abm.size = Vector3(34, 0.4, 26); apron.mesh = abm
+	apron.material_override = _yard_pbr("gravel", Color(0.55, 0.53, 0.5), sc); apron.position = Vector3(0, 0.05, 0); y.add_child(apron)
 	var pad := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(26, 0.6, 18); pad.mesh = bm
-	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.5, 0.49, 0.46); pm.roughness = 1.0; pad.material_override = pm
-	pad.position = Vector3(0, 0.1, 0); y.add_child(pad)
+	pad.material_override = _yard_pbr("concrete", Color(0.88, 0.86, 0.82), sc)
+	pad.position = Vector3(0, 0.12, 0); y.add_child(pad)
 	var fence := StandardMaterial3D.new(); fence.albedo_color = Color(0.6, 0.62, 0.64, 0.28); fence.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fence.metallic = 0.6; fence.roughness = 0.4; fence.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for e in [[Vector3(0, 1.2, -9), Vector3(26, 2.2, 0.08)], [Vector3(0, 1.2, 9), Vector3(26, 2.2, 0.08)], [Vector3(-13, 1.2, 0), Vector3(0.08, 2.2, 18)], [Vector3(13, 1.2, 0), Vector3(0.08, 2.2, 18)]]:
 		var f := MeshInstance3D.new(); var fb := BoxMesh.new(); fb.size = e[1]; f.mesh = fb; f.material_override = fence; f.position = e[0]; y.add_child(f)
 	for k in 2:   # the yard kit: two transformers, the gantry, a control hut
 		var t2 := MeshInstance3D.new(); t2.mesh = Props3D.transformer(); t2.position = Vector3(-8 + 6 * k, 0.4, 3); var tm4 := StandardMaterial3D.new(); tm4.vertex_color_use_as_albedo = true; tm4.roughness = 0.5; tm4.metallic = 0.3; t2.material_override = tm4; y.add_child(t2)
-	var hut := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(6, 3.2, 4); hut.mesh = hb; var hm3 := StandardMaterial3D.new(); hm3.albedo_color = Color(0.7, 0.68, 0.62); hut.material_override = hm3; hut.position = Vector3(8, 2.0, 5); y.add_child(hut)
+	var hut := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(6, 3.2, 4); hut.mesh = hb; var hm3 := StandardMaterial3D.new(); hm3.albedo_color = Color(0.82, 0.70, 0.55); hm3.roughness = 0.9; hut.material_override = hm3; hut.position = Vector3(8, 2.0, 5); y.add_child(hut)
+	var roof := MeshInstance3D.new(); var rb := BoxMesh.new(); rb.size = Vector3(6.6, 0.3, 4.6); roof.mesh = rb; var rm3 := StandardMaterial3D.new(); rm3.albedo_color = Color(0.22, 0.23, 0.25); rm3.roughness = 0.7; roof.material_override = rm3; roof.position = Vector3(8, 3.75, 5); y.add_child(roof)
+	var wins: Array = []   # the control room: a warm lit window band on the faces that look at the yard, lit while the bus is live, by day too
+	var wmat := StandardMaterial3D.new(); wmat.albedo_color = Color(0.25, 0.2, 0.12); wmat.emission_enabled = true; wmat.emission = Color(1.0, 0.76, 0.46); wmat.emission_energy_multiplier = 4.5
+	for wf in [[Vector3(5.0 - 0.03, 2.3, 5.0), Vector3(0.06, 0.9, 3.2)], [Vector3(8.0, 2.3, 7.0 + 0.03), Vector3(4.6, 0.9, 0.06)]]:
+		var wn := MeshInstance3D.new(); var wbm := BoxMesh.new(); wbm.size = wf[1]; wn.mesh = wbm; wn.material_override = wmat; wn.position = wf[0]; wn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; y.add_child(wn); wins.append(wn)
+	_yard_wins[key] = wins
 	var tr := MeshInstance3D.new(); tr.mesh = Props3D.transformer(); tr.position = Vector3(-5, 0.4, 2); tr.visible = false
 	var tmat := StandardMaterial3D.new(); tmat.vertex_color_use_as_albedo = true; tmat.roughness = 0.5; tmat.metallic = 0.3
 	tr.material_override = tmat; y.add_child(tr)
@@ -927,8 +1353,8 @@ func _build_yard(s: Dictionary) -> void:
 	var lamp := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; lamp.mesh = sm
 	lamp.material_override = _glow_mat(Color(0.75, 0.85, 1.0), 4.0); lamp.position = Vector3(0, 8, -8); y.add_child(lamp)
 	var o := OmniLight3D.new(); o.position = Vector3(0, 10, 0); o.omni_range = 45.0; o.light_color = Color(0.8, 0.88, 1.0); o.light_energy = 1.5; y.add_child(o)
-	_yard_lights[str(s.id)] = [lamp, o]
-	if quality == "low": o.free(); _yard_lights[str(s.id)] = [lamp]
+	_yard_lights[key] = [lamp, o]
+	if quality == "low": o.free(); _yard_lights[key] = [lamp]
 
 ## The switchgear of a yard: fence posts and top rail, three breaker bays, the busbars on posts and a red warning light on the gantry.
 func _yard_kit(y: Node3D, steel: Material) -> void:
@@ -955,6 +1381,8 @@ func _yard_kit(y: Node3D, steel: Material) -> void:
 	warn.material_override = _glow_mat(Color(1.0, 0.12, 0.08), 6.0); warn.position = Vector3(5, 8.6, -2); y.add_child(warn); _warn.append(warn)
 
 func _build_unit(u: Dictionary) -> void:
+	if str(u.kind) in ["coal", "gas", "biomass", "nuclear", "diesel"]: _build_plant(u); return
+	if str(u.kind) == "pv": _build_solar(u); return
 	if str(u.kind) != "hydro" and not str(u.kind).contains("hydro"): return
 	var p := tile_to_world(u.pos as Vector2 + Vector2(0.5, 0.5))
 	var n := Node3D.new(); n.name = "Hydro_%s" % u.id; n.position = p; _root_infra.add_child(n)
@@ -976,6 +1404,206 @@ func _build_unit(u: Dictionary) -> void:
 	var win := MeshInstance3D.new(); var wm := BoxMesh.new(); wm.size = Vector3(14, 2.0, 0.2); win.mesh = wm; win.material_override = _glow_mat(Color(1.0, 0.78, 0.5), 2.5)
 	win.position = Vector3(0, 5.0, 5.6); n.add_child(win)
 	_unit_lights.append([str(u.id), win])
+
+## 1.19: a thermal station where the engine has one (the prologue's two pockets, the finale's plants). Coal and nuclear: a boiler or reactor
+## house, a long turbine hall, a tall chimney and two cooling towers; gas, diesel and biomass: a turbine hall with short stacks. Windows and
+## the towers' steam follow the unit's `online`; the chimney carries red warning lights.
+## 1128c: where a plant's yard centre lands (the same rule _build_plant uses), so the town generator's houses stay off the pad.
+func _plant_centre(u: Dictionary) -> Vector3:
+	var o: Vector3 = _plant_pose(u).origin
+	return Vector3(o.x, 0.0, o.z)
+
+## Where a plant stands: `origin` (world x, z), `away` (unit vector, local +X: from the lines' side to the yard's far end), `scale`.
+## The pad's line-side edge is PLANT_EDGE local metres behind the origin; the line that feeds the plant ends there (_plant_edge).
+const PLANT_EDGE := 130.0
+func _plant_pose(u: Dictionary) -> Dictionary:
+	var p := tile_to_world(u.pos as Vector2 + Vector2(0.5, 0.5))
+	var away := Vector2.ZERO   # behind the yard, away from the lines that leave it, so no conductor runs into a tower
+	for l in model.lines:
+		var pts: Array = l.pts
+		if pts.size() < 2: continue
+		if (pts[0] as Vector2).distance_to(u.pos) < 0.6: away -= ((pts[1] as Vector2) - (pts[0] as Vector2)).normalized()
+		elif (pts[pts.size() - 1] as Vector2).distance_to(u.pos) < 0.6: away -= ((pts[pts.size() - 2] as Vector2) - (pts[pts.size() - 1] as Vector2)).normalized()
+	away = away.normalized() if away.length() > 0.01 else Vector2(-0.8, -0.6)
+	var ps := _job_plant_scale()
+	# the pad's near edge sits 6 m past the bus point, however large the plant is drawn (the old fixed 260 m left a gap of 280 m at 1.5x)
+	var off := away * (PLANT_EDGE * ps - 6.0)
+	return {"origin": Vector3(p.x + off.x, 0.0, p.z + off.y), "away": away, "scale": ps}
+
+## C19: the end of a line at a plant is the plant's pad edge, so the conductors reach the gantry that feeds it; null elsewhere. `p` in tiles.
+func _plant_edge(p: Vector2) -> Variant:
+	for u in model.units:
+		if not (str(u.kind) in ["coal", "gas", "biomass", "nuclear", "diesel"]): continue
+		if (u.pos as Vector2).distance_to(p) > 0.6: continue
+		var po := _plant_pose(u)
+		var o: Vector3 = po.origin; var aw: Vector2 = po.away
+		return Vector2(o.x, o.z) - aw * (PLANT_EDGE * float(po.scale) - 2.0)
+	return null
+
+## A lamp seen from the play camera: a billboard halo that grows with distance (lamp_glow.gdshader), at `pos` in `parent`. `col` red for aviation lights.
+var _beacon_mesh: ArrayMesh
+func _beacon(parent: Node3D, pos: Vector3, col: Color, gain := 2.2, size_k := 0.006) -> MeshInstance3D:
+	if _beacon_mesh == null:
+		_beacon_mesh = ArrayMesh.new(); var a := []; a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, -1, 0), Vector3(1, -1, 0), Vector3(1, 1, 0), Vector3(-1, 1, 0)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		_beacon_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var mi := MeshInstance3D.new(); mi.mesh = _beacon_mesh; mi.position = pos; mi.extra_cull_margin = 40.0
+	var m := ShaderMaterial.new(); m.shader = load("res://world3d/shaders/lamp_glow.gdshader"); m.set_shader_parameter("mode", 0); m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("gain", gain); m.set_shader_parameter("size_k", size_k); _lamp_mats.append(m)
+	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+	return mi
+
+func _build_plant(u: Dictionary) -> void:
+	var big := str(u.kind) == "coal" or str(u.kind) == "nuclear"
+	var po := _plant_pose(u)
+	var away: Vector2 = po.away; var ps: float = po.scale; var po3: Vector3 = po.origin
+	var n := Node3D.new(); n.name = "Plant_%s" % u.id; n.scale = Vector3.ONE * ps; n.position = Vector3(po3.x, ground(po3.x, po3.z) - 0.5, po3.z); n.rotation.y = -atan2(away.y, away.x); _root_infra.add_child(n)
+	var conc := StandardMaterial3D.new(); conc.albedo_color = Color(0.74, 0.73, 0.7); conc.roughness = 0.95
+	var clad := ShaderMaterial.new(); clad.shader = load("res://world3d/shaders/clad.gdshader")   # 11-28b: ribbed, seamed, streaked cladding (was a flat grey box)
+	clad.set_shader_parameter("base", Color(0.46, 0.50, 0.53) if big else Color(0.58, 0.60, 0.61)); clad.set_shader_parameter("grime", _tex("rock_rough")); _lamp_mats.append(clad)
+	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.34, 0.33, 0.31); dark.roughness = 1.0   # 11-28b audit: the yard read as a pale untextured slab
+	dark.albedo_texture = _tex("rock_albedo"); dark.uv1_triplanar = true; dark.uv1_scale = Vector3.ONE * 0.04
+	# 11-29 (sweep 7: "a small box plant on a huge empty slab"): the pad fits the plant. Coal and nuclear keep 300 x 210 m; a gas plant
+	# 200 x 140 m, its near edge where the lines end (PLANT_EDGE), sunk so its edges do not float on a slope
+	var pdx := 300.0 if big else 200.0; var pdz := 210.0 if big else 140.0; var pcx := -PLANT_EDGE + pdx * 0.5
+	var pad := MeshInstance3D.new(); var pbm := BoxMesh.new(); pbm.size = Vector3(pdx, 6.0, pdz); pad.mesh = pbm; pad.position = Vector3(pcx, 0.6 - 3.0, 0); n.add_child(pad)
+	_berm(n, Rect2(pcx - pdx * 0.5, -pdz * 0.5, pdx, pdz), 0.6, _yard_pbr("grass", Color(0.62, 0.70, 0.50), 1.0), 3.0)   # sweep 8: the plant pad meets the slope with a bank
+	var ym := ShaderMaterial.new(); ym.shader = load("res://world3d/shaders/yard.gdshader"); pad.material_override = ym   # 1128c: slabs, stains, tracks (the flat box went black at night)
+	for cx in [pcx - pdx * 0.5 + 2.0, pcx + pdx * 0.5 - 2.0]:   # 1128c: yard floodlights at the pad corners (the plant stood unlit at night)
+		for cz in [-pdz * 0.5 + 3.0, pdz * 0.5 - 3.0]:
+			Kit3D.flood_mast(n, Vector3(cx, 0.6, cz), Vector3(20.0, 0.0, 0.0), quality, 28.0, "plant")
+			_night_lights.append(_beacon(n, Vector3(cx, 29.0, cz), Color(1.0, 0.8, 0.5), 1.7, 0.0055))   # the mast head as a lamp from the map camera; 11-29 (art review): softer, they blew out to white orbs
+	var hall_l := 110.0 if big else 70.0
+	var hall := MeshInstance3D.new(); var hm := BoxMesh.new(); hm.size = Vector3(hall_l, 26, 34); hall.mesh = hm; hall.material_override = clad; hall.position = Vector3(0, 13, 0); n.add_child(hall)
+	var lit := StandardMaterial3D.new(); lit.albedo_color = Color(0.2, 0.17, 0.12); lit.emission_enabled = true; lit.emission = Color(1.0, 0.8, 0.5); lit.emission_energy_multiplier = 2.2
+	var win := Node3D.new(); win.name = "Windows"; n.add_child(win)
+	for sd in [-1.0, 1.0]:
+		for row in 2:
+			var band := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(hall_l - 8.0, 1.6, 0.3); band.mesh = bm; band.material_override = lit
+			band.position = Vector3(0, 7.0 + 9.0 * row, sd * 17.1); win.add_child(band)
+	if big:
+		var boiler := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(44, 68, 40); boiler.mesh = bx; boiler.material_override = clad; boiler.position = Vector3(-hall_l * 0.5 - 22.0, 34, 0); n.add_child(boiler)
+		var bl := MeshInstance3D.new(); var blm := BoxMesh.new(); blm.size = Vector3(0.3, 50, 1.4); bl.mesh = blm; bl.material_override = lit; bl.position = Vector3(-hall_l * 0.5 - 44.2, 34, 0); win.add_child(bl)
+		var h := 165.0
+		var ch := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 4.5; cy.bottom_radius = 8.0; cy.height = h; ch.mesh = cy; var chm := ShaderMaterial.new(); chm.shader = load("res://world3d/shaders/concrete.gdshader"); chm.set_shader_parameter("grime", _tex("rock_rough")); _lamp_mats.append(chm); chm.set_shader_parameter("top_y", h); chm.set_shader_parameter("y_off", h * 0.5); chm.set_shader_parameter("inlet_h", 0.0); chm.set_shader_parameter("tint", Color(0.66, 0.65, 0.62)); ch.material_override = chm
+		ch.position = Vector3(-hall_l * 0.5 - 70.0, h * 0.5, 30); n.add_child(ch)
+		for k in 2:   # red aviation lights near the top and half way
+			var wl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 2.2; sm.height = 4.4; wl.mesh = sm; wl.material_override = _glow_mat(Color(1.0, 0.12, 0.08), 4.0)
+			wl.position = Vector3(-hall_l * 0.5 - 70.0 + 5.0, h * (1.0 - 0.45 * k) - 3.0, 30); n.add_child(wl); _warn.append(wl)
+			_warn.append(_beacon(n, wl.position, Color(1.0, 0.1, 0.06), 2.6, 0.007))
+		if quality != "low": n.add_child(_smoke(Vector3(-hall_l * 0.5 - 70.0, h + 2.0, 30)))
+		var tower := _cooling_tower_mesh()
+		var tconc := ShaderMaterial.new(); tconc.shader = load("res://world3d/shaders/concrete.gdshader"); tconc.set_shader_parameter("grime", _tex("rock_rough")); _lamp_mats.append(tconc)   # 11-28b: pour lifts, rain streaks, a soot band (it read as pale plastic)
+		# the lathe's winding is not checked: both faces; weathered darker toward the foot
+		for k in 2:
+			var tw := MeshInstance3D.new(); tw.mesh = tower; tw.material_override = tconc; tw.position = Vector3(hall_l * 0.5 + 70.0 + 95.0 * k, 0, 40.0 - 20.0 * k); n.add_child(tw)
+			var throat := MeshInstance3D.new(); var thm := CylinderMesh.new(); thm.top_radius = 26.5; thm.bottom_radius = 26.5; thm.height = 0.5; thm.radial_segments = 24; throat.mesh = thm   # 1128c art review 2: from above the hollow read as a black void
+			var thmat := StandardMaterial3D.new(); thmat.albedo_color = Color(0.62, 0.64, 0.68); thmat.roughness = 1.0; thmat.emission_enabled = true; thmat.emission = Color(0.20, 0.21, 0.24); throat.material_override = thmat
+			throat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; throat.position = tw.position + Vector3(0, 104.0, 0); n.add_child(throat)
+			for q4 in 4: _warn.append(_beacon(n, tw.position + Vector3(cos(TAU * q4 / 4.0) * 27.0, 116.0, sin(TAU * q4 / 4.0) * 27.0), Color(1.0, 0.1, 0.06), 2.0, 0.006))   # aircraft lights round the rim   # a steam-filled throat
+			if quality != "low":
+				var steam := _smoke(Vector3(tw.position.x, 118.0, tw.position.z)); steam.name = "Steam%d" % k; steam.amount = 30
+				var sm2 := steam.process_material as ParticleProcessMaterial; sm2.scale_min = 40.0; sm2.scale_max = 60.0; sm2.initial_velocity_min = 3.0; sm2.initial_velocity_max = 5.0
+				var g := Gradient.new(); g.set_color(0, Color(0.8, 0.82, 0.86, 0.6)); g.set_color(1, Color(0.8, 0.82, 0.86, 0.0)); var gt := GradientTexture1D.new(); gt.gradient = g; sm2.color_ramp = gt
+				win.add_child(steam)   # the steam stops with the unit
+		var heap := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 3.0; hc.bottom_radius = 36.0; hc.height = 20.0; hc.radial_segments = 24; heap.mesh = hc   # 1128c: a pile, not a flat black disc on the new yard
+		var coal := Assets3D.pbr("gravel", Color(0.30, 0.29, 0.29), 0.9); coal.uv1_triplanar = true; coal.uv1_scale = Vector3.ONE * 0.15; heap.material_override = coal   # 11-29 (C28): a lumpy dark-grey pile; the flat near-black read as a hole in the yard at night
+		heap.position = Vector3(-40, 10, -75); n.add_child(heap)   # 11-29: these two statements sat inside the comment above, so the pile was never added
+	else:
+		for k in 2:   # heat-recovery boilers and their stacks
+			var hr := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(18, 30, 26); hr.mesh = hb; hr.material_override = clad; hr.position = Vector3(hall_l * 0.5 + 14.0, 15, -18.0 + 36.0 * k); n.add_child(hr)
+			var st := MeshInstance3D.new(); var sc := CylinderMesh.new(); sc.top_radius = 3.2; sc.bottom_radius = 3.6; sc.height = 62.0; st.mesh = sc; st.material_override = conc
+			st.position = Vector3(hall_l * 0.5 + 30.0, 31, -18.0 + 36.0 * k); n.add_child(st)
+			if quality != "low": win.add_child(_smoke(Vector3(hall_l * 0.5 + 30.0, 63.0, -18.0 + 36.0 * k)))
+			_warn.append(_beacon(n, Vector3(hall_l * 0.5 + 30.0, 64.5, -18.0 + 36.0 * k), Color(1.0, 0.1, 0.06), 2.2, 0.006))
+		_gas_yard(n, pcx, pdx, pdz)
+	_unit_lights.append([str(u.id), win, lit])
+
+## 11-29 (sweep 7, class 5): a gas plant's yard is a working site: the step-up switchyard on the line side, the gas receiving station and
+## two fuel tanks, the admin block and a workshop (CC0 Kenney kit), a fence with a gate, lamp posts along the internal road, cars and a van.
+func _gas_yard(n: Node3D, pcx: float, pdx: float, pdz: float) -> void:
+	var im := Look3D.industry_mat(Color(0.80, 0.82, 0.84))
+	var steel := StandardMaterial3D.new(); steel.vertex_color_use_as_albedo = true; steel.roughness = 0.5; steel.metallic = 0.3
+	var x0 := pcx - pdx * 0.5
+	for k in 2:   # generator step-up transformers and the gantry the lines land on
+		var t := MeshInstance3D.new(); t.mesh = Props3D.transformer(); t.material_override = steel; t.scale = Vector3.ONE * 1.6; t.position = Vector3(x0 + 34.0, 0.6, -14.0 + 28.0 * k); n.add_child(t)
+	var g := MeshInstance3D.new(); g.mesh = Props3D.gantry(); g.material_override = steel; g.scale = Vector3.ONE * 1.4; g.position = Vector3(x0 + 12.0, 0.6, 0); n.add_child(g)
+	_yard_kit_at(n, Vector3(x0 + 22.0, 0.6, 0), steel)
+	Assets3D.industry(n, "building-e", Vector3(x0 + 70.0, 0.6, pdz * 0.5 - 24.0), PI, Vector3(13.0, 9.0, 13.0), im)   # admin and control
+	Assets3D.industry(n, "building-h", Vector3(pcx + 40.0, 0.6, pdz * 0.5 - 20.0), PI, Vector3(16.0, 12.0, 16.0), im)   # workshop
+	for k in 2:
+		Assets3D.industry(n, "detail-tank-large", Vector3(pcx + 30.0 + 20.0 * k, 0.6, -pdz * 0.5 + 18.0), 0.0, Vector3(9.0, 8.0, 9.0), im)
+	for k in 3:
+		Assets3D.industry(n, "detail-tank", Vector3(x0 + 64.0 + 9.0 * k, 0.6, -pdz * 0.5 + 14.0), PI * 0.5, Vector3(7.0, 7.0, 7.0), im)   # gas receiving: filters and heaters
+	Kit3D.fence(n, Rect2(x0 + 1.0, -pdz * 0.5 + 1.0, pdx - 2.0, pdz - 2.0), func(_x, _z): return 0.6, [Vector2(x0 + 100.0, pdz * 0.5 - 1.0)])
+	for k in 5: Kit3D.street_lamp(n, Vector3(x0 + 50.0 + 28.0 * k, 0.6, pdz * 0.5 - 40.0), PI, quality, "plant", 8.0)
+	Assets3D.car(n, Vector3(x0 + 84.0, 0.6, pdz * 0.5 - 8.0), PI * 0.5, quality)
+	Assets3D.car(n, Vector3(x0 + 90.0, 0.6, pdz * 0.5 - 8.0), PI * 0.5, quality)
+	Kit3D.van(n, Vector3(pcx + 22.0, 0.6, pdz * 0.5 - 30.0), 0.0)
+	Assets3D.strip(n, func(_x, _z): return 0.6, Vector2(x0 + 100.0, pdz * 0.5 - 4.0), Vector2(x0 + 100.0, -pdz * 0.5 + 30.0), 7.0, "asphalt", Color(0.7, 0.7, 0.7), "PlantRoad")
+
+## The breaker bays and busbars of a yard (_yard_kit) at `at` inside `parent`.
+func _yard_kit_at(parent: Node3D, at: Vector3, steel: Material) -> void:
+	var y := Node3D.new(); y.position = at; parent.add_child(y)
+	_yard_kit(y, steel)
+
+## 11-29 (sweep 7: WO-20 and WO-21 were the same coal plant and frame): the utility PV farm of a bus, on the side of the main plant away
+## from its lines: tilted tables in rows (one MultiMesh), inverter stations, a fence and a gravel track. Only the first PV unit of a bus is
+## a farm; WO-21's second (the legacy rooftop PV) is on the town roofs, marked on the report (_fail_freq). Presentation only.
+var _solar := {}
+func _build_solar(u: Dictionary) -> void:
+	if not _solar.is_empty(): return
+	var mp := _main_plant()
+	var base := tile_to_world(u.pos as Vector2 + Vector2(0.5, 0.5))
+	var dir := Vector2(0.6, 0.8)
+	if not mp.is_empty():
+		var po := _plant_pose(mp); var aw: Vector2 = po.away
+		dir = Vector2(-aw.y, aw.x)   # beside the plant, square to its lines
+		base = po.origin + Vector3(dir.x, 0, dir.y) * (230.0 * float(po.scale))
+	var L := 520.0; var W := 360.0
+	var c := Vector2(base.x, base.z) + dir * (W * 0.5 + 40.0)
+	var rot := atan2(dir.y, dir.x)
+	var n := Node3D.new(); n.name = "SolarFarm"; n.position = Vector3(c.x, ground(c.x, c.y), c.y); n.rotation.y = -rot + PI * 0.5; _root_infra.add_child(n)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	var tb := BoxMesh.new(); tb.size = Vector3(L, 0.12, 4.2); mm.mesh = tb
+	var rows := int(W / 9.0); mm.instance_count = rows
+	for r in rows:
+		var lz := -W * 0.5 + 9.0 * r
+		var w := n.to_global(Vector3(0, 0, lz)) if n.is_inside_tree() else Vector3.ZERO
+		var gy := ground(w.x, w.z) - n.position.y
+		mm.set_instance_transform(r, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-25.0)), Vector3(0, gy + 1.8, lz)))
+	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.20, 0.27, 0.42); pm.metallic = 0.25; pm.roughness = 0.3; pm.specular = 0.9; pm.emission_enabled = true; pm.emission = Color(0.05, 0.07, 0.12)   # glass over cells: dark blue, catches the low sun
+	var mi := MultiMeshInstance3D.new(); mi.name = "Tables"; mi.multimesh = mm; mi.material_override = pm; n.add_child(mi)
+	var inv := StandardMaterial3D.new(); inv.albedo_color = Color(0.82, 0.83, 0.82); inv.roughness = 0.6
+	for k in 6:   # inverter stations along the track
+		var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(6.0, 2.6, 2.6); b.mesh = bm; b.material_override = inv
+		var lx := -L * 0.5 + L * (float(k) + 0.5) / 6.0
+		var w2 := n.to_global(Vector3(lx, 0, W * 0.5 + 8.0)); b.position = Vector3(lx, ground(w2.x, w2.z) - n.position.y + 1.3, W * 0.5 + 8.0); n.add_child(b)
+	Kit3D.fence(n, Rect2(-L * 0.5 - 6.0, -W * 0.5 - 6.0, L + 12.0, W + 26.0), func(x, z): var wq := n.to_global(Vector3(x, 0, z)); return ground(wq.x, wq.z) - n.position.y, [Vector2(-L * 0.5 - 6.0, W * 0.5 + 8.0)])
+	_solar = {"node": n, "c": Vector3(c.x, ground(c.x, c.y), c.y)}
+
+static var _ct_mesh: ArrayMesh
+## A hyperbolic cooling tower, 115 m tall, as a lathe: r(y) = r_throat * sqrt(1 + ((y - y_throat) / c)^2).
+static func _cooling_tower_mesh() -> ArrayMesh:
+	if _ct_mesh != null: return _ct_mesh
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := 28; var seg := 72; var H := 115.0; var yt := 0.78 * H; var rt := 26.0; var c := 50.0
+	var r := func(y: float) -> float: return rt * sqrt(1.0 + pow((y - yt) / c, 2.0))
+	for i in rings:
+		var y0 := H * float(i) / rings; var y1 := H * float(i + 1) / rings
+		var r0: float = r.call(y0); var r1: float = r.call(y1)
+		for k in seg:
+			var a0 := TAU * float(k) / seg; var a1 := TAU * float(k + 1) / seg
+			var p00 := Vector3(cos(a0) * r0, y0, sin(a0) * r0); var p01 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
+			var p10 := Vector3(cos(a0) * r1, y1, sin(a0) * r1); var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+			var c0 := Color(0.44, 0.42, 0.39).lerp(Color(0.66, 0.64, 0.60), y0 / H); var c1 := Color(0.44, 0.42, 0.39).lerp(Color(0.66, 0.64, 0.60), y1 / H)   # weathered concrete, not porcelain (Sigrid)
+			if i == rings - 1: c1 = Color(0.42, 0.42, 0.42)   # the soot-dark lip
+			for q in [[p00, p10, p11], [p00, p11, p01]]:
+				for v in q:
+					st.set_color(c1 if v.y > (y0 + y1) * 0.5 else c0); st.add_vertex(v)
+	st.index(); st.generate_normals()   # 11-28b: shared vertices, smooth normals
+	var m := st.commit()
+	_ct_mesh = m; return m
 
 func _build_battery(b: Dictionary) -> void:
 	var p := tile_to_world(b.pos as Vector2 + Vector2(1.3, 1.1))
@@ -1018,7 +1646,7 @@ func _line_by_id(id: String) -> Dictionary:
 
 func _build_lines() -> void:
 	for c in _root_dyn.get_children(): c.queue_free()
-	_wire_glow.clear(); _cable = {}; _warn_l.clear()
+	_wire_glow.clear(); _cable = {}; _warn_l.clear(); _towers = {}
 	var wire_mat := StandardMaterial3D.new(); wire_mat.albedo_color = Color(0.52, 0.54, 0.56); wire_mat.metallic = 0.8; wire_mat.roughness = 0.35
 	var pole_mat := StandardMaterial3D.new(); pole_mat.vertex_color_use_as_albedo = true; pole_mat.roughness = 0.75
 	var meshes := {}
@@ -1055,14 +1683,22 @@ func _build_lines() -> void:
 			var A: Array = sup_att[int(sp.a)]; var B: Array = sup_att[int(sp.b)]
 			Props3D.add_wire(stg, A[min(1, A.size() - 1)], B[min(1, B.size() - 1)], float(sp.sag_m), 0.14, acc)
 			acc += (A[0] as Vector3).distance_to(B[0])
-		var gi := MeshInstance3D.new(); gi.mesh = stg.commit(); gi.material_override = _glow_mat(Color(0.4, 0.85, 1.0, 1.0), 1.0, 0.6)
+		var gi := MeshInstance3D.new(); gi.mesh = stg.commit(); gi.material_override = _glow_mat(Color(0.4, 0.85, 1.0, 1.0), 1.0, 0.6); (gi.material_override as ShaderMaterial).set_shader_parameter("pulse_depth", 0.2)
 		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_dyn.add_child(gi)
 		_wire_glow[str(r.id)] = gi
 	for l in model.lines:
 		var kind := str(l.kind)
-		if routed.has(str(l.id)) or kind == "xfmr": continue
+		if routed.has(str(l.id)): continue
+		if kind == "xfmr" and not _xfmr_is_a_line(l): continue
 		if kind == "cable": _build_sea_cable(l); continue
 		_build_pole_line(l, wire_mat, pole_mat, meshes)
+
+## C23: the engine models a feeder to a town (WO-14: 33 kV, four tiles long) as a transformer branch; a transformer between buses a tile or more apart is a line on the
+## map, so it is drawn as one. A transformer inside a yard (the buses on one spot) is not.
+const XFMR_LINE_TILES := 1.5
+func _xfmr_is_a_line(l: Dictionary) -> bool:
+	var pts: Array = l.pts
+	return field is GenField and pts.size() >= 2 and (pts[0] as Vector2).distance_to(pts[pts.size() - 1] as Vector2) >= XFMR_LINE_TILES
 
 func _build_pole_line(l: Dictionary, wire_mat: Material, pole_mat: Material, meshes: Dictionary) -> void:
 	if field is GenField and float(l.get("kv", 11.0)) >= 66.0: _build_tower_line(l, wire_mat, meshes); return
@@ -1071,10 +1707,13 @@ func _build_pole_line(l: Dictionary, wire_mat: Material, pole_mat: Material, mes
 	if not meshes.has(key): meshes[key] = Props3D.support("pcc-11", 11.0, 9.0)
 	var mm: Array = meshes[key]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sg := SurfaceTool.new(); sg.begin(Mesh.PRIMITIVE_TRIANGLES)   # C23: a glow overlay on the middle phase, so a distribution line reads between the towns (WO-14 report: no line was visible)
 	var prev: Array = []
 	var acc := 0.0
 	for k in range(pts.size() - 1):
 		var a: Vector2 = (pts[k] as Vector2 + Vector2(0.5, 0.5)) * tm; var b: Vector2 = (pts[k + 1] as Vector2 + Vector2(0.5, 0.5)) * tm
+		if k == 0 and _plant_edge(pts[0]) != null: a = _plant_edge(pts[0])
+		if k == pts.size() - 2 and _plant_edge(pts[k + 1]) != null: b = _plant_edge(pts[k + 1])
 		var n := maxi(1, int(round(a.distance_to(b) / 80.0)))
 		for q in range(0 if k == 0 else 1, n + 1):
 			var m := a.lerp(b, float(q) / n)
@@ -1086,9 +1725,14 @@ func _build_pole_line(l: Dictionary, wire_mat: Material, pole_mat: Material, mes
 			for at in mm[1]: att.append(base + basis * (at as Vector3))
 			if not prev.is_empty():
 				for ph in 3: Props3D.add_wire(st, prev[ph], att[ph], 1.6, 0.05, acc)
+				Props3D.add_wire(sg, prev[1], att[1], 1.6, 0.3, acc)
 				acc += (prev[0] as Vector3).distance_to(att[0])
 			prev = att
 	var wi := MeshInstance3D.new(); wi.mesh = st.commit(); wi.material_override = wire_mat; _root_dyn.add_child(wi)
+	if field is GenField:
+		var gm := _glow_mat(Color(1.0, 0.75, 0.4, 1.0), 1.0, 0.6); gm.set_shader_parameter("inflate", 0.0003); gm.set_shader_parameter("pulse_depth", 0.2)
+		var gi := MeshInstance3D.new(); gi.mesh = sg.commit(); gi.material_override = gm; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_dyn.add_child(gi)
+		_wire_glow[str(l.id)] = gi
 
 ## A transmission line on lattice towers: height and arm by voltage, about 330 m spans, six conductors (two circuits) and an earth wire,
 ## a glow overlay in the loading band colour, a red light on each tower top at night.
@@ -1109,8 +1753,8 @@ func _build_tower_line(l: Dictionary, wire_mat: Material, meshes: Dictionary) ->
 	for k in range(pts.size() - 1):
 		var a: Vector2 = (pts[k] as Vector2 + Vector2(0.5, 0.5)) * tm; var b: Vector2 = (pts[k + 1] as Vector2 + Vector2(0.5, 0.5)) * tm
 		var dv := (b - a).normalized()
-		if k == 0: a += dv * ring
-		if k == pts.size() - 2: b -= dv * ring
+		if k == 0: a = (_plant_edge(pts[0]) if _plant_edge(pts[0]) != null else a + dv * ring)
+		if k == pts.size() - 2: b = (_plant_edge(pts[pts.size() - 1]) if _plant_edge(pts[pts.size() - 1]) != null else b - dv * ring)
 		var n := maxi(1, int(round(a.distance_to(b) / 330.0)))
 		for q in range(0 if k == 0 else 1, n + 1):
 			var m := a.lerp(b, float(q) / n)
@@ -1127,12 +1771,14 @@ func _build_tower_line(l: Dictionary, wire_mat: Material, meshes: Dictionary) ->
 				Props3D.add_wire(sg, prev[1], att[1], sag, 0.3, acc); Props3D.add_wire(sg, prev[4], att[4], sag, 0.3, acc)
 				acc += span
 			prev = att
+	var tb := PackedVector3Array(); for xf in xfs: tb.append((xf as Transform3D).origin)
+	_towers[str(l.id)] = tb
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = tw[0]; mm.instance_count = xfs.size()
 	for k in xfs.size(): mm.set_instance_transform(k, xfs[k])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = tmat; _root_dyn.add_child(mi)
-	var cmat := ShaderMaterial.new(); cmat.shader = load("res://world3d/shaders/tower.gdshader"); cmat.set_shader_parameter("inflate", 0.00035); cmat.set_shader_parameter("metal", 0.8); cmat.set_shader_parameter("rough", 0.3)
+	var cmat := ShaderMaterial.new(); cmat.shader = load("res://world3d/shaders/tower.gdshader"); cmat.set_shader_parameter("inflate", 0.00028); cmat.set_shader_parameter("metal", 0.5); cmat.set_shader_parameter("rough", 0.55); cmat.set_shader_parameter("tint", Vector3(0.42, 0.43, 0.45))   # 1128c: dark threads, not chalk lines (a polished metal tube mirrored the bright sky)
 	var wi := MeshInstance3D.new(); wi.mesh = st.commit(); wi.material_override = cmat; wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_dyn.add_child(wi)
-	var gm := _glow_mat(Color(0.4, 0.85, 1.0, 1.0), 1.0, 0.6); gm.set_shader_parameter("inflate", 0.00045)
+	var gm := _glow_mat(Color(0.4, 0.85, 1.0, 1.0), 1.0, 0.6); gm.set_shader_parameter("inflate", 0.00045); gm.set_shader_parameter("pulse_depth", 0.2)   # r4: a continuous conductor, not beaded lights
 	var gi := MeshInstance3D.new(); gi.mesh = sg.commit(); gi.material_override = gm
 	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root_dyn.add_child(gi)
 	_wire_glow[str(l.id)] = gi
@@ -1173,13 +1819,35 @@ func _build_sea_cable(l: Dictionary) -> void:
 # --------------------------------------------------------------------------------------------------------------------
 # Every model refresh: windows, lamps, yards, conductor glow, battery, lighthouse, trawler, sky
 # --------------------------------------------------------------------------------------------------------------------
-func _update_dynamic() -> void:
-	var mn := float(model.get("minute", 720.0))
+var _pv_prev := false
+var _ease_clock := false
+var _shown_min := -1.0
+var _target_min := 0.0
+
+## The sky and every night-driven material for the scene's minute.
+func _apply_clock(mn: float) -> void:
 	var n := WorldMath.night(mn)
 	_update_sky(mn)
+	if _hmat != null: _hmat.set_shader_parameter("night", n)
+	for km in _kit_mats: (km as ShaderMaterial).set_shader_parameter("night", n)
+	for km in _kit_block_mats: (km as ShaderMaterial).set_shader_parameter("night", n)
+	for lm in _lamp_mats: (lm as ShaderMaterial).set_shader_parameter("night", n)
+
+func _update_dynamic() -> void:
+	var mn := ShiftReport.night_hold(float(model.get("minute", 720.0)))   # 1128c: a failed report holds the night (windows and lamps too)
+	if OS.is_debug_build() and OS.has_environment("CB_SKY_MIN"): mn = float(OS.get_environment("CB_SKY_MIN"))   # audit shots: a fixed clock for the sky, windows and lamps (the engine's own numbers are not touched)
+	# 1128c C18: while a job previews its peak hour (WorldModel.PREVIEW_MINUTE) the first block eases the scene to the engine's hour over about a second,
+	# so the sky, the dial and the radio agree again (the radio re-stamps its preview lines, RadioLog.end_preview)
+	var pv_now := bool(model.get("preview", false))
+	if _pv_prev and not pv_now and not OS.has_environment("CB_SKY_MIN"): _ease_clock = true
+	_pv_prev = pv_now
+	_target_min = mn
+	if _ease_clock: mn = _shown_min
+	else: _shown_min = mn
+	var n := WorldMath.night(mn)
+	_apply_clock(mn)
 	var by_id := {}
 	for t in model.towns: by_id[str(t.id)] = t
-	if _hmat != null: _hmat.set_shader_parameter("night", n)
 	for id in _town_inst:   # a change in a town's energies starts a wave from its centre (the first model applies at once)
 		var tw: Dictionary = by_id.get(id, {})
 		var sig := str(tw.get("energies", [])) + str(tw.get("v", 0.0) > 0.0)
@@ -1194,25 +1862,48 @@ func _update_dynamic() -> void:
 			node.visible = on
 			if node is OmniLight3D: node.light_energy = 2.2 * bright * n
 		if _town_lampmm.has(id): (_town_lampmm[id][3] as Node3D).visible = n > 0.25
+	for nl in _night_lights: (nl as Node3D).visible = n > 0.25
 	for s in model.subs:
 		var ls: Array = _yard_lights.get(str(s.id), [])
 		for node in ls: node.visible = bool(s.get("energised", false)) and n > 0.2
+		for node in _yard_wins.get(str(s.id), []): node.visible = bool(s.get("energised", false))
+	for id in _subst:   # the city substation's lamp and flood follow the town's bus
+		var tw: Dictionary = by_id.get(id, {})
+		for node in _yard_lights.get("town:" + str(id), []): node.visible = not tw.is_empty() and float(tw.get("v", 0.0)) > 0.0 and n > 0.2
+		for node in _yard_wins.get("town:" + str(id), []): node.visible = not tw.is_empty() and float(tw.get("v", 0.0)) > 0.0
 	for ul in _unit_lights:
 		var on := false
 		for u in model.units: if str(u.id) == ul[0]: on = bool(u.online)
-		(ul[1] as Node3D).visible = on and n > 0.15
+		(ul[1] as Node3D).visible = n > 0.15 and (on or (ul as Array).size() > 2)   # r4: an idle plant keeps its site lights on at night, dimmer (it anchors the evening view)
+		if (ul as Array).size() > 2: (ul[2] as StandardMaterial3D).emission_energy_multiplier = 2.2 if on else 0.9
 	for id in _wire_glow:
 		var l := _line_by_id(id)
 		var gi: MeshInstance3D = _wire_glow[id]
-		var live := not l.is_empty() and bool(l.in_service) and int(l.dir) != 0
-		gi.visible = live and n > 0.3
+		var live := not l.is_empty() and bool(l.in_service) and (int(l.dir) != 0 or float(l.get("overload", 0.0)) > 0.0)
+		var gen := field is GenField
+		var idle := gen and not live and not l.is_empty() and bool(l.in_service)   # a standing line with no flow yet (before Run): a calm voltage-coloured thread, so the map reads as a grid
+		gi.visible = live or idle   # 1128c (art review): by day the loading was invisible (the glow showed only at night)
+		if idle:
+			var kv0 := float(l.get("kv", 11.0)); var m0: ShaderMaterial = gi.material_override
+			m0.set_shader_parameter("tint", Color(0.3, 0.85, 0.95, 1.0) if kv0 >= 200.0 else Color(0.45, 0.95, 0.55, 1.0)); m0.set_shader_parameter("pulse", 0.0)
+			m0.set_shader_parameter("power", 0.6); m0.set_shader_parameter("inflate", 0.0007)
 		if live:
 			var m: ShaderMaterial = gi.material_override
 			var kv := float(l.get("kv", 11.0))   # voltage colour (400 kV violet, 220 kV teal, 132 kV green, below amber); the loading band colour takes over above 90 %
 			var vc := Color(0.62, 0.55, 1.0) if kv >= 300.0 else (Color(0.3, 0.85, 0.95) if kv >= 200.0 else (Color(0.45, 0.95, 0.55) if kv >= 66.0 else Color(1.0, 0.75, 0.4)))
-			if float(l.get("loading", 0.0)) > 0.9 or field is TerrainField and not field is GenField: vc = Color(l.color)
+			if float(l.get("loading", 0.0)) > 0.9 or field is TerrainField and not field is GenField or (n <= 0.3 and float(l.get("loading", 0.0)) > 0.5): vc = Color(l.color)
 			m.set_shader_parameter("tint", Color(vc, 1.0)); m.set_shader_parameter("pulse", 0.25 + float(l.speed) * 0.8 * float(l.dir))
-			m.set_shader_parameter("power", (0.35 + 0.3 * n) * (0.35 if field is GenField else 1.0))
+			var pw := (0.35 + 0.3 * n) * (0.35 if field is GenField else 1.0)
+			var ld := float(l.get("loading", 0.0))
+			if n <= 0.3 or gen:   # 1128c: by day a ramp the eye reads: teal when light, amber at 70 %, red at 100 %; brighter and wider as it loads (r3: the province's lines at night too)
+				pw = (1.3 if n <= 0.3 else 1.1) + 1.5 * clampf(ld - 0.5, 0.0, 0.5)
+				var rc := Color(0.3, 0.85, 0.95).lerp(Color(1.0, 0.68, 0.15), smoothstep(0.35, 0.7, ld)).lerp(Color(1.0, 0.16, 0.08), smoothstep(0.8, 1.0, ld))
+				m.set_shader_parameter("tint", Color(rc, 1.0))
+			if float(l.get("loading", 0.0)) > 1.0 or float(l.get("overload", 0.0)) > 0.0:   # 1128c: an overloaded line is plainly red
+				m.set_shader_parameter("tint", Color(1.0, 0.16, 0.08, 1.0)); pw = maxf(pw, 1.9); m.set_shader_parameter("inflate", 0.0030 if gen else 0.0012)   # sweep 8 manager: a fat bloomed red bar hid the line (WO-16/18 reports); red and thinner
+			elif gen: m.set_shader_parameter("inflate", lerpf(0.0008, 0.0032, clampf(ld, 0.0, 1.0)))   # r3 (P03): at map distance 25 % and 69 % differ by a visible width (3 and 6 px at 4.5 km)
+			else: m.set_shader_parameter("inflate", lerpf(0.00035, 0.0016, clampf(ld, 0.0, 1.0)))
+			m.set_shader_parameter("power", pw)
 	if not _cable.is_empty():
 		var l := _line_by_id(str(_cable.id))
 		var ok := not l.is_empty() and bool(l.in_service)
@@ -1240,6 +1931,7 @@ func _update_dynamic() -> void:
 		(_lighthouse.lamp as Node3D).visible = lit
 		(_lighthouse.beam as Node3D).visible = lit and n > 0.2
 		(_lighthouse.light as Node3D).visible = lit
+	_sync_mill_bank()
 	_place_trawler(mn)
 
 ## Lights follow the engine's energies building by building: a house switches when the wave front (WAVE_S seconds from the centre to the
@@ -1278,15 +1970,68 @@ func _run_waves() -> void:
 			var mm: MultiMesh = _house_mm[int(it[0])]
 			var e := en[int(it[2]) % en.size()] if en.size() > 0 else 0.0
 			var cd := mm.get_instance_custom_data(int(it[1]))
-			mm.set_instance_custom_data(int(it[1]), Color(clampf(e, 0.0, 1.0) * 0.82, cd.g, 0.0, 0.0))
+			var shed := live and e <= 0.0
+			mm.set_instance_custom_data(int(it[1]), Color(clampf(e, 0.0, 1.0) * 0.82, cd.g, 1.0 if shed else 0.0, cd.a))
+			w["written"] = int(w.get("written", 0)) + 1; w["shed_n"] = int(w.get("shed_n", 0)) + (1 if shed else 0)   # counted, so a headless test can see what was written (the dummy renderer keeps no buffers)   # .b: shed while the town is live (shown cool and grey by day)
 		if _town_lampmm.has(id):
 			var lm: Array = _town_lampmm[id]
 			var dns: PackedFloat32Array = lm[1]
 			for k in dns.size():
 				if dns[k] > front: continue
 				var xf: Transform3D = lm[2][k]
-				(lm[0] as MultiMesh).set_instance_transform(k, xf if live else Transform3D(Basis().scaled(Vector3.ONE * 0.001), xf.origin))
-		if front > 1.2: w.done = true
+				var sx: int = (lm[4] as PackedInt32Array)[k]
+				var served := live and (sx < 0 or en.size() == 0 or en[sx % en.size()] > 0.0)   # a shed sector's lamps go dark with its houses
+				(lm[0] as MultiMesh).set_instance_transform(k, xf if served else Transform3D(Basis().scaled(Vector3.ONE * 0.001), xf.origin))
+		if front > 1.2:
+			w.done = true
+			_sync_shed_edges()
+
+## C21 (WO-17 report): where the lights stop. A live town with both served and shed sectors gets a glowing dashed line on every boundary between them,
+## from the square out to the edge of the town, once the wave of switching has passed (the line follows the lamps and windows, never leads them).
+const EDGE_W := 7.0
+func _sync_shed_edges() -> void:
+	if _town_geo.is_empty(): return
+	if _edge_root == null: _edge_root = Node3D.new(); _edge_root.name = "ShedEdges"; add_child(_edge_root)
+	for t in model.towns:
+		var id := str(t.id)
+		if not _town_geo.has(id): continue
+		if _wave.has(id) and not bool(_wave[id].done): continue
+		var en: Array = Array(t.get("energies", []))
+		var bounds: Array = shed_boundaries(en, float(t.get("v", 0.0)) > 0.0, float(_town_geo[id].rot))
+		var sig := str(bounds)
+		if sig == str(_edge_sig.get(id, "[]")): continue
+		_edge_sig[id] = sig
+		var old := _edge_root.get_node_or_null("Edge_" + id)
+		if old != null: old.queue_free()
+		if bounds.is_empty(): continue
+		var g: Dictionary = _town_geo[id]; var c: Vector2 = g.c; var n3 := Node3D.new(); n3.name = "Edge_" + id; _edge_root.add_child(n3)
+		for a in bounds:
+			var d := Vector2(cos(float(a)), sin(float(a))); var nrm := Vector2(-d.y, d.x) * (EDGE_W * 0.5)
+			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var len := float(g.r); var steps := int(len / 22.0); var prev := PackedVector3Array()
+			for k in range(steps + 1):
+				var p := c + d * (len * float(k) / float(steps)); var u := len * float(k) / float(steps) / 44.0
+				var l3 := Vector3(p.x - nrm.x, ground(p.x - nrm.x, p.y - nrm.y) + 1.4, p.y - nrm.y); var r3 := Vector3(p.x + nrm.x, ground(p.x + nrm.x, p.y + nrm.y) + 1.4, p.y + nrm.y)
+				if not prev.is_empty():
+					st.set_uv(Vector2(u - 22.0 / 44.0, 0)); st.add_vertex(prev[0]); st.set_uv(Vector2(u - 22.0 / 44.0, 1)); st.add_vertex(prev[1]); st.set_uv(Vector2(u, 0)); st.add_vertex(l3)
+					st.set_uv(Vector2(u - 22.0 / 44.0, 1)); st.add_vertex(prev[1]); st.set_uv(Vector2(u, 1)); st.add_vertex(r3); st.set_uv(Vector2(u, 0)); st.add_vertex(l3)
+				prev = PackedVector3Array([l3, r3])
+			var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 50.0
+			var em := _glow_mat(Color(0.55, 0.86, 1.0), 1.7, 0.18); (em as ShaderMaterial).set_shader_parameter("pulse_depth", 0.85); mi.material_override = em
+			n3.add_child(mi)
+
+## The angles (radians) of the lines between served and shed sectors of a live town: sector k covers [rot + k * TAU / n, rot + (k + 1) * TAU / n).
+static func shed_boundaries(en: Array, live: bool, rot: float) -> Array:
+	var out: Array = []
+	if not live or en.size() < 2: return out
+	var any_shed := false; var any_live := false
+	for e in en:
+		if float(e) <= 0.0: any_shed = true
+		else: any_live = true
+	if not (any_shed and any_live): return out
+	for k in en.size():
+		if (float(en[k]) > 0.0) != (float(en[(k + 1) % en.size()]) > 0.0): out.append(snappedf(rot + float(k + 1) * TAU / float(en.size()), 0.0001))
+	return out
 
 func _place_trawler(mn: float) -> void:
 	if _trawler == null or _cable.is_empty(): if _trawler != null: _trawler.visible = false; return
@@ -1306,7 +2051,11 @@ func _process(dt: float) -> void:
 	_t += dt
 	var k := 1.0 - exp(-dt * 9.0)
 	target = target.lerp(_g_target, k); yaw = lerp_angle(yaw, _g_yaw, k); pitch = lerpf(pitch, _g_pitch, k); dist = lerpf(dist, _g_dist, k)
-	_apply_camera()
+	_rig.tick(dt); _apply_camera()
+	if _ease_clock:
+		_shown_min = move_toward(_shown_min, _target_min, 560.0 * dt)
+		_apply_clock(_shown_min)
+		if is_equal_approx(_shown_min, _target_min): _ease_clock = false
 	_run_waves()
 	_ease_town_glow(dt)
 	if not (_warn.is_empty() and _warn_l.is_empty()):
@@ -1329,16 +2078,330 @@ func _process(dt: float) -> void:
 # --------------------------------------------------------------------------------------------------------------------
 # Camera: orbit / pan / zoom, limits that never show an edge
 # --------------------------------------------------------------------------------------------------------------------
+## The shift report asks the place to frame its consequence: when the engine has shed part of a live town, look along the line between the served
+## and the shed wedges (the shed half in its cool shadow on one side, the served half in sun on the other), the city substation nearest the camera.
+## A window narrower than 16:9 shows less width at the same distance: back off in proportion, so the same things stay in frame (the vertical field of view is fixed).
+func _aspect_k() -> float:
+	var vs := get_viewport().get_visible_rect().size
+	return clampf(1.78 / maxf(0.5, vs.x / maxf(1.0, vs.y)), 1.0, 1.6)
+
+func report_focus() -> bool:
+	var best := ""; var most := 0
+	for t in model.get("towns", []):
+		if float(t.get("v", 0.0)) <= 0.0: continue
+		var m := 0
+		for e in Array(t.get("energies", [])): if float(e) <= 0.0: m += 1
+		if m > most: most = m; best = str(t.id)
+	if most == 0: return _focus_overload() or _focus_line_end() or _focus_subject() or _focus_towns()
+	if _town_geo.has(best):
+		var g: Dictionary = _town_geo[best]; var c: Vector2 = g.c
+		var f := Vector2(cos(float(g.rot)), sin(float(g.rot)))   # the first shed wedge starts on the main street: that ray is the boundary
+		var at := c
+		if _subst.has(best):
+			var sp: Vector3 = _subst[best].p
+			if (Vector2(sp.x, sp.z) - c).dot(f) > 0.0: f = -f   # the substation on the camera's side of the boundary
+			at = c.lerp(Vector2(sp.x, sp.z), 0.3)
+		_g_yaw = atan2(-f.x, -f.y); _g_pitch = deg_to_rad(21.0); _g_dist = minf(_g_dist, 820.0 * _aspect_k())
+		if _subst.has(best):   # the substation on the left third of the view, the boundary running away from it into the city
+			var spp: Vector3 = _subst[best].p
+			var rt := Vector2(cos(_g_yaw), -sin(_g_yaw))
+			var lat := (Vector2(spp.x, spp.z) - at).dot(rt)
+			at += rt * (lat + 0.2 * 2.0 * _g_dist * tan(deg_to_rad(34.8)))
+		_g_target = Vector3(at.x, ground(at.x, at.y), at.y)
+		ShiftReport.set_shed_hold(true)   # r4: the failed report holds the night, so lit and dead read through the windows
+		return true
+	if _big_centre.x >= INF: return false
+	_g_target = Vector3(_big_centre.x, ground(_big_centre.x, _big_centre.y), _big_centre.y)
+	_g_dist = minf(_g_dist, 900.0)
+	return true
+
+# --------------------------------------------------------------------------------------------------------------------
+# 11-29 class 2 (FailStage): the failed report goes to what failed and shows it
+# --------------------------------------------------------------------------------------------------------------------
+const FREQ_SHED := ["L19", "L20", "L21"]   # frequency jobs: under-frequency relays shed load, and a unit trips
+var _rep_shed := {}   # town id -> energy sectors drawn dark while the report is open (the engine's shed share of the load, see _fail_shed)
+
+func fail_focus(f: Dictionary) -> bool:
+	if bool(f.get("won", true)): return false
+	var lv := str(model.get("level", ""))
+	if FREQ_SHED.has(lv): return _fail_freq(f)
+	if lv == "L22": return _fail_share(f)
+	if lv == "L28" and _focus_towns():   # 11-29 (C): the finale keeps its town frame (C31) and marks what failed in it: lines out of service tripped, overloaded lines hot
+		for l in model.lines:
+			var hot := float(l.get("loading", 0.0)) > 1.0
+			if bool(l.get("in_service", true)) and not hot: continue
+			var lp: Array = l.pts
+			var mid := tile_to_world((lp[lp.size() / 2] as Vector2) + Vector2(0.5, 0.5)) if lp.size() > 2 else (tile_to_world((lp[0] as Vector2) + Vector2(0.5, 0.5)) + tile_to_world((lp[lp.size() - 1] as Vector2) + Vector2(0.5, 0.5))) * 0.5
+			FailStage.mark(self, Vector3(mid.x, ground(mid.x, mid.z) + 30.0, mid.z), "hot" if hot else "trip", 10.0)
+		for t in model.towns: if float(t.get("v", 0.0)) <= 0.0: ShiftReport.set_shed_hold(true)
+		return true
+	if TOWNS_REPORT.has(lv) or SUBJECT_REPORT.has(lv) or LINE_END_FOCUS.has(lv): return false   # these keep their own report frames
+	for t in model.towns:   # shed sectors in a live town: report_focus frames the boundary (WO-17)
+		if float(t.get("v", 0.0)) > 0.0:
+			for e in Array(t.get("energies", [])): if float(e) <= 0.0: return false
+	return _fail_generic(f)
+
+## The failure the engine left in the grid: a line it took out or ran over its rating (marked hot or tripped at mid-span), dead towns
+## beside a lit neighbour, or else the town with the lowest voltage. Frames them at the player's heading.
+## 11-29 class 4: chapter 3's mill line is one site for two jobs; each report stands at the hour its failure names, from its own side.
+const REPORT_HOUR := {"L07": 1020.0, "L08": 765.0}
+const REPORT_YAW := {"L08": 160.0}
+
+func _fail_generic(_f: Dictionary) -> bool:
+	var lvl := str(model.get("level", ""))
+	if REPORT_HOUR.has(lvl): ShiftReport.set_report_minute(float(REPORT_HOUR[lvl]))
+	if REPORT_HOUR.has(lvl) and not _works.is_empty(): return _fail_mill()
+	var worst := {}; var ws := 0.0
+	for l in model.lines:
+		var sc := 0.0
+		if not bool(l.get("in_service", true)): sc = 2.0
+		elif float(l.get("loading", 0.0)) > 1.0: sc = float(l.loading)
+		if sc > ws: ws = sc; worst = l
+	var dead: Array = []; var live: Array = []
+	for t in model.towns: (dead if float(t.get("v", 0.0)) <= 0.0 else live).append(t)
+	var pts: Array = []
+	if not worst.is_empty():
+		var lp: Array = worst.pts
+		var a := tile_to_world((lp[0] as Vector2) + Vector2(0.5, 0.5)); var b := tile_to_world((lp[lp.size() - 1] as Vector2) + Vector2(0.5, 0.5))
+		var mid := tile_to_world((lp[lp.size() / 2] as Vector2) + Vector2(0.5, 0.5)) if lp.size() > 2 else (a + b) * 0.5
+		mid.y = ground(mid.x, mid.z)
+		FailStage.mark(self, mid + Vector3(0, 22.0, 0), "hot" if bool(worst.get("in_service", true)) else "trip", 14.0)
+		pts.append(a); pts.append(b)
+	var k := 0
+	for t in dead:
+		if k >= 2: break
+		pts.append(tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5))); k += 1
+	if not dead.is_empty() and not live.is_empty():   # the nearest lit town: dark against lit
+		var d0 := tile_to_world((dead[0].pos as Vector2) + Vector2(0.5, 0.5)); var best := {}; var bd := INF
+		for t in live:
+			var q := tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5)); var dd := Vector2(q.x - d0.x, q.z - d0.z).length()
+			if dd < bd: bd = dd; best = t
+		if not best.is_empty(): pts.append(tile_to_world((best.pos as Vector2) + Vector2(0.5, 0.5)))
+	if not pts.is_empty():   # 11-29: a town the failure starved (under 0.95 pu) is the payoff: weight it so the frame leans to it, not to the line's far end
+		for t in live:
+			if float(t.v) < 0.95:
+				var tp := tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5))
+				pts.append(tp); pts.append(tp)
+	if pts.is_empty():
+		var low := {}
+		for t in live: if low.is_empty() or float(t.v) < float(low.v): low = t
+		if low.is_empty() or float(low.v) >= 0.95: return false
+		pts.append(tile_to_world((low.pos as Vector2) + Vector2(0.5, 0.5)))
+	var yaw := NAN
+	if not worst.is_empty():   # sweep 8 manager: look across the failed line, so both its ends sit side by side (along it, the near end left the frame)
+		var lp2: Array = worst.pts
+		var la := tile_to_world((lp2[0] as Vector2) + Vector2(0.5, 0.5)); var lb := tile_to_world((lp2[lp2.size() - 1] as Vector2) + Vector2(0.5, 0.5))
+		var dv := Vector2(lb.x - la.x, lb.z - la.z).normalized()
+		var y1 := rad_to_deg(atan2(dv.y, -dv.x)); var y2 := y1 + 180.0
+		var cur := rad_to_deg(_g_yaw)
+		yaw = y1 if absf(wrapf(y1 - cur, -180.0, 180.0)) <= absf(wrapf(y2 - cur, -180.0, 180.0)) else y2
+	FailStage.frame(self, pts, 24.0, yaw, 700.0, 9000.0, 0.62)   # sweep 8 manager: both ends of the failed line and the towns it feeds in frame (was 19 deg, 420 m, fill 0.9: one end and a red bar)   # 11-29 (sweep 7: map height, a tiny subject): lower, closer, the subject fills more of the free view
+	if REPORT_YAW.has(lvl): _g_yaw += deg_to_rad(float(REPORT_YAW[lvl]))
+	if not dead.is_empty(): ShiftReport.set_shed_hold(true)
+	return true
+
+## 11-29 (sweep 7: a red line over bare fields): WO-07/08 fail at the mill. The report stands low beside the mill town, the motor yard
+## and the bank pad near, the sheds behind: the incomer glows hot where the feeder current (WO-07) or the harmonic distortion (WO-08)
+## lands, the town on the other side of the frame. WO-08 from the town side at its own hour (REPORT_YAW turns it round).
+func _fail_mill() -> bool:
+	var lvl := str(model.get("level", ""))
+	var tw := {}
+	for t in model.towns: if str(t.id) == str(_works.town): tw = t
+	var pad: Vector3 = _works.pad; var wc: Vector3 = _works.centre
+	var pts: Array = [pad, wc]
+	if not tw.is_empty() and _town_geo.has(str(tw.id)):
+		var tc: Vector2 = _town_geo[str(tw.id)].c
+		pts.append(Vector3(tc.x, ground(tc.x, tc.y), tc.y).lerp(pad, 0.55))
+	FailStage.mark(self, pad + Vector3(0, 6.0, 0), "hot", 3.0)
+	var side := FailStage.yaw_towards(pad, wc) + (70.0 if lvl == "L07" else -110.0)
+	FailStage.frame(self, pts, 17.0, side, 320.0, 1400.0, 0.85)
+	return true
+
+## The first thermal plant (the unit the trip names sits in it on the chapter 6 maps).
+func _main_plant() -> Dictionary:
+	for u in model.get("units", []):
+		if str(u.kind) in ["coal", "nuclear", "gas"]: return u
+	return {}
+
+## WO-19..21: the engine's under-frequency relays shed `shed_mw` of `load_mw` at the event. The report shows that share of the towns'
+## energy sectors dark, as whole wedges in the towns nearest the plant (UFLS opens whole feeders), the plant with its trip mark, and frames both.
+func _fail_freq(f: Dictionary) -> bool:
+	var u := _main_plant()
+	if u.is_empty(): return false
+	var po := _plant_pose(u); var o: Vector3 = po.origin; var ps: float = po.scale
+	var pc := Vector3(o.x, ground(o.x, o.z), o.z)
+	var pts: Array = [pc]
+	_rep_shed = {}
+	var frac := clampf(float(f.get("shed_mw", 0.0)) / maxf(float(f.get("load_mw", 0.0)), 1.0), 0.0, 1.0)
+	if frac > 0.0:
+		var towns: Array = []
+		var total := 0
+		for t in model.towns:
+			var id := str(t.id)
+			if not _town_geo.has(id) or float(t.get("v", 0.0)) <= 0.0: continue
+			var c: Vector2 = _town_geo[id].c
+			towns.append([Vector2(c.x - o.x, c.y - o.z).length(), id, (t.energies as PackedFloat32Array).size()])
+			total += (t.energies as PackedFloat32Array).size()
+		towns.sort_custom(func(a, b): return a[0] < b[0])
+		var left := maxi(1, roundi(frac * float(total)))
+		for tw in towns:
+			if left <= 0: break
+			var k := mini(left, maxi(1, int(tw[2]) / 2))   # at most half a town: the relays take feeders, not whole towns
+			_rep_shed[tw[1]] = k; left -= k
+			var g2: Dictionary = _town_geo[tw[1]]
+			var a2 := float(g2.rot) + (float(k) * 0.5) * TAU / float(maxi(1, int(tw[2])))   # the middle of the dark wedge (sector k spans rot + k * TAU / n)
+			var w2: Vector2 = (g2.c as Vector2) + Vector2(cos(a2), sin(a2)) * float(g2.r) * 0.45
+			if pts.size() < 3: pts.append(Vector3(w2.x, ground(w2.x, w2.y), w2.y))
+		_apply_rep_shed()
+		_update_dynamic()
+		if OS.has_environment("CB_FAIL_LOG"): print("FAIL shed frac=%.3f total=%d rep=%s" % [frac, total, str(_rep_shed)])
+	FailStage.mark(self, pc + Vector3(0, 27.0 * ps, 0), "vent", 6.0 * ps)   # on the turbine hall roof: the tripped unit blows off steam
+	var far := pts[pts.size() - 1] as Vector3
+	var lv := str(model.get("level", ""))
+	if lv == "L20" and not _solar.is_empty():   # 11-29: the duck curve at dusk: the solar farm in front going dark, the coal plant behind that could not ramp
+		ShiftReport.set_report_minute(1110.0)
+		var sc: Vector3 = _solar.c
+		FailStage.frame(self, [sc, pc, sc], 14.0, FailStage.yaw_towards(sc, pc) - 25.0, 650.0 * ps, 5000.0, 0.95)
+		return true
+	if lv == "L21":   # 11-29: noon, 70 % inverters: the town's rooftop PV tripped with the gas unit (red lamps over its roofs), the plant behind
+		ShiftReport.set_report_minute(750.0)
+		var near := {}; var nd := INF
+		for id in _town_geo:
+			var tc: Vector2 = _town_geo[id].c; var dd := Vector2(tc.x - pc.x, tc.y - pc.z).length()
+			if dd < nd: nd = dd; near = _town_geo[id]
+		var tpts: Array = [pc]
+		if not near.is_empty():
+			var tc2: Vector2 = near.c; var tr: float = float(near.r) * 0.35
+			var t3 := Vector3(tc2.x, ground(tc2.x, tc2.y), tc2.y); tpts.append(t3); tpts.append(t3)
+			for k in 5:
+				var a := TAU * float(k) / 5.0 + 0.4
+				var q := tc2 + Vector2(cos(a), sin(a)) * tr * (0.5 + 0.5 * float(k % 2))
+				FailStage.mark(self, Vector3(q.x, ground(q.x, q.y) + 18.0, q.y), "trip", 7.0)
+			FailStage.frame(self, tpts, 17.0, FailStage.yaw_towards(t3, pc) + 30.0, 600.0 * ps, 5000.0, 0.85)
+		return true
+	FailStage.frame(self, pts, 21.0, (FailStage.yaw_towards(far, pc) + 10.0) if pts.size() > 1 else NAN, 700.0 * ps, 6000.0, 0.8)   # from beyond the dark wedge towards the plant: the wedge near, the tripped plant behind it
+	ShiftReport.set_shed_hold(true)
+	return true
+
+## WO-22 (exam): the droops set the wrong share of the step: both machines in one frame, a heat glow on the hall of G1 (the unit the
+## task is about, which took more or less than its 60 %), from the side so both halls and their stacks read.
+func _fail_share(_f: Dictionary) -> bool:
+	var pts: Array = []; var first := Vector3.INF
+	for u in model.get("units", []):
+		if not (str(u.kind) in ["coal", "gas", "biomass", "nuclear", "diesel"]): continue
+		var po := _plant_pose(u); var o: Vector3 = po.origin
+		var pc := Vector3(o.x, ground(o.x, o.z), o.z); pts.append(pc)
+		if first == Vector3.INF: first = pc + Vector3(0, 30.0 * float(po.scale), 0)
+	if pts.is_empty(): return false
+	FailStage.mark(self, first, "hot", 5.0)
+	FailStage.frame(self, pts, 20.0, NAN, 650.0, 4000.0, 0.7)
+	return true
+
+## Darken the first k sectors of each town in _rep_shed in the current model (presentation while the report is open).
+func _apply_rep_shed() -> void:
+	for t in model.towns:
+		var id := str(t.id)
+		if not _rep_shed.has(id): continue
+		var en: PackedFloat32Array = (t.energies as PackedFloat32Array).duplicate()
+		for k in mini(int(_rep_shed[id]), en.size()): en[k] = 0.0
+		t["energies"] = en
+
+const TOWNS_REPORT := ["L28"]   # 11-29 sweep 6 (C31): the finale's report kept the player's camera and cut Eastgate, the town it names, at the bottom edge
+
+## The weakest live town (lowest voltage) and its two nearest neighbours in one frame, at the player's heading, clear of the report panel
+## on the right (the towns in the left two thirds).
+func _focus_towns() -> bool:
+	if not TOWNS_REPORT.has(str(model.get("level", ""))): return false
+	var weak := {}
+	for t in model.get("towns", []):
+		var v := float(t.get("v", 0.0))
+		if v > 0.0 and (weak.is_empty() or v < float(weak.get("v", 9.0))): weak = t
+	if weak.is_empty(): return false
+	var w0 := tile_to_world((weak.pos as Vector2) + Vector2(0.5, 0.5))
+	var others: Array = []
+	for t in model.get("towns", []):
+		if t == weak or float(t.get("v", 0.0)) <= 0.0: continue
+		var q := tile_to_world((t.pos as Vector2) + Vector2(0.5, 0.5)); others.append([Vector2(q.x - w0.x, q.z - w0.z).length(), q])
+	others.sort_custom(func(a, b): return a[0] < b[0])
+	var pts: Array = [w0]
+	for k in mini(2, others.size()): pts.append(others[k][1])
+	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
+	for q in pts: lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.z)); hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.z))
+	var c := (lo + hi) * 0.5
+	_g_pitch = deg_to_rad(30.0); _g_dist = maxf((hi - lo).length() * 1.5, 1200.0) * _aspect_k()
+	var rt := Vector2(cos(_g_yaw), -sin(_g_yaw))
+	c += rt * (0.07 * 2.0 * _g_dist * tan(deg_to_rad(34.8)))
+	_g_target = Vector3(c.x, maxf(ground(c.x, c.y), 0.0), c.y)
+	return true
+
+const SUBJECT_REPORT := ["L14"]   # jobs whose report frames the subject towns with the substation that feeds them (the feeders between them are the point)
+
+func _focus_subject() -> bool:
+	if not SUBJECT_REPORT.has(str(model.get("level", ""))): return false
+	var pts := _job_subject_pts()
+	if pts.is_empty(): return false
+	var towns_at: Array = pts.duplicate()
+	for sb in model.get("subs", []):   # the substation the feeders leave from: the nearest one to the towns
+		var sw := tile_to_world((sb.pos as Vector2) + Vector2(0.5, 0.5)); var near := 1e9
+		for q in towns_at: near = minf(near, Vector2(q.x - sw.x, q.z - sw.z).length())
+		if near < 6.0 * tm: pts.append(sw)
+	var c := Vector3.ZERO
+	for q in pts: c += q
+	c /= float(pts.size())
+	var spread := 0.0
+	for q in pts: spread = maxf(spread, Vector2(q.x - c.x, q.z - c.z).length())
+	_g_target = Vector3(c.x, maxf(ground(c.x, c.z), 0.0), c.z); _g_dist = maxf(spread * 2.0, 900.0) * _aspect_k(); _g_pitch = deg_to_rad(30.0)
+	return true
+
+const LINE_END_FOCUS := ["L15"]   # jobs whose report frames the city substation with its long line running away from the camera, clear of the report panel
+
+## WO-15: the line ran under the report panel. Look along the line from the city: the substation near and left, the line running away to the horizon.
+func _focus_line_end() -> bool:
+	if not LINE_END_FOCUS.has(str(model.get("level", ""))): return false
+	for id in _subst:
+		var sd: Dictionary = _subst[id]; var d: Vector2 = sd.dir; var sp: Vector3 = sd.p
+		var at := Vector2(sp.x, sp.z) + d * 260.0
+		_g_yaw = atan2(-d.x, -d.y); _g_pitch = deg_to_rad(22.0); _g_dist = 900.0 * _aspect_k()
+		_g_target = Vector3(at.x, ground(at.x, at.y), at.y)
+		return true
+	return false
+
+const OVERLOAD_FOCUS := ["L16"]   # jobs whose failed report frames the overloaded line with the plant that feeds it and the town it serves
+
+## WO-16: the report shows the overloaded line (red), the plant at one end and the town at the other in one frame, the line seen side-on.
+func _focus_overload() -> bool:
+	if not OVERLOAD_FOCUS.has(str(model.get("level", ""))): return false
+	var pts: Array = []; var first := Vector3.ZERO; var last := Vector3.ZERO
+	for l in model.get("lines", []):
+		if not (float(l.get("overload", 0.0)) > 0.0 or float(l.get("loading", 0.0)) > 1.0): continue
+		var lp: Array = l.pts
+		if pts.is_empty(): first = tile_to_world((lp[0] as Vector2) + Vector2(0.5, 0.5)); last = tile_to_world((lp[lp.size() - 1] as Vector2) + Vector2(0.5, 0.5))
+		for q in lp: pts.append(tile_to_world((q as Vector2) + Vector2(0.5, 0.5)))
+	if pts.is_empty(): return false
+	for n in _root_infra.get_children():   # the plant at an end of the line
+		if (n as Node).name.begins_with("Plant_"):
+			for q in [first, last]:
+				if Vector2((n as Node3D).position.x - q.x, (n as Node3D).position.z - q.z).length() < 1500.0: pts.append((n as Node3D).position); break
+	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
+	for q in pts: lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.z)); hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.z))
+	var c := (lo + hi) * 0.5
+	var along := Vector2(last.x - first.x, last.z - first.z).normalized()
+	var f := Vector2(-along.y, along.x)   # across the line: it runs left to right
+	if f.y > 0.0: f = -f   # looking north
+	_g_target = Vector3(c.x, maxf(ground(c.x, c.y), 0.0), c.y)
+	_g_yaw = atan2(-f.x, -f.y); _g_pitch = deg_to_rad(27.0); _g_dist = maxf((hi - lo).length() * 2.4, 2000.0)
+	return true
+
 func reset_camera() -> void:
 	_g_target = Vector3(map_size.x * 0.72, 0.0, map_size.y * 0.66)
 	_g_target.y = maxf(ground(_g_target.x, _g_target.z), 0.0)
-	_g_yaw = deg_to_rad(32.0); _g_pitch = deg_to_rad(29.0); _g_dist = maxf(map_size.x, map_size.y) * 0.62
+	_g_yaw = deg_to_rad(32.0); _g_pitch = deg_to_rad(23.0); _g_dist = maxf(map_size.x, map_size.y) * 0.45   # 11-28b audit: lower and closer (opened as a map from a plane)
 	if field is GenField:   # the generated province opens on its capital at play zoom: whole streets readable, the next towns on the horizon
 		_g_target = Vector3(map_size.x * 0.5, 0.0, map_size.y * 0.56); _g_target.y = maxf(ground(_g_target.x, _g_target.z), 0.0)
-		_g_yaw = deg_to_rad(205.0); _g_pitch = deg_to_rad(22.0); _g_dist = 3600.0   # 1.16: closer, so the spire and chimney read (Sigrid)
+		_g_yaw = deg_to_rad(205.0); _g_pitch = deg_to_rad(19.0); _g_dist = 2800.0   # 1.16: closer, so the spire and chimney read (Sigrid)
 		if _big_centre.x < INF and Vector2(_g_target.x, _g_target.z).distance_to(_big_centre) > maxf(map_size.x, map_size.y) * 0.2:   # 1.16: L07 and L09 opened on empty hills
 			_g_target = Vector3(_big_centre.x, 0.0, _big_centre.y); _g_target.y = maxf(ground(_g_target.x, _g_target.z), 0.0)
-			_g_dist = 2400.0; _g_pitch = deg_to_rad(26.0)
+			_g_dist = 1900.0; _g_pitch = deg_to_rad(21.0)
 		if true:   # 1.18 (Dagny): the finale opens on Eastgate, the harbour and Saltmarsh Island, where the first sag and the storm come
 			var pts: Array = []; var island := false
 			for t in model.get("towns", []):
@@ -1351,9 +2414,74 @@ func reset_camera() -> void:
 				c /= float(pts.size())
 				var spread := 0.0
 				for q in pts: spread = maxf(spread, Vector2(q.x - c.x, q.z - c.z).length())
-				_g_target = Vector3(c.x, maxf(ground(c.x, c.z), 0.0), c.z); _g_dist = clampf(spread * 2.4, 2400.0, 9000.0); _g_pitch = deg_to_rad(30.0)
+				_g_target = Vector3(c.x, maxf(ground(c.x, c.z), 0.0), c.z); _g_dist = clampf(spread * 1.8, 2000.0, 7000.0); _g_pitch = deg_to_rad(22.0)
+	var subj := _job_subject_pts()   # 11-28 (Sigrid): a grid job of chapters 5 and 6 opens on what its brief is about, at about 40 % of the old distance
+	if not subj.is_empty():
+		var c := Vector3.ZERO
+		for q in subj: c += q
+		c /= float(subj.size())
+		var spread := 0.0
+		for q in subj: spread = maxf(spread, Vector2(q.x - c.x, q.z - c.z).length())
+		_g_target = Vector3(c.x, maxf(ground(c.x, c.z), 0.0), c.z); _g_dist = maxf(_g_dist * 0.3, maxf(spread * 2.3, 700.0)); _g_pitch = deg_to_rad(25.0)   # 1128c: 3.4 left the subject a third of the frame; art review 2: 2.75 still read as a map
+	if REPORT_HOUR.has(str(model.get("level", ""))) and not _works.is_empty():   # 11-29: WO-07/08 open on the mill with its town behind, not on the town alone
+		var pad: Vector3 = _works.pad; var wc: Vector3 = _works.centre
+		var c2 := pad.lerp(wc, 0.35)
+		_g_target = Vector3(c2.x, maxf(ground(c2.x, c2.z), 0.0), c2.z); _g_yaw = deg_to_rad(FailStage.yaw_towards(pad, wc) + 55.0); _g_pitch = deg_to_rad(18.0); _g_dist = 400.0 * _aspect_k()
+	var lone: Array = JOB_SUBJECT.get(str(model.get("level", "")), [])
+	if SUBSTATION_FOCUS.has(str(model.get("level", ""))) and lone.size() == 1 and _subst.has(str(lone[0])) and _town_geo.has(str(lone[0])):   # WO-17: the city substation is the subject, the core behind it
+		var sp: Vector3 = _subst[str(lone[0])].p; var c: Vector2 = _town_geo[str(lone[0])].c
+		var sc := Vector2(sp.x, sp.z) - c
+		var f := Vector2(-sc.y, sc.x).normalized()   # across the line from the substation to the core: the substation on the left, the core on the right
+		if Vector2(sp.x, sp.z).distance_to(c) > 0.0 and (Vector2(sp.x, sp.z) - c).dot(Vector2(cos(atan2(-f.x, -f.y)), -sin(atan2(-f.x, -f.y)))) > 0.0: f = -f
+		var at := Vector2(sp.x, sp.z).lerp(c, 0.22)
+		var yw := atan2(-f.x, -f.y)
+		at -= Vector2(cos(yw), -sin(yw)) * 31.0   # r4: the spire clears the dial and the chimney keeps off the panel, at any window size (the vertical field of view is fixed)
+		_g_target = Vector3(at.x, maxf(ground(at.x, at.y), 0.0), at.y); _g_yaw = yw; _g_pitch = deg_to_rad(16.0); _g_dist = 560.0 * _aspect_k()
+	if str(model.get("level", "")) == "P0":   # 1.19 (Sigrid): the prologue opens low behind the lit coal plant, looking east over Line 7 to the city's glow
+		var plant := Vector2(INF, INF); var city := Vector2(INF, INF)
+		for u in model.get("units", []):
+			if plant.x == INF or (u.pos as Vector2).x < plant.x: plant = u.pos
+		for t in model.get("towns", []): city = t.pos
+		if plant.x < INF and city.x < INF:
+			var pw := tile_to_world(plant + Vector2(0.5, 0.5)); var cw := tile_to_world(city + Vector2(0.5, 0.5))
+			var dir := Vector2(cw.x - pw.x, cw.z - pw.z).normalized()
+			var t := Vector2(pw.x, pw.z) + dir * 250.0
+			_g_target = Vector3(t.x, maxf(ground(t.x, t.y), 0.0), t.y)
+			_g_yaw = atan2(-dir.x, -dir.y); _g_pitch = deg_to_rad(14.0); _g_dist = 1750.0   # 11-28b audit: the towers were cut by the frame at 1150 m
 	target = _g_target; yaw = _g_yaw; pitch = _g_pitch; dist = _g_dist
 	_apply_camera()
+
+## What each job of chapters 5 and 6 is about, as the engine's bus ids (the brief names it): the towns on L14's line, L15's receiving end, L16's loop B3-B4-B5 (the loads the chord feeds),
+## L17's city bus, L18's load bus, the plant bus of L19-L22. The default view frames them; every other generated province (the finale, the prologue) keeps its own.
+const JOB_SUBJECT := {"L07": ["B2"], "L08": ["B2"], "L09": ["B2"], "L14": ["B4", "B5", "B6"], "L15": ["B2"], "L16": ["B1", "B2", "B3", "B4", "B5", "B6"], "L17": ["B3"], "L18": ["B2"], "L19": ["B1"], "L20": ["B1"], "L21": ["B1"], "L22": ["B1"]}
+const SUBSTATION_FOCUS := ["L17"]   # jobs that open on the city substation (_subst) with the town core behind it
+const JOB_PLANT_SCALE := 1.5   # the plants of those jobs are drawn 1.5 times larger (2.5 dwarfed the towns, Sigrid 11-28): at play distance a true-size plant is a toy on a 300 m square
+
+func _job_plant_scale() -> float: return JOB_PLANT_SCALE if field is GenField and JOB_SUBJECT.has(str(model.get("level", ""))) else 1.0
+
+## World points of the job's subject: its buses; a plant that stands at a lone subject bus replaces the bus (the plant is what the brief means).
+func _job_subject_pts() -> Array:
+	var pts: Array = []
+	if not field is GenField: return pts
+	var ids: Array = JOB_SUBJECT.get(str(model.get("level", "")), [])
+	for sb in model.subs + model.towns:   # a bus with load is a town in the world model, any other a substation
+		if str(sb.id) in ids: pts.append(tile_to_world((sb.pos as Vector2) + Vector2(0.5, 0.5)))
+	if pts.size() == 1 and _root_infra != null:
+		for n in _root_infra.get_children():
+			if (n as Node).name.begins_with("Plant_") and Vector2((n as Node3D).position.x - pts[0].x, (n as Node3D).position.z - pts[0].z).length() < 1200.0:
+				pts[0] = (n as Node3D).position; break
+	return pts
+
+## The prologue's cascade: the camera eases round to the largest town, close enough to see its streets go dark.
+func turn_to_city() -> void:
+	var best := {}
+	for t in model.get("towns", []): if best.is_empty() or int(t.get("count", 0)) > int(best.get("count", 0)): best = t
+	if best.is_empty(): return
+	var c := tile_to_world((best.pos as Vector2) + Vector2(0.5, 0.5))
+	var from := Vector2(c.x - _g_target.x, c.z - _g_target.z)
+	if from.length() > 1.0: _g_yaw = atan2(-from.x, -from.y)   # keep looking the way we were looking, from this side of the city
+	_g_target = Vector3(c.x, maxf(ground(c.x, c.z), 0.0), c.z); _g_dist = 2600.0; _g_pitch = deg_to_rad(24.0)
+	_clamp_goal()
 
 func _clamp_goal() -> void:
 	_g_target.x = clampf(_g_target.x, -1200.0, map_size.x + 1200.0)
@@ -1368,29 +2496,49 @@ func _cam_pos(t: Vector3, y: float, p: float, d: float) -> Vector3:
 
 func _apply_camera() -> void:
 	var pos := _cam_pos(target, yaw, pitch, dist)
-	var floor_y := maxf(ground(pos.x, pos.z), 0.0) + 15.0 + dist * 0.02   # never under the hill in front
-	if pos.y < floor_y: pos.y = floor_y
+	if _rig.is_user(_g_target, _g_yaw, _g_pitch, _g_dist):
+		pos = _rig.eye(get_world_3d(), target, yaw, pitch, dist, _cam_floor, 15.0, 40.0)
+	else:   # a framing the game set: the guard it was composed with (lift over the hill in front, tilt up past a building)
+		var floor_y := maxf(ground(pos.x, pos.z), 0.0) + 15.0 + dist * 0.02   # never under the hill in front
+		if pos.y < floor_y: pos.y = floor_y
+		pos = Kit3D.clear_eye(get_world_3d(), target, pos)
 	cam.look_at_from_position(pos, target, Vector3.UP)
 	cam.current = true
 
+func _cam_floor(x: float, z: float) -> float: return maxf(ground(x, z), 0.0)
+
+## The player's camera (CamRig): the first touch starts from the frame on the screen, then each gesture writes one thing and marks the goal as theirs.
+func _user_begin() -> void:
+	if _rig.is_user(_g_target, _g_yaw, _g_pitch, _g_dist): return
+	if cam != null and cam.is_inside_tree():
+		var a := CamRig.adopt(target, cam.global_position)
+		yaw = a[0]; pitch = a[1]; dist = a[2]
+	_g_target = target; _g_yaw = yaw; _g_pitch = pitch; _g_dist = dist
+	_clamp_goal()
+
+func _user_end() -> void: _rig.mark(_g_target, _g_yaw, _g_pitch, _g_dist)
+
 ## Drag the ground: `rel` in screen px.
 func pan_px(rel: Vector2) -> void:
+	_user_begin()
 	var s := dist * 0.0012
 	var right := Vector3(cos(yaw), 0, -sin(yaw)); var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	_g_target += (-right * rel.x + fwd * rel.y) * s / maxf(0.35, sin(pitch) * 0.6 + 0.4)
-	_clamp_goal()
+	_clamp_goal(); _user_end()
 
 func orbit_px(rel: Vector2) -> void:
-	_g_yaw -= rel.x * 0.006; _g_pitch += rel.y * 0.004; _clamp_goal()
+	_user_begin()
+	_g_yaw -= rel.x * 0.006; _g_pitch += rel.y * 0.004; _clamp_goal(); _user_end()
 
 ## Zoom by `f` (>1 closer) toward the ground under screen point `sp`.
 func zoom_at(sp: Vector2, f: float) -> void:
+	_user_begin()
 	var g := ground_point(sp)
 	var nd := clampf(_g_dist / f, DIST_MIN, dist_max)
 	if not is_nan(g.x):
 		var k := 1.0 - nd / _g_dist
 		_g_target = _g_target.lerp(g, k * 0.9)
-	_g_dist = nd; _clamp_goal()
+	_g_dist = nd; _clamp_goal(); _user_end()
 
 func center_on_tile(p: Vector2, z := 1.0) -> void:
 	_g_target = tile_to_world(p + Vector2(0.5, 0.5)); _g_dist = clampf(maxf(map_size.x, map_size.y) * 0.95 / z, DIST_MIN, dist_max); _clamp_goal()

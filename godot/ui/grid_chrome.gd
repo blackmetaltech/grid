@@ -54,10 +54,12 @@ func build() -> void:
 	pin = PanelContainer.new(); pin.name = "Pin"; pin.mouse_filter = Control.MOUSE_FILTER_STOP; pin.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 0); vb.mouse_filter = Control.MOUSE_FILTER_IGNORE; pin.add_child(vb)
 	_pin_title = GridTheme.label("", 24, GridTheme.PAPER_INK, "title"); vb.add_child(_pin_title)
-	_pin_sub = GridTheme.label("", 14, Color(GridTheme.PAPER_INK, 0.8), "sans"); vb.add_child(_pin_sub)
+	_pin_sub = GridTheme.label("", 16, Color(GridTheme.PAPER_INK, 0.8), "sans"); vb.add_child(_pin_sub)
 	_style_pin()
 	pin.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: pin_pressed.emit(); pin.accept_event())
 	add_child(pin)
+	fold_btn = Button.new(); fold_btn.name = "FoldCharts"; fold_btn.focus_mode = Control.FOCUS_NONE; fold_btn.visible = false   # 11-28b audit: fold every chart away so the place fills the screen
+	fold_btn.add_theme_font_size_override("font_size", 16); fold_btn.pressed.connect(toggle_charts); add_child(fold_btn)
 	_build_tools()
 	menu_btn = Button.new(); menu_btn.name = "Menu"; menu_btn.text = "☰"; menu_btn.flat = true; menu_btn.focus_mode = CbKit.focus_mode()
 	menu_btn.tooltip_text = TranslationServer.translate("MENU_TIP"); menu_btn.add_theme_font_size_override("font_size", GridTheme.fs(22))
@@ -81,7 +83,7 @@ func sync_look2() -> void:
 func _style_pin() -> void:
 	pin.add_theme_stylebox_override("panel", GridTheme.chit_sb(3, 12.0))
 	_pin_title.label_settings = GridTheme.settings(20 if GridTheme.look2 else 24, GridTheme.chit_ink(), GridTheme.skin_font("title"))
-	_pin_sub.label_settings = GridTheme.settings(14, GridTheme.G_DIM if GridTheme.look2 else Color(GridTheme.PAPER_INK, 0.8), "sans")
+	_pin_sub.label_settings = GridTheme.settings(16, GridTheme.G_DIM if GridTheme.look2 else Color(GridTheme.PAPER_INK, 0.8), "sans")
 
 ## Kit tray + tags: wired to the bridge, the world and the radio. The relay node (added after the core pad) hears pad / Esc first.
 func _build_tools() -> void:
@@ -175,6 +177,7 @@ func _input(e: InputEvent) -> void:
 
 ## QA screenshots (CB_CAM "ui=..."): hut | reel/2.5 | hover/2.5 | peg/2 | run/0 | tag/cable/main | tag/hamlet/h1
 func qa_ui(spec: String) -> void:
+	if spec == "fold": toggle_charts(); return
 	if tray == null: return
 	var f := spec.split("/")
 	match f[0]:
@@ -196,6 +199,10 @@ func qa_ui(spec: String) -> void:
 		"say": for ln in f.slice(1): radio.say("TOBI", ln.replace("_", " "), "coach", "qa%d" % radio.lines.size(), "Because copper resists.")
 		"why": for l in radio.lines: if l.kind == "coach" and l.step != "" and str(l.get("why", "")) != "": radio.ask_why(l); break
 
+## The pin of a passed job: "lit" only when every home was served; P0 passes in the dark by design (1.19: "WO-P0 · lit" over a dark city).
+static func done_pin_key(g: Dictionary) -> String:
+	return "PIN_DONE_DARK" if float((g.get("metrics", {}) as Dictionary).get("ensMWh", 0.0)) > 0.0 else "PIN_DONE"
+
 func tray_active() -> bool: return (ch8 != null and ch8.visible) or (ch7 != null and ch7.visible) or (ch4 != null and ch4.visible) or (ch2 != null and ch2.visible) or (tray != null and tray.visible) or (rtray != null and rtray.visible) or (gtray != null and gtray.visible)
 
 func set_chrome_visible(v: bool) -> void:
@@ -208,12 +215,36 @@ func _codex(id: String) -> void:
 		if (c is Dictionary and str(c.get("id", "")) == id) or str(c) == id: app.learn(id); return
 
 ## Engine state changed: update everything.
+var fold_btn: Button = null
+## True on a job whose 3D place has charts or a text card over it (chapters 4 to 8).
+func _has_charts() -> bool:
+	for c in [ch4, ch5, ch6, ch7, ch8]: if c != null and c.visible: return true
+	return false
+
+## Fold or unfold every chart and text card (V, or the chip under the job title).
+func toggle_charts() -> void:
+	GridTheme.charts_folded = not GridTheme.charts_folded
+	for c in [ch4, ch5, ch6, ch7, ch8]:
+		if c == null: continue
+		if c.has_method("layout"): c.layout()
+		c.queue_redraw()
+		for k in c.get_children(): if k is CanvasItem: (k as CanvasItem).queue_redraw()
+	if ch5 != null: ch5.refresh()
+	if ch6 != null and ch6.has_method("_apply_collapse"): ch6._apply_collapse()
+	layout()
+
 func refresh() -> void:
 	if app == null or not app.started or instruments == null: return
 	sync_look2()
+	if radio != null: radio.end_preview()
 	var li = app.b.q("levelInfo"); var act: bool = li is Dictionary and li.get("active", false)
 	var id: String = str(li.id) if act else ""
-	if id != _level: _level = id; radio.clear(); _coach_id = "<unset>"
+	if id != _level:
+		_level = id; radio.clear(); _coach_id = "<unset>"
+		# 1128c (manager, art review): chapters 4, 7 and 8 open with the charts folded so the place fills the screen; V or the chip
+		# shows them. Other chapters open unfolded. Headless flow tests keep them open (they audit the chart layout).
+		var fold_ch := Jobs.chapter_of(id) in ["4", "7", "8"] and GridTheme.look2 and DisplayServer.get_name() != "headless" and not OS.has_environment("CB_CHARTS_OPEN")
+		if fold_ch != GridTheme.charts_folded and id != "": toggle_charts()
 	if ch4 != null: ch4.refresh()
 	if ch7 != null: ch7.refresh()
 	if ch8 != null: ch8.refresh()
@@ -223,6 +254,7 @@ func refresh() -> void:
 	if ch6 != null: ch6.refresh()
 	if chf != null: chf.refresh()
 	instruments.refresh(); breaker.sync()
+	breaker.visible = not ShiftReport.is_open()   # 1128c (manager): the lever sat over the foot of the report; the report has its own Retry
 	if tray != null: tray.refresh(); rtray.refresh(); gtray.refresh(); tags.refresh()
 	_poll_coach(act)
 	_home_drawer()
@@ -254,6 +286,7 @@ func _home_drawer() -> void:
 
 # --- called by main.gd hooks ---------------------------------------------------------------------------------------------------------
 func toast(text: String, level: String) -> void:
+	if text.begins_with("★ Level passed") and app != null and app.b != null and str(app.b.g.get("level", "")) == "P0": return   # QA 1128c Q04: the prologue's blackout is scripted; the engine's "passed" line beside a DARK report misleads
 	radio.say("SYS", text, "warn" if level == "warn" or level == "bad" else "sys")
 
 func coach(step: Dictionary, index: int, _total: int) -> void:
@@ -263,6 +296,7 @@ func coach(step: Dictionary, index: int, _total: int) -> void:
 ## Space toggles the breaker, "." steps once. Returns true when the key was used.
 func key(e: InputEventKey) -> bool:
 	if ch6 != null and ch6.editing(): return false   # a number being typed into the exam or prediction field is not a tray shortcut
+	if e.keycode == KEY_V and _has_charts() and not (get_viewport().gui_get_focus_owner() is LineEdit): toggle_charts(); return true
 	if tray != null and (rtray.key(e) if rtray.visible else (gtray.key(e) if gtray.visible else tray.key(e))): return true
 	match e.keycode:
 		KEY_SPACE:
@@ -289,25 +323,36 @@ func _radio_y() -> float:
 		y = minf(y, hint.position.y - 6.0 - radio.size.y)
 	return y
 
+## The radio's width, visible lines and height cap for a screen. A stage with its own bottom panel (chapters 4, 7, 8) squeezes the radio at under 1700 px so the panel keeps
+## room (11-28b B25, B26), but not below 360 px: at 240 px a line wrapped after one or two words (1128c C37, WO-23 took 10 lines for one sentence). 360 px leaves the
+## stage panel 660 px at 1280 wide, over its 560 px narrow layout.
+static func radio_metrics(w: float, h: float, kind: String, wide_stage: bool) -> Dictionary:
+	var nl := 1 if kind == "phone" else 4; var nw := clampf(w * (0.30 if kind == "desktop" else 0.34), 300.0, 560.0)
+	var cap := h * 0.30
+	if wide_stage and w < 1700.0:
+		nw = clampf(w * 0.30 - (1700.0 - w) * 0.05, 360.0, maxf(nw, 360.0)); nl = 2; cap = h * 0.24
+	return {"width": nw, "lines": nl, "cap": cap}
+
 func layout() -> void:
 	if app == null or instruments == null: return
 	var w := app.vw(); var h := app.vs_h(); var kind := CbLayout.kind
 	instruments.layout()
-	if ch4 != null: ch4.layout()
-	if ch7 != null: ch7.layout()
-	if ch8 != null: ch8.layout()
-	if ch2 != null: ch2.layout()
-	if tray != null: tray.layout(); rtray.layout(); gtray.layout()
 	if app.cur == app.home and app.drawer_tab != null: app.drawer_tab.visible = false
 	var left: float = M + (app.world_tools_w() if CbLayout.touch and app.has_method("world_tools_w") else 0.0)
-	var nl := 1 if kind == "phone" else 4; var nw := clampf(w * (0.30 if kind == "desktop" else 0.34), 300.0, 560.0)
-	var cap := h * 0.30
+	var wide_stage := kind != "phone" and ((ch4 != null and ch4.visible) or (ch7 != null and ch7.visible) or (ch8 != null and ch8.visible))
+	var rm := radio_metrics(w, h, kind, wide_stage); var nl: int = rm.lines; var nw: float = rm.width; var cap: float = rm.cap
 	if nl != radio.visible_lines or nw != radio.width or cap != radio.max_h: radio.visible_lines = nl; radio.width = nw; radio.max_h = cap; radio._rebuild()
 	radio.position = Vector2(left, _radio_y())
 	var bs := 0.80 if kind == "phone" else (1.0 if kind == "desktop" else 0.92)
 	breaker.scale = Vector2(bs, bs); breaker.size = breaker.custom_minimum_size
 	var bw := breaker.size.x * bs; var bh := breaker.size.y * bs
 	breaker.position = Vector2(w - M - bw, h - M - bh)
+	# the stages and trays lay out against the radio and the breaker just placed (they used last frame's sizes)
+	if ch4 != null: ch4.layout()
+	if ch7 != null: ch7.layout()
+	if ch8 != null: ch8.layout()
+	if ch2 != null: ch2.layout()
+	if tray != null: tray.layout(); rtray.layout(); gtray.layout()
 	var tap := maxf(CbLayout.tap(), 36.0)
 	menu_btn.custom_minimum_size = Vector2(tap, tap); menu_btn.size = Vector2(tap, tap); menu_btn.position = Vector2(w - M - tap, M)
 	# phone: a dark disc behind the ☰ so it reads as a button over a stage's text card, not a glyph inside it (tester, ch8)
@@ -317,6 +362,10 @@ func layout() -> void:
 		if disc != null: menu_btn.add_theme_stylebox_override(st, disc)
 		else: menu_btn.remove_theme_stylebox_override(st)
 	pin.position = Vector2(M, M); pin.size = Vector2(0, 0)
+	if fold_btn != null:
+		fold_btn.visible = _has_charts()
+		fold_btn.text = (tr("FOLD_SHOW") if GridTheme.charts_folded else tr("FOLD_HIDE")) + "   V"
+		fold_btn.reset_size(); fold_btn.position = Vector2(M + pin.get_combined_minimum_size().x + 8.0, M + 4.0)   # beside the job title: the top-left charts start under it
 
 var _pad_seen := false
 func _process(_dt: float) -> void:

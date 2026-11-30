@@ -37,12 +37,28 @@ func _init() -> void:
 	for m in [volt, dial, clear, vil]: m.codex_requested.connect(func(id): codex_requested.emit(id))
 
 ## Re-read the engine and update every meter.
+## The dial is hidden while a failed night is held. Chapter 8's studies (WO-31..36) run as one study and their places stand at a fixed time
+## of day: the dial reads the scene's hour there, not the engine's (it read 10:00 over a dusk scene, 1128c C04).
+const STUDY_JOBS := ["L31", "L32", "L33", "L34", "L35", "L36"]
+func clock_on() -> bool: return not ShiftReport.holding()
+func _study() -> bool: return app != null and app.b != null and STUDY_JOBS.has(str(app.b.g.get("level", "")))
+## A job that previews its peak hour in the 3D view before Run (WorldModel.PREVIEW_MINUTE): the dial reads that hour, so it never contradicts the light.
+func preview_minute(c) -> float:
+	if app == null or app.b == null or not (c is Dictionary) or c.is_empty(): return -1.0
+	return WorldModel.preview_minute(str(app.b.g.get("level", "")), int(c.get("tick", 1 << 30)), app.b.g.get("levelStart"))
+
 func refresh() -> void:
+	if clock != null: clock.visible = clock_on()
+	visible = not (ShiftReport.is_open() and get_viewport_rect().size.x < 1500.0)   # 1128c: at 1280 px the report covered the gauges; the report carries the numbers   # 1128c art review 2: the dial read 08:00 under the held night; the report states the hour
 	if app == null or not app.started: return
 	var c = app.b.q("clock")
 	if c is Dictionary and not c.is_empty():
 		var li = app.b.q("levelInfo"); var hz = li.get("horizonBlocks") if li is Dictionary and li.get("active", false) else null
-		clock.set_state(c, app.b.g.get("levelStart"), hz); clock.running = app.speed > 0
+		if _study():
+			c = c.duplicate(); c["minuteOfDay"] = Stage8.sky_minute(str(app.b.g.get("level", "")).to_lower()); hz = null
+		var pm := preview_minute(c)
+		if pm >= 0.0: c = c.duplicate(); c["minuteOfDay"] = pm; hz = null
+		clock.set_state(c, app.b.g.get("levelStart"), hz); clock.running = app.speed > 0 and not _study() and pm < 0.0
 	var w = app.b.q("world"); var kind: String = str(w.get("kind", "")) if w is Dictionary else ""
 	var bs = app.b.q("benchStatus") if kind == "bench" else null
 	var show_v: bool = bs is Dictionary and bs.get("active", false)
@@ -67,12 +83,17 @@ func refresh() -> void:
 	var terr: bool = w is Dictionary and w.get("terrain") != null
 	if terr: volt.visible = false
 	refresh_route(app.b, w if terr else {}, terr, app.speed > 0)
-	var li8 = app.b.q("levelInfo"); var ch8: bool = li8 is Dictionary and bool(li8.get("active", false)) and int(li8.get("chapter", 0)) == 8   # chapter 8 studies one feeder or one substation: there is no system frequency (the dial drifted to 30 Hz on L34)
-	var dq = app.b.q("dial") if kind == "grid" and not terr and not ch8 else null
+	var dq = app.b.q("dial") if kind == "grid" and not terr and freq_in_play(app.b) else null
 	var show_d: bool = dq is Dictionary and not dq.get("error", false)
 	dial.visible = show_d
 	if show_d: dial.set_query(dq)
 	layout()
+
+## Is frequency part of this job? The engine's levelInfo.freqInPlay (src/level/spec.ts freqInPlay: the prologue, chapter 6, the finale; 1128c C38). Chapter 8's studies
+## (one feeder or one substation) have no system frequency (the dial drifted to 30 Hz on L34); relay, fault and voltage jobs do not read it either.
+static func freq_in_play(b) -> bool:
+	var li = b.q("levelInfo")
+	return li is Dictionary and bool(li.get("active", false)) and bool(li.get("freqInPlay", false))
 
 ## Chapter 2 meters (levels with a terrain): the clearance gauge shows the engine's worst span margin over the lines laid (`routes[].worstMarginM`),
 ## the voltmeter the load bus voltage (`busInfo`: vPu x kvNom). Both blank until there is something to read.

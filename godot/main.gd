@@ -2,6 +2,7 @@ extends CbApp
 ## GRID front-end. The world (godot/world: diorama, lights, flow ribbons, day-night) comes from the engine queries; drawers arrive in M2.4+.
 ## pad, touch, smoke) comes from CbApp in addons/cobanana. The real world and drawers arrive in M2.
 var grid_world: WorldView
+var district3d: District3D = null   ## the Career's district in 3D (ui/career/career_screen.gd takes it over while the screen is open)
 var chrome: GridChrome
 var sound: GridSound   ## GridAudio wired to the screen (ui/grid_sound.gd)
 
@@ -12,13 +13,15 @@ func game_config() -> Dictionary:
 		"title": str(ProjectSettings.get_setting("application/config/name", "GRID")),
 		"tagline": tr("GRID_TAGLINE"),
 		"blurb": tr("GRID_BLURB"),
-		"accent": Color("#39E1FF"), "accent2": Color("#FFB020"),
+		"accent": Color("#39E1FF") if OS.get_environment("CB_LOOK") == "1" else GridTheme.SODIUM,   # 11-28b audit: the shell's Settings and codex drew in cyan, a colour the new look has nowhere else
+		"accent2": Color("#FFB020"),
 		"modes": [["learner", tr("MODE_LEARNER"), tr("MODE_LEARNER_DESC")], ["engineer", tr("MODE_ENGINEER"), tr("MODE_ENGINEER_DESC")], ["sandbox", tr("MODE_SANDBOX"), tr("MODE_SANDBOX_DESC")]],
 		"dock": [["home", tr("DOCK_HOME"), Color("#39E1FF"), tr("DOCK_HOME")]],   # the shell wants a home id; it is blank (ui/home_blank.gd), the old Operator Clock drawer is gone
 		"screens": {"home": "res://ui/home_blank.gd"},
 		"overlay": [], "full": [],
 		"tick_label": tr("TICK_BUTTON"), "tick_seconds": TICKS_NORMAL.duplicate(),   # a 5-hour bench night (20 blocks) runs 16 s at 2x, 6 s at 4x: no dead air once the build is right
-		"keys": [["Space", tr("KEY_SPACE_DESC")]],
+		"keys": [["Space", tr("KEY_SPACE_DESC")], ["Mouse wheel", tr("KEY_CAM_WHEEL")], ["Left-drag on the ground", tr("KEY_CAM_LEFT")], ["Right-drag or middle-drag", tr("KEY_CAM_RIGHT")],
+			["Shift + left-drag", tr("KEY_CAM_SHIFT")], ["Arrows, Q / E, Page Up / Down, Home / End", tr("KEY_CAM_KEYS")], ["Pad: left stick; right stick", tr("KEY_CAM_PAD")], ["Touch: drag; two fingers", tr("KEY_CAM_TOUCH")]],
 	})
 
 func game_build_world(parent: Node) -> Node:
@@ -27,6 +30,9 @@ func game_build_world(parent: Node) -> Node:
 	if DisplayServer.get_name() != "headless" and OS.get_environment("CB_LOOK") != "1" and not OS.has_environment("CB_SMOKE"):   # LOOK2: the 3D province under the 2D overlay (world3d/)
 		var p3 := Province3D.new(); p3.name = "Province3D"; p3.visible = false; add_child(p3); grid_world.look3d = p3; grid_world.prov3d = p3
 		var b3 := Bay3D.new(); b3.name = "Bay3D"; b3.visible = false; add_child(b3); grid_world.bay3d = b3   # DECISIONS 23: the island bay under the title and L01 to L03
+		var bn := Bench3D.new(); bn.name = "Bench3D"; bn.visible = false; add_child(bn); grid_world.bench3d = bn   # chapter 2's bench jobs L04 and L06 in 3D
+		var sg3 := Stage3D.new(); sg3.name = "Stage3D"; sg3.visible = false; add_child(sg3); grid_world.stage3d = sg3   # chapter 4's jobs L10 to L13 in 3D
+		var dn := District3D.new(); dn.name = "District3D"; dn.visible = false; add_child(dn); district3d = dn   # the Career's district at night
 	return grid_world
 
 ## The prologue's cascade in bullet time: every new trip slows the clock 4x for 3.5 s and flashes the world, so the player watches each line go.
@@ -42,6 +48,7 @@ func _bullet_check() -> void:
 		_bullet_until = Time.get_ticks_msec() + 3500
 		cfg.tick_seconds = TICKS_NORMAL.map(func(x): return x * 4.0)
 		if grid_world != null: grid_world.flash_trip()
+		if _trips_seen == 0 and grid_world != null and grid_world.look3d is Province3D and grid_world.look3d.visible and not OS.has_environment("CB_CAM"): grid_world.look3d.turn_to_city()   # 1.19 (Ravi): the first trip turns the camera to the city, so its lights are seen going out
 		sfx("breaker_open")   # the relay lets go
 	_trips_seen = out
 
@@ -83,6 +90,34 @@ func game_camera(spec: String) -> void:
 		elif part.begins_with("ff="): b.act("tick", [int(part.substr(3))])
 		elif part.begins_with("paper="): game_on_changed(); PaperKit.qa(self, part.substr(6))   # QA: open a paper screen (menu, jobs, workorder, report)
 		elif part.begins_with("ui="): game_on_changed(); chrome.qa_ui(part.substr(3))   # QA: tray / tag state, see GridChrome.qa_ui
+		elif part.begins_with("upan=") or part.begins_with("uorbit=") or part.begins_with("uzoom="):   # QA (11-30): the player's own gestures (CamRig path), dx/dy px or a zoom factor
+			var lk = grid_world.look3d if grid_world != null else null
+			var f := part.substr(part.find("=") + 1).split("/")
+			if lk != null and part.begins_with("upan=") and lk.has_method("pan_px"): lk.pan_px(Vector2(float(f[0]), float(f[1])))
+			elif lk != null and part.begins_with("uorbit=") and lk.has_method("orbit_px"): lk.orbit_px(Vector2(float(f[0]), float(f[1])))
+			elif lk != null and lk.has_method("zoom_at"): lk.zoom_at(Vector2(float(f[1]), float(f[2])) if f.size() >= 3 else get_viewport().get_visible_rect().size * 0.5, float(f[0]))
+			return
+		elif part.begins_with("primer="):   # QA (11-30): open a primer card on step n ("primer=id/n") for the card sheets
+			var f := part.substr(7).split("/")
+			if PrimerCard.is_open() and PrimerCard.ids != [f[0]]: PrimerCard.close_now()   # pass 3: a sheet walks several cards in one window
+			WorkOrder.close_now()   # the card alone over the world, as on a fresh job (the work order waits under it there)
+			if not PrimerCard.is_open(): PrimerCard.open(self, [f[0]], Callable(), false)
+			PrimerCard.go(self, 0, int(f[1]) if f.size() > 1 else 0)
+			return
+		elif part.begins_with("pdemo="):   # QA (11-30, pass 3): move the open primer demo's control ("pdemo=slider/stop" or "pdemo=chip/index"), as a drag would
+			var f := part.substr(6).split("/")
+			var dm := PrimerCard.demo
+			if dm != null and f.size() >= 2:
+				var si := int(f[0]); var v := int(f[1])
+				if dm.sliders.size() > si: (dm.sliders[si] as HSlider).value = v
+				elif dm.chips.size() > v: (dm.chips[v] as Button).pressed.emit()
+			return
+		elif part == "campr":   # QA (11-30): print the rendered camera's pitch, yaw and eye distance to its target (the angle must hold while panning)
+			var lk = grid_world.look3d if grid_world != null else null
+			if lk != null and lk.get("cam") != null:
+				var c: Camera3D = lk.cam; var fw := -c.global_basis.z
+				print("CB_QA cam pitch=%.2f yaw=%.2f eye=(%.1f,%.1f,%.1f) dist=%.1f" % [rad_to_deg(asin(-fw.y)), rad_to_deg(atan2(fw.x, fw.z)), c.global_position.x, c.global_position.y, c.global_position.z, c.global_position.distance_to(lk.target) if lk.get("target") != null else -1.0])
+			return
 		else: cam.append(part)
 	game_on_changed()
 	if grid_world != null: grid_world.set_camera(",".join(cam))
@@ -90,9 +125,31 @@ func game_camera(spec: String) -> void:
 	if later != "" and spec != later:
 		get_tree().create_timer(float(OS.get_environment("CB_CAM_LATER_AT")) if OS.get_environment("CB_CAM_LATER_AT") != "" else 4.0).timeout.connect(func(): game_camera(later))
 
+## CB_SEQ for audit captures (debug builds): steps "secs:what" separated by ';', each run that many seconds after start.
+## what = @name (save the window to $CB_SHOT_DIR/name.png), quit, or a CB_CAM spec (act=..., ff=n, paper=report, camera words).
+func _qa_seq(seq: String) -> void:
+	var dir := OS.get_environment("CB_SHOT_DIR") if OS.get_environment("CB_SHOT_DIR") != "" else ProjectSettings.globalize_path("user://seq")
+	DirAccess.make_dir_recursive_absolute(dir)
+	for step in seq.split(";", false):
+		var i := step.find(":")
+		if i < 0: continue
+		var at := float(step.left(i)); var what := step.substr(i + 1)
+		get_tree().create_timer(at).timeout.connect(func():
+			if what == "quit": get_tree().quit()
+			elif what.begins_with("win="):   # QA: live resize (win=WxH) or fullscreen (win=full) / back (win=window)
+				var v := what.substr(4)
+				if v == "full": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+				elif v == "window": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+				else: var wh := v.split("x"); DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
+			elif what.begins_with("@"):
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, what.substr(1)]); print("CB_SEQ shot ", what.substr(1))
+			else: game_camera(what))
+
 ## The 3D look keeps moving while paused (water, clouds, smoke): the 30 fps idle cap waits 2 min, for a player who has left, not one reading a decision (1.17).
 func game_idle_ms() -> int:
 	if grid_world != null and grid_world.look3d != null and grid_world.look3d.visible: return 120000
+	if district3d != null and district3d.visible: return 120000   # the Career's district moves too
 	return 20000
 
 func game_unhandled_key(e: InputEventKey) -> bool:
@@ -108,14 +165,23 @@ func game_build_chrome(r: Control) -> void:
 	audio.headless = true   # the shell's generated music stays off: GridAudio plays the music (the shell's sfx cues still work)
 	sound = GridSound.new(); sound.name = "GridSound"; add_child(sound); sound.setup(self)
 	chrome = GridChrome.new(); chrome.app = self; r.add_child(chrome); chrome.build()
+	get_window().size_changed.connect(func(): if chrome != null and is_instance_valid(chrome): chrome.call_deferred("refresh"))   # 1128c: a resized window (or one the window manager enlarged) left the cards where the old size put them
 	chrome.pin_pressed.connect(_on_pin)
 	get_tree().node_added.connect(func(n: Node): if n is Label or n is Button or n is LineEdit or n is RichTextLabel: (func(id: int): var c = instance_from_id(id); if c is Control: GridText.floor_control(c)).call_deferred(n.get_instance_id()))   # by id: a node freed before the deferred call ran   # a node freed before the deferred call ran raised "Cannot convert argument 1"   # 1.9: 16 px floor
-	if OS.get_environment("CB_SHOT_DIR") != "":   # QA hand play on a GPU window: save the viewport every CB_SHOT_EVERY seconds (default 5) as NNNN.png, no quit
+	if OS.is_debug_build() and OS.get_environment("CB_SEQ") != "": _qa_seq(OS.get_environment("CB_SEQ"))   # audit captures: timed steps in one window
+	if OS.get_environment("CB_SHOT_DIR") != "" and OS.get_environment("CB_SEQ") == "":   # QA hand play on a GPU window: save the viewport every CB_SHOT_EVERY seconds (default 5) as NNNN.png, no quit
 		var dir := OS.get_environment("CB_SHOT_DIR"); DirAccess.make_dir_recursive_absolute(dir)
 		var every := float(OS.get_environment("CB_SHOT_EVERY")) if OS.get_environment("CB_SHOT_EVERY") != "" else 5.0
 		var t := Timer.new(); t.wait_time = every; t.autostart = true; add_child(t)
 		var n := [0]
 		t.timeout.connect(func(): n[0] += 1; get_viewport().get_texture().get_image().save_png("%s/%04d.png" % [dir, n[0]]))
+	if OS.has_environment("CB_PRIMERFLOW"):   # QA (11-30): the concept primer flow alone (tests/primer_flow.gd, also part of the smoke), for a quick run
+		get_tree().create_timer(1.0).timeout.connect(func():
+			var pf = load("res://tests/primer_flow.gd")
+			if pf == null: get_tree().quit(2); return
+			await pf.run(self)
+			print("PRIMER-FLOW OK" if CbSmoke.fails == 0 else "PRIMER-FLOW FAIL %d" % CbSmoke.fails)
+			get_tree().quit(0 if CbSmoke.fails == 0 else 1))
 	if OS.has_environment("CB_TEXTAUDIT"):   # 1.9: the text-size audit (tests/text_flow.gd, loaded by path: tests/ is not exported)
 		get_tree().create_timer(1.0).timeout.connect(func():
 			var tf = load("res://tests/text_flow.gd")
@@ -174,8 +240,8 @@ func _report_soon() -> void:
 	b.add_theme_font_override("font", GridTheme.font("semi")); b.add_theme_font_size_override("font_size", GridTheme.fs(20))
 	for st in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(st, GridTheme.glass_sb(0.82, 6, 16.0))
 	b.add_theme_color_override("font_color", GridTheme.G_TEXT); b.add_theme_color_override("font_focus_color", GridTheme.G_TEXT); b.add_theme_color_override("font_hover_color", GridTheme.SODIUM)
-	b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); b.grow_horizontal = Control.GROW_DIRECTION_BOTH; b.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	b.offset_bottom = -170.0
+	b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); b.grow_horizontal = Control.GROW_DIRECTION_BOTH; b.grow_vertical = Control.GROW_DIRECTION_END
+	b.offset_top = 132.0   # 11-28b (B14): under the clock; at the bottom it sat on the taller trays' headers
 	var bar := ColorRect.new(); bar.color = GridTheme.SODIUM; bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.anchor_left = 0.0; bar.anchor_right = 0.0; bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.offset_top = -4.0; bar.offset_bottom = -1.0
 	b.add_child(bar)
@@ -195,7 +261,19 @@ func _begin() -> void:
 	super()
 	if chrome != null and chrome.rtray != null: chrome.rtray.level = ""   # a restart or retry of the same job must not resume the old survey (review 2026-11-10)
 	WorkOrder.close_now()
-	if WorkOrder.auto: WorkOrder.open_fresh(self)
+	PrimerCard.close_now()   # a card left from the job before (a restart, Next job) never stands over this one
+	if WorkOrder.auto:
+		var prs := PrimerCard.due(self)   # a job that introduces an idea: its primer first, once per save, then the work order
+		if prs.is_empty(): WorkOrder.open_fresh(self)
+		else: PrimerCard.open(self, prs, func(): WorkOrder.open_fresh(self))
+	call_deferred("_cam_hint")
+
+## The camera controls, once per save, as a line from Tobi in the radio when the first 3D place opens (also in Settings, Controls).
+func _cam_hint() -> void:
+	if chrome == null or chrome.radio == null or grid_world == null or grid_world.look3d == null or not grid_world.look3d.visible: return
+	if GridSettings.seen("cam_hint"): return
+	GridSettings.mark_seen("cam_hint")
+	chrome.radio.say("TOBI", tr("CAM_HINT"), "sys")
 
 ## Core re-applies the drawer cover on every relayout (_cover_of(home) = drawer_w, 68 % of a handheld screen) even though GRID's home drawer is
 ## blank and hidden: the island then fitted into the left third of a 1280x800 screen. Keep the world uncovered whenever no drawer shows.
@@ -246,7 +324,7 @@ func _skin_pin() -> void:
 			if GridTheme.look2 and (l as Label).label_settings != null:
 				if not l.has_meta("ls0"): l.set_meta("ls0", (l as Label).label_settings)
 				var ls := (l as Label).label_settings.duplicate() as LabelSettings; ls.font_color = ink if l == t else Color(ink, 0.85); (l as Label).label_settings = ls
-	var tt: String = tr("PIN_INCIDENT") if kind == "lost" else tr("PIN_DONE") % lid
+	var tt: String = tr("PIN_INCIDENT") if kind == "lost" else tr(GridChrome.done_pin_key(b.g)) % lid
 	var ss: String = tr("PIN_INCIDENT_SUB") % lid if kind == "lost" else tr("PIN_DONE_SUB")
 	if t.text != tt: t.text = tt
 	if sub.text != ss: sub.text = ss
@@ -270,7 +348,12 @@ func _poll_tick() -> void:
 	banner.text = tr("MISSION_BANNER") % [ms[0].title, ms[0].get("lesson", "")]; _banner_life = 4.5; audio.play("win")
 	_claim()   # any further finished missions (rare)
 
+var _hitch_last := 0.0
+var _hitch_ms := float(OS.get_environment("CB_HITCH")) if OS.is_debug_build() else 0.0
 func _process(dt: float) -> void:
+	if _hitch_ms > 0.0 and (dt * 1000.0 > _hitch_ms or (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 > _hitch_ms and absf(Performance.get_monitor(Performance.TIME_PROCESS) - _hitch_last) > 0.001)):
+		_hitch_last = Performance.get_monitor(Performance.TIME_PROCESS)
+		print("CB_HITCH t=%.2f frame_ms=%.0f process_ms=%.0f level=%s" % [Time.get_ticks_msec() / 1000.0, dt * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, str(b.q("levelInfo").get("id", "-")) if started else "title"])   # frames over CB_HITCH ms, for stall hunts
 	_poll_tick()
 	super(dt)
 	if _bullet_until > 0 and Time.get_ticks_msec() > _bullet_until: _bullet_until = 0; cfg.tick_seconds = TICKS_NORMAL.duplicate()
@@ -283,6 +366,11 @@ func _process(dt: float) -> void:
 			if open_rep:
 				if c.visible: c.visible = false; c.set_meta("rep_hid", true)
 			elif c.has_meta("rep_hid"): c.visible = true; c.remove_meta("rep_hid")
+		var veil := open_rep or modal() != null   # 11-28b audit (B04, B05): charts, tags and world labels showed through the report's glass and the dialogs
+		for c in [chrome.ch2, chrome.ch3, chrome.ch4, chrome.ch5, chrome.ch6, chrome.ch7, chrome.ch8, chrome.chf, chrome.tags, chrome.fold_btn]:
+			if c == null: continue
+			var want := 0.0 if veil else 1.0
+			if not is_equal_approx(c.modulate.a, want): c.modulate.a = want
 	if _pin_kind != "" and chrome != null and chrome.pin != null and started:
 		_skin_pin()   # GridChrome may have rewritten the labels
 		if _pin_kind == "lost": chrome.pin.modulate = Color.WHITE.darkened(0.06 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)))   # a slow breathing so the way back is noticed
@@ -327,8 +415,13 @@ func game_smoke() -> void:
 	CbSmoke._check(chrome.instruments.mode == "loss" and chrome.instruments.volt.units == "%" and chrome.instruments.volt.vmax == 20.0, "L03: the meter is LINE LOSS 0-20 %, not volts")
 	CbSmoke._check(chrome.instruments.volt.blank and chrome.instruments.volt.needle_value() == 0.0 and chrome.breaker.label_text() == tr("BREAKER_RUN_NIGHT"), "L03 before the circuit is built: blank meter at rest, breaker says Run the night (the study hall starts at 18:00)")
 	b.act("startLevel", ["L07", 1, "learner"]); game_on_changed(); await get_tree().process_frame
-	CbSmoke._check(chrome.instruments.dial.visible and not chrome.instruments.volt.visible, "grid level: frequency dial, no voltmeter")
+	CbSmoke._check(not chrome.instruments.dial.visible and not chrome.instruments.volt.visible, "grid level without frequency (L07): no dial, no voltmeter (1128c C38)")
+	b.act("startLevel", ["L19", 1, "learner"]); game_on_changed(); await get_tree().process_frame
+	CbSmoke._check(chrome.instruments.dial.visible and not chrome.instruments.volt.visible, "grid level with frequency (L19): frequency dial, no voltmeter")
+	b.act("startLevel", ["L07", 1, "learner"]); game_on_changed(); await get_tree().process_frame   # the paper screens flow below starts from L07
 	var pf = load("res://tests/paper_flow.gd")   # by path: tests/ is not exported, so main.gd must never name a test class (Android parse error)
 	if pf != null: await pf.run(self)
+	var prf = load("res://tests/primer_flow.gd")   # concept primers (owner 11-29): once per fresh job, skip, replay, Codex, engine numbers, layout
+	if prf != null: await prf.run(self)
 	var cf = load("res://tests/career_flow.gd")
 	if cf != null: await cf.run(self)

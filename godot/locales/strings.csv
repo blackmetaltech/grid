@@ -32,7 +32,7 @@ WORLD_LOSS_FMT,loss %.1f %%
 WORLD_LOAD_FMT,%d%%
 WORLD_DARK,dark
 WORLD_SCALE_NOTE,"Map compressed: 1 square = 4 km, drawn as 300 m; hills drawn steeper"
-JOBS_SEE_FINALE,See the finale in the new look
-JOBS_SEE_FINALE_TIP,"The province in 3D: towns light up street by street, and a storm tests your grid. Open in every mode."
+JOBS_SEE_FINALE,Play the finale: the storm
+JOBS_SEE_FINALE_TIP,"A storm tests the whole province. Open in every mode."
 JOBS_CLASSIC,Classic
 JOBS_CLASSIC_TIP,This job is still drawn in the classic 2D look. The finale is in the new 3D look.

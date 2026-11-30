@@ -43,11 +43,11 @@ const S := {
 	"C7_RELAY_CAP2": "RELAY", "C7_BREAKER_CAP": "BREAKER (cycles)", "C7_RECLOSE_CAP": "AUTO-RECLOSE", "C7_CLEAR": "clears at %d ms", "C7_TCR": "critical %d ms", "C7_MARGIN_MS": "margin %d ms", "C7_STABLE": "keeps step", "C7_SLIPS": "slips a pole",
 	"C7_SWING": "Rotor angle against time",
 	# L26
-	"C7_MODE_CAP": "DISPATCH RULE", "C7_WINDOW_CAP": "COMMITMENT (click to change the hours)", "C7_STACK": "Generation by hour, MW", "C7_DEMAND": "demand", "C7_FLOW": "corridor flow", "C7_LAMBDA": "lambda, $/MWh",
+	"C7_MODE_CAP": "DISPATCH RULE", "C7_WINDOW_CAP": "COMMITMENT: hours and $ per MWh (click to change the hours)", "C7_STACK": "Generation by hour, MW", "C7_DEMAND": "demand", "C7_FLOW": "corridor flow", "C7_LAMBDA": "lambda, $/MWh",
 	"C7_LAM_G": "north", "C7_LAM_S": "city", "C7_COST": "day cost %s", "C7_TRIP": "corridor tripped at %s", "C7_OFF": "off", "C7_HYDRO": "hydro", "C7_SOLAR": "solar", "C7_CORRIDOR": "corridor limit %d MW",
 	"C7_LEG_STACK": "generation", "C7_PLANT_coalsub": "sub coal", "C7_PLANT_coalsc": "super coal", "C7_PLANT_ccgt": "CCGT", "C7_PLANT_ocgt": "OCGT",
 	"C7_MODE_merit": "cheapest first", "C7_MODE_lambda": "equal lambda", "C7_MODE_corridor": "lambda + corridor",
 	# L27
-	"C7_EXAM": "Exam questions", "C7_Q_ps17": "3-phase fault, kA", "C7_Q_ps18": "SLG fault, kA", "C7_Q_ps20": "lambda, no limits, $/MWh", "C7_Q_ps21": "lambda, limits binding, $/MWh", "C7_Q_ps22": "lambda with losses, $/MWh", "C7_Q_ps24": "critical clearing time at 60 Hz, s",
+	"C7_EXAM": "Exam questions", "C7_SHEET": "Exam sheet", "C7_SHEET_MORE": "scroll for more", "C7_SHEET_TOP": "scroll up for more", "C7_Q_ps17": "3-phase fault, kA", "C7_Q_ps18": "SLG fault, kA", "C7_Q_ps20": "lambda, no limits, $/MWh", "C7_Q_ps21": "lambda, limits binding, $/MWh", "C7_Q_ps22": "lambda with losses, $/MWh", "C7_Q_ps24": "critical clearing time at 60 Hz, s",
 	"C7_ANSWER": "answer %s", "C7_DISPATCH_CAP": "TONIGHT'S DISPATCH, MW (unit 1, 2, 3)", "C7_BOARD_KA": "grown board: 3-phase %s kA, SLG %s kA", "C7_DISPATCH_SUM": "sum %s of %d MW", "C7_UNIT": "unit %d  (%d to %d)",
 }

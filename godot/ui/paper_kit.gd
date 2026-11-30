@@ -162,6 +162,12 @@ static func _mouse_through(n: Node) -> void:
 static func qa(app: CbApp, what: String) -> void:
 	match what:
 		"menu": app.open_menu()
+		"settings": app.open_settings()
+		"codex": app.show_screen("codex")
+		"close":   # QA: close every open dialog (so the next QA screen is shot alone)
+			app.menus.close_menu()
+			for n in app.get_tree().root.find_children("*", "", true, false): if n.has_meta("cb_modal") and is_instance_valid(n): n.queue_free()
+			app.show_screen(app.home)
 		"jobs": Jobs.open(app)
 		"workorder": WorkOrder.open(app)
 		"report", "look":   # a fresh report once the world has settled (the job may already have ended and opened one while the QA ticks ran); `look` then presses Look around
@@ -201,17 +207,24 @@ class CueBox extends Control:
 		return vs.max_value - vs.page > 6.0 and vs.value + vs.page < vs.max_value - 6.0
 	func _process(_dt: float) -> void:
 		var m := more_below()
-		if m != _more: _more = m; ov.queue_redraw()
+		if m != _more:
+			_more = m; ov.queue_redraw()
+			sc.offset_bottom = -strip() if m else 0.0   # 1128c C10: the cue has its own strip under the list, so it never sits on a row or a chapter header
+	func strip() -> float: return float(GridTheme.fs(15)) + 14.0
 	func _paint() -> void:
 		if not _more: return
-		var sz := ov.size; var h := 54.0; var y0 := sz.y - h
-		ov.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(sz.x, y0), Vector2(sz.x, sz.y), Vector2(0, sz.y)]), PackedColorArray([Color(fade_col, 0.0), Color(fade_col, 0.0), Color(fade_col, 1.0), Color(fade_col, 1.0)]))
+		var solid := strip() + 8.0   # sweep 8 (jobs list): a row caught under a 26 px fade read as clipped ("Chapter 2" header half cut); a solid band and a longer fade
+		var sz := ov.size; var h := 56.0 + solid; var y0 := sz.y - h
+		ov.draw_rect(Rect2(Vector2(0, sz.y - solid), Vector2(sz.x, solid)), Color(fade_col, 1.0))
+		ov.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(sz.x, y0), Vector2(sz.x, sz.y - solid), Vector2(0, sz.y - solid)]), PackedColorArray([Color(fade_col, 0.0), Color(fade_col, 0.0), Color(fade_col, 1.0), Color(fade_col, 1.0)]))
 		var f := GridTheme.font("mono"); var fs := GridTheme.fs(15); var txt := TranslationServer.translate("UI_MORE")
 		var ts := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		var cx := sz.x * 0.5; var by := sz.y - 8.0
-		GridText.ds(ov, f, Vector2(cx - ts.x * 0.5 - 8.0, by - 4.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK if fade_col.get_luminance() > 0.5 else GridTheme.G_TEXT, 0.85))
+		var ink_c := Color(INK if fade_col.get_luminance() > 0.5 else GridTheme.G_TEXT, 0.85)
+		ov.draw_rect(Rect2(Vector2(cx - ts.x * 0.5 - 18.0, by - 4.0 - float(fs) - 2.0), Vector2(ts.x + 46.0, float(fs) + 10.0)), Color(fade_col, 1.0))   # 11-28b (B07): a solid chip, so the list under the fade does not print through the cue
+		GridText.ds(ov, f, Vector2(cx - ts.x * 0.5 - 8.0, by - 4.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink_c)
 		var ax := cx + ts.x * 0.5 + 6.0
-		ov.draw_colored_polygon(PackedVector2Array([Vector2(ax, by - 14.0), Vector2(ax + 14.0, by - 14.0), Vector2(ax + 7.0, by - 4.0)]), Color(INK, 0.85))
+		ov.draw_colored_polygon(PackedVector2Array([Vector2(ax, by - 14.0), Vector2(ax + 14.0, by - 14.0), Vector2(ax + 7.0, by - 4.0)]), ink_c)
 
 ## Pencilled check mark inside the chosen chip.
 class ChipCheck extends Control:

@@ -7,8 +7,14 @@ const S := {
 	"C8_ALL": "all", "C8_OFF": "off", "C8_ON": "on", "C8_V": "%s V", "C8_KM": "%s km", "C8_KW": "%s kW", "C8_HOMES": "%d", "C8_AMPS": "%s of %s A", "C8_PER_KM": "%s", "C8_SUBSTATION": "11 kV",
 	"C8_X_KM": "km along the feeder", "C8_Y_V": "customer voltage, V", "C8_BAND_LO": "lowest allowed %s V", "C8_BAND_HI": "highest allowed %s V",
 	"C8_DIAG_NOTE": "dot: green when both voltages are in band; bar: current against the wire's rating", "C8_REG_SHORT": "REG", "C8_REG_AT": "holds %s pu", "C8_TAP_AT": "tap %s %%",
+	# the 3D countryside (chips on the places)
+	"C8_SCALE": "%s km of feeder, drawn compressed", "C8_SUB_PIN": "Substation, 11 kV", "C8_REG_PIN": "Regulator, holds %s pu", "C8_REG_STEPS": "%d steps at peak",
+	"C8_PIN_YR": "%s min a year", "C8_BLAME_PIN": "Most to blame: %s", "C8_SW_PIN": "%s switch", "C8_FUSE_PIN": "fuse on", "C8_HOMES_PIN": "%d homes",
+	"C8_SHOTS_PIN": "%d fast shots", "C8_LINK_PIN": "%s  fuse %d A", "C8_FUSE_SAVED": "saved", "C8_FUSE_BLOWN": "blown", "C8_FUSE_IDLE": "not tried",
+	"C8_TX_TRIP": "trips at %s:00", "C8_HOT_PIN": "hot spot %s °C, limit %d °C", "C8_BUS_PIN": "bus section, %s", "C8_DR_PIN": "demand response: %d homes dimmed", "C8_TIE_PIN": "tie: %s",
+	"C8_OLTC_PIN": "tap changer, step %d at noon", "C8_PANELS": "%d panels", "C8_NOON_PIN": "noon %s", "C8_FAULTS_YR3": "%s/yr",
 	# L31
-	"C8_SECTION_CAP": "SECTION (N1 at the substation, N5 the far end)", "C8_WIRE_CAP": "WIRE of that section (price per km)", "C8_TAP_CAP": "TRANSFORMER TAP, % (off-load)", "C8_REG_CAP": "REGULATOR in the line to N2 / N3 (%s), set point pu",
+	"C8_SECTION_CAP": "SECTION (N5 is the far end)", "C8_WIRE_CAP": "WIRE of that section (price per km)", "C8_TAP_CAP": "TRANSFORMER TAP, % (off-load)", "C8_REG_CAP": "REGULATOR in the line to N2 / N3 (%s), set point pu",
 	"C8_PEAK": "peak", "C8_LIGHT": "light", "C8_PEAK_NAME": "evening peak", "C8_LIGHT_NAME": "light load (%d %%)", "C8_L31_TITLE": "READING THE FEEDER",
 	"C8_L31_OK": "every customer is inside the band at peak and at light load", "C8_L31_LOW": "lowest %s V at %s (floor %s V)",
 	"C8_L31_MIN": "Lowest at peak: %s V at %s (floor %s V, margin %s V).", "C8_L31_MAX": "Highest at light load: %s V at %s (ceiling %s V, margin %s V).",
@@ -16,7 +22,7 @@ const S := {
 	"C8_L31_REG": "Regulator at %s holds %s pu: %d steps of 0.625 %% at peak, %d at light load (of %d).",
 	"C8_L31_GLOSS_TAP": "A tap moves a customer by the same % at peak and at light load: it only fits the spread between them.", "C8_L31_GLOSS_REG": "Wire and a regulator shrink the drop itself. Wire costs by the km; the regulator is one price, and it does not cut losses.",
 	# L32
-	"C8_KIND_CAP": "SWITCH TYPE (price each), then tap a site", "C8_SITE_CAP": "SITE: head of T2 / T3 / T4 (at most %d switches)", "C8_FREE": "free", "C8_NONE": "none", "C8_MANUAL": "manual", "C8_REMOTE": "remote", "C8_FUSE_CAP": "FUSE on a spur (%s)", "C8_TIE_CAP": "TIE to the next feeder", "C8_TIE": "tie",
+	"C8_KIND_CAP": "SWITCH (price each), tap a site", "C8_SITE_CAP": "SITE: head of T2-T4 (at most %d)", "C8_FREE": "free", "C8_NONE": "none", "C8_MANUAL": "manual", "C8_REMOTE": "remote", "C8_FUSE_CAP": "FUSE a spur (%s)", "C8_TIE_CAP": "TIE to the next feeder", "C8_TIE": "tie",
 	"C8_SAIFI": "SAIFI", "C8_SAIDI": "SAIDI", "C8_CAIDI": "CAIDI", "C8_ENS": "ENS, MWh", "C8_L32_USED": "sectionalisers used: %d of %d",
 	"C8_FUSE_SHORT": "fuse", "C8_BARE": "bare", "C8_NEXT_FEEDER": "next feeder", "C8_TIE_INFO": "tie: %d kW back in %d min", "C8_NO_TIE": "no tie: wait for the repair",
 	"C8_L32_NOTE": "a fault is repaired in %s h; a manual switch takes %d h, a remote one %d min (five minutes or less is not counted)", "C8_HEAT_CAP": "EXPECTED OUTAGE PER SECTION: minutes a year added to SAIDI, and faults a year (redder = more to blame)",
@@ -33,9 +39,9 @@ const S := {
 	"C8_KIND_fuseLoad": "A fuse link is too small for its spur's load.", "C8_KIND_blind": "A fuse link is too big to melt at its spur's smallest fault.", "C8_KIND_fuseBlown": "A fast curve is slower than a fuse's melt curve: the fuse blows for a temporary fault.",
 	# L34
 	"C8_SIZE_CAP": "transformers", "C8_BUS_CAP": "bus section", "C8_TIE_XFER_CAP": "tie transfer", "C8_DR_CAP": "demand response", "C8_MVA": "%s MVA", "C8_BUS_H": "%d h", "C8_AUTO": "auto",
-	"C8_SMALL": "small", "C8_LARGE": "large", "C8_THERMO": "SURVIVOR'S THERMOMETER", "C8_LIMIT_C": "%d C", "C8_C": "%s C", "C8_HOT_AT": "peak at %s",
-	"C8_DAYS": "%s days", "C8_LOL": "life lost that day", "C8_LOL_LAMPS": "lamp 2: at most %s days. lamp 3: at most %s days.", "C8_HOUR": "hour of the day", "C8_Y_C": "temperature, C", "C8_Y_MVA": "MVA",
-	"C8_PROT": "protection trips the unit at %d C", "C8_TRIP_TAG": "trip", "C8_BACK_TAG": "all load back", "C8_LEG_HOT": "hot spot (winding)", "C8_LEG_OIL": "top oil", "C8_LEG_LOAD": "load", "C8_LEG_SERVED": "served",
+	"C8_SMALL": "small", "C8_LARGE": "large", "C8_THERMO": "SURVIVOR'S THERMOMETER", "C8_LIMIT_C": "%d °C", "C8_C": "%s °C", "C8_HOT_AT": "peak at %s",
+	"C8_DAYS": "%s days", "C8_LOL": "life lost that day", "C8_LOL_LAMPS": "lamp 2: at most %s days. lamp 3: at most %s days.", "C8_HOUR": "hour of the day", "C8_Y_C": "temperature, °C", "C8_Y_MVA": "MVA",
+	"C8_PROT": "protection trips the unit at %d °C", "C8_TRIP_TAG": "trip", "C8_BACK_TAG": "all load back", "C8_LEG_HOT": "hot spot (winding)", "C8_LEG_OIL": "top oil", "C8_LEG_LOAD": "load", "C8_LEG_SERVED": "served",
 	"C8_LIM15": "survivor carries up to 1.5 x rating = %s MVA", "C8_FIRM_TAG": "firm capacity %s MVA",
 	"C8_L34_TITLE": "READING THE DAY", "C8_FIRM_LINE": "%d units of %s MVA are %s MVA in all. Firm capacity is the total minus the largest unit, %s MVA, against a peak of %s MVA.",
 	"C8_TRIP_LINE": "At %s:00 the worst transformer trips. The survivor may carry up to %s MVA for a while; the rest of the load is shed until a bus-section close, a tie transfer or demand response brings it back.",
@@ -58,10 +64,10 @@ const S := {
 	"C8_G_FAULTS": "Faults: %s per km per year, anywhere on the line. A fault takes %s h to repair; a manual switch takes %s h to operate.", "C8_G_LOAD": "%s kW + %s kvar",
 	"C8_G_TASK": "Predict the far-end voltage drop in percent (the textbook sum of (R P + X Q) / V^2 over the sections), SAIFI in interruptions per customer per year and SAIDI in minutes per customer per year (IEEE 1366). Then name the equation behind the drop.",
 	"C8_G_THINK": "Work it by hand: each section carries the load of everything beyond it. Faults on a section interrupt everything behind the nearest device ahead of it until it is repaired or switched round.",
-	"C8_YOURS": "your guess: %s", "C8_NO_GUESS": "no guess yet", "C8_ANSWER": "answer %s", "C8_OFF_BY": "off by %s %%", "C8_MADE": "predictions made: %d of 3",
+	"C8_SHEET_Q": "Your predictions", "C8_YOURS": "your guess: %s", "C8_NO_GUESS": "no guess yet", "C8_ANSWER": "answer %s", "C8_OFF_BY": "off by %s %%", "C8_MADE": "predictions made: %d of 3",
 	# lamp conditions (work_order.lamp_texts reads TH_<threshold>): the star conditions of L31-L36, named so the lamps say what they ask
 	"TH_lossMax": "Line losses \u2264\u00a0%s\u00a0%%", "TH_ensStar": "Energy not supplied \u2264\u00a0%s MWh a year", "TH_marginStar": "Every fuse saved with \u2265\u00a0%s s to spare",
 	"TH_lolMid": "Transformer life lost \u2264\u00a0%s days", "TH_lolMax": "Transformer life lost \u2264\u00a0%s days", "TH_pvStar": "Host \u2265\u00a0%s kW of rooftop solar",
 	"TH_boughtMin": "Fix the voltage with kit, not with a lower solar limit", "TH_errOk": "Every prediction within\u00a0%s\u00a0%%", "TH_whyRight": "The \u201cwhy\u201d card right",
-	"C8_LAMP_PCT": "Mean prediction error \u2264 %s\u00a0%%", "C8_LAMP_PCT3": "Mean prediction error \u2264 %s\u00a0%%%s",
+	"C8_LAMP_PCT": "Worst prediction error \u2264 %s\u00a0%%", "C8_LAMP_PCT3": "Worst prediction error \u2264 %s\u00a0%%%s",
 }

@@ -12,13 +12,14 @@ import { formatMoney } from '@core/regions';
 import { REGIONS } from '../regions';
 import type { GridState } from '../types';
 import { L03_LOAD_W, SOURCE_V, benchKit, benchCost, benchDetail, previewBench, solveBench, type BenchParams } from './bench';
-import { currentCoachStep, resolveThresholds, type GridLevelSpec } from './spec';
+import { currentCoachStep, freqInPlay, resolveThresholds, type GridLevelSpec } from './spec';
 import { ch2Lesson, ch2TryHint } from './ch2/bench';
 import { ch4Lesson, ch4TryHint } from './ch4/queries';
 import { ch7Lesson, ch7TryHint } from './ch7/queries';
 import { ch8Lesson, ch8TryHint } from './ch8/queries';
 import { pfLesson, harmLesson, seriesLesson, ch3TryHint, isCh3 } from './ch3-queries';
 import type { SimParams } from '../sim/params';
+import { primerQuery } from './primer';
 
 export interface LevelQueryDeps {
   specOf: (id: string) => GridLevelSpec | undefined;
@@ -120,7 +121,7 @@ export function buildLevelQueries(d: LevelQueryDeps): Record<string, QueryFn<Gri
       const spec = s.level ? d.specOf(s.level) : undefined;
       if (!spec) return { active: false };
       return {
-        active: true, id: spec.id, kind: spec.kind, chapter: spec.chapter, title: t(spec.titleKey), brief: t(spec.briefKey, resolveThresholds(spec, d.getParams(s), s.mode)), stars: spec.stars,
+        active: true, id: spec.id, kind: spec.kind, chapter: spec.chapter, freqInPlay: freqInPlay(spec), title: t(spec.titleKey), brief: t(spec.briefKey, resolveThresholds(spec, d.getParams(s), s.mode)), stars: spec.stars,
         thresholds: resolveThresholds(spec, d.getParams(s), s.mode), frozen: d.frozenOf(spec, s.region), allowedActions: [...spec.allowed.actions],
         histogram: spec.histogram, scoreUnit: spec.scoreUnit ?? 'money', horizonBlocks: spec.horizonBlocks, startBlock: spec.startBlock, flashoverBlock: spec.flashoverBlock ?? null, fogBlock: spec.fogBlock ?? null, cableCutBlock: spec.cableCutBlock ?? null, fogTime: spec.fogBlock === undefined ? null : `${String(Math.floor(spec.fogBlock / 4)).padStart(2, '0')}:${String((spec.fogBlock % 4) * 15).padStart(2, '0')}`, star3: spec.star3.map((c) => c.min ?? c.max).filter((k): k is string => k !== undefined), star2: (spec.star2 ?? []).map((c) => c.min ?? c.max).filter((k): k is string => k !== undefined),   // threshold names that only decide the third star (the work order lists the rest as pass conditions)
         place: spec.story ? t(spec.story.placeKey) : '', story: spec.story ? spec.story.lineKeys.map((k) => t(k)) : [], lesson: (() => {   // the shift report's consolidation line, with the player's own numbers (bench: the main run)
@@ -171,6 +172,8 @@ export function buildLevelQueries(d: LevelQueryDeps): Record<string, QueryFn<Gri
       if (!det) return { active: false, reason: r.reason ?? 'bench.noSolution' };
       return { active: true, scenario: s.bench.scenario, powered: true, runs: det.runs, totals: det.totals, reason: null };
     },
+    /** Concept primers (owner 11-29): the live demos' numbers, from the engine's own solvers; independent of the running state. */
+    primer: (_s, kind?: unknown, a?: unknown, b?: unknown) => primerQuery(kind, a, b),
     /** What-if on a copy: args [{ hutM?, mm2?, run? }]. Never mutates; illegal input gives ok:false and a locale key. */
     benchPreview: (s, arg?: unknown) => {
       const spec = s.level ? d.specOf(s.level) : undefined;

@@ -34,6 +34,7 @@ var moon: DirectionalLight3D
 var canvas_size := Vector2.ZERO
 var view = null                   # the WorldView that drives this scene (QA picking round trip)
 var drift := false                # the title: a slow sway of the camera
+var _rig := CamRig.new()          # the player's camera: angle kept, the eye comes in along its line (cam_rig.gd)
 var title := false
 var target := Vector3.ZERO
 var yaw := 0.0
@@ -69,6 +70,8 @@ var _ft_at := 0.0
 var _ft_ms := 0.0
 var _ft_frames := 0
 
+var _kit_keep: Array = []   # the kit houses' material sets (Kit3D holds the porch materials weakly)
+
 func _ready() -> void: _setup()
 
 func _setup() -> void:
@@ -101,8 +104,9 @@ func _make_env() -> void:
 	env.glow_intensity = 0.8; env.glow_bloom = 0.05; env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 500.0; env.fog_depth_end = 9000.0; env.fog_depth_curve = 1.6
-	env.fog_sky_affect = 0.3; env.fog_density = 1.0
+	env.fog_depth_begin = 400.0; env.fog_depth_end = 7000.0; env.fog_depth_curve = 1.4
+	env.fog_sky_affect = 0.75;   # 11-28b audit: the sea met the sky in a hard line (fogged sea and clear sky disagreed); the haze now reaches the sky low down
+	env.fog_density = 1.0
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.06
 	if quality != "low": env.ssao_enabled = true; env.ssao_radius = 1.5; env.ssao_intensity = 1.4
 	sun = DirectionalLight3D.new(); sun.name = "Sun"; sun.shadow_enabled = quality != "low"
@@ -118,10 +122,13 @@ func _make_env() -> void:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; vp.fsr_sharpness = 0.35
 
 func _update_sky(mn: float) -> void:
+	mn = ShiftReport.night_hold(mn)
 	_minute = mn
 	var n := WorldMath.night(mn); var d := WorldMath.dusk(mn)
 	var zen := Color(0.20, 0.40, 0.74).lerp(Color(0.035, 0.06, 0.15), n).lerp(Color(0.09, 0.17, 0.42), d * 0.7)   # 1.18: a moonlit night sky, not a black hole above the sea (Sigrid r7-c)
 	var hor := Color(0.70, 0.80, 0.90).lerp(Color(0.10, 0.14, 0.26), n).lerp(Color(0.95, 0.72, 0.52), d * 0.55)
+	var nsk := Look3D.night_sky(Color(0.20, 0.40, 0.74).lerp(Color(0.09, 0.17, 0.42), d * 0.7), Color(0.70, 0.80, 0.90).lerp(Color(0.95, 0.72, 0.52), d * 0.55), n)   # 11-29 class 1: one night palette
+	zen = nsk[0]; hor = nsk[1]
 	sky_mat.set_shader_parameter("zenith", zen); sky_mat.set_shader_parameter("horizon", hor); sky_mat.set_shader_parameter("ground", hor * 0.35)
 	sky_mat.set_shader_parameter("night", n); sky_mat.set_shader_parameter("dusk", d)
 	sky_mat.set_shader_parameter("sun_glow", Color(1.0, 0.62, 0.32).lerp(Color(1.0, 0.9, 0.75), 1.0 - d))
@@ -135,17 +142,18 @@ func _update_sky(mn: float) -> void:
 	var lowk := clampf(elev / deg_to_rad(12.0), 0.0, 1.0)
 	sun.light_color = Color(1.0, 0.66, 0.40).lerp(Color(1.0, 0.95, 0.88), lowk)
 	sun.light_energy = clampf((elev + deg_to_rad(4.0)) / deg_to_rad(10.0), 0.0, 1.0) * lerpf(0.9, 2.0, lowk)
-	var mdir := Vector3(0.40, 0.55, 0.75).normalized()   # behind the camera, high: the bay is lit from the front and the sea's glint stays out of the frame
+	var mdir := Vector3(-0.55, 0.5, 0.67).normalized()   # 11-28b: from the side, not straight behind the camera: the island gets a lit flank and a shadowed one (front light read as flat blue)
 	if moon.is_inside_tree(): moon.look_at_from_position(Vector3.ZERO, -mdir, Vector3.UP)
-	moon.light_energy = 0.85 * smoothstep(0.35, 0.85, n)   # 1.18 (manager review): moonlight enough that the island, the hut and the cable route read at night; moon.visible = moon.light_energy > 0.01
+	moon.light_energy = 0.95 * smoothstep(0.35, 0.85, n); moon.light_color = Color(0.80, 0.84, 0.96)   # 1.18 (manager review): moonlight enough that the island, the hut and the cable route read at night; moon.visible = moon.light_energy > 0.01
 	sky_mat.set_shader_parameter("moon_dir", mdir)
-	env.ambient_light_color = Color(0.20, 0.27, 0.42).lerp(Color(0.34, 0.40, 0.55), d * (1.0 - n)).lerp(Color(0.20, 0.28, 0.46), n * 0.8)
-	env.ambient_light_energy = lerpf(0.9, 0.75, n)   # 1.17: a dark night, so the first lamps carry the scene; 1.18: lifted, the island read as a void
+	env.ambient_light_color = Color(0.20, 0.27, 0.42).lerp(Color(0.34, 0.40, 0.55), d * (1.0 - n)).lerp(Color(0.15, 0.18, 0.26), n * 0.8)
+	env.ambient_light_energy = lerpf(0.9, 0.6, n)   # 1.17: a dark night, so the first lamps carry the scene; 1.18: lifted, the island read as a void
 	env.fog_light_color = hor.lerp(Color(0.46, 0.55, 0.72), 0.7 * d * (1.0 - n)).lerp(Color(0.08, 0.12, 0.22), n * 0.6)
 	env.fog_light_energy = lerpf(1.0, 0.5, n)
-	env.tonemap_exposure = lerpf(1.0, 1.5, n)
+	env.tonemap_exposure = lerpf(1.0, 1.4, n)
 	for wm in _water_mats:
 		wm.set_shader_parameter("night", n); wm.set_shader_parameter("use_sky_col", true); wm.set_shader_parameter("sky_col", hor.lerp(zen, 0.25))
+	Look3D.grade(env, moon, n, d, quality, [_terrain_mat])
 
 # --------------------------------------------------------------------------------------------------------------------
 # Model in: WorldView hands over its own tiles, heights and objects after it rebuilt them
@@ -473,7 +481,7 @@ func _build_terrain(tiles: Array) -> void:
 	var mi := MeshInstance3D.new(); mi.name = "Land"; mi.mesh = mesh; mi.material_override = _terrain_mat; _root_static.add_child(mi)
 	# the sea
 	var sea := MeshInstance3D.new(); sea.name = "Sea"
-	var pm := PlaneMesh.new(); pm.size = Vector2(24000, 24000); pm.subdivide_width = 0; pm.subdivide_depth = 0
+	var pm := PlaneMesh.new(); pm.size = Vector2(60000, 60000); pm.subdivide_width = 0; pm.subdivide_depth = 0
 	sea.mesh = pm; sea.position = Vector3(float(_W) * tm * 0.5, 0.0, float(_H) * tm * 0.5)
 	sea.material_override = _water_mat(); sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root_static.add_child(sea)
@@ -490,6 +498,8 @@ func _water_mat() -> ShaderMaterial:
 	wm.set_shader_parameter("scale", 0.35)   # a bay: small ripples
 	wm.set_shader_parameter("ssr_steps", 28 if quality == "high" else (16 if quality == "medium" else 0))
 	wm.set_shader_parameter("surf", 1.0)
+	var span := Vector2(float(_hf_nx), float(_hf_nz)) * _hf_cell   # C34: the sea bed ends at the terrain mesh; fade to open sea over its outer quarter
+	wm.set_shader_parameter("bed_rect", Vector4(_hf_o.x, _hf_o.y, _hf_o.x + span.x, _hf_o.y + span.y)); wm.set_shader_parameter("bed_fade", 0.35)
 	_water_mats.append(wm)
 	return wm
 
@@ -513,8 +523,9 @@ func _mm(mesh: Mesh, xf: Array, cols: Array, nm: String, two_sided := false) -> 
 	if xf.is_empty(): return
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = mesh; mm.instance_count = xf.size()
 	for i in xf.size(): mm.set_instance_transform(i, xf[i]); mm.set_instance_color(i, cols[i])
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.9
-	if two_sided: m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m: Material = Look3D.tree_mat()
+	if two_sided or nm == "Rocks":
+		var sm := StandardMaterial3D.new(); sm.vertex_color_use_as_albedo = true; sm.roughness = 0.9; sm.cull_mode = BaseMaterial3D.CULL_DISABLED if two_sided else BaseMaterial3D.CULL_BACK; m = sm
 	var mi := MultiMeshInstance3D.new(); mi.name = nm; mi.multimesh = mm; mi.material_override = m; _root_static.add_child(mi)
 
 func _build_props(objs: Array) -> void:
@@ -562,13 +573,14 @@ func _build_lighthouse() -> void:
 	n.position = Vector3(x, maxf(ground(x, z), 0.0) - 0.3, z); _root_static.add_child(n)
 	var mi := MeshInstance3D.new(); mi.mesh = Props3D.lighthouse()
 	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.7; mi.material_override = mat; n.add_child(mi)
-	var lamp := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.9; sm.height = 1.8; sm.radial_segments = 12; sm.rings = 6; lamp.mesh = sm
+	var lamp := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.3; sm.height = 2.6; sm.radial_segments = 12; sm.rings = 6; lamp.mesh = sm
 	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1.0, 0.92, 0.7)
 	lamp.material_override = lm; lamp.position = Vector3(0, 16.4, 0); lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(lamp)
 	var o := OmniLight3D.new(); o.omni_range = 70.0; o.light_color = Color(1.0, 0.9, 0.7); o.position = Vector3(0, 16.4, 0); n.add_child(o)
 	var halo := MeshInstance3D.new(); var hm := SphereMesh.new(); hm.radius = 7.0; hm.height = 14.0; hm.radial_segments = 12; hm.rings = 6; halo.mesh = hm
 	var hmat := ShaderMaterial.new(); hmat.shader = load("res://world3d/shaders/glow.gdshader"); hmat.set_shader_parameter("tint", Color(1.0, 0.85, 0.55, 0.05)); hmat.set_shader_parameter("power", 1.0)
 	halo.material_override = hmat; halo.position = Vector3(0, 16.4, 0); halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(halo)
+	halo.visible = false   # 11-29 (art review: "a muddy beige disc"): the billboard glow below replaces the haze sphere
 	_lh = {"light": o, "lamp": lm, "halo": hmat}
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -740,7 +752,7 @@ static func house_mesh(w: float, d: float, h: float, rh: float, wall: Color, roo
 
 static func _quad(st: SurfaceTool, c: Vector3, ex: Vector3, ey: Vector3, n: Vector3) -> void:
 	st.set_normal(n)
-	for p in [c - ex - ey, c + ex - ey, c + ex + ey, c - ex - ey, c + ex + ey, c - ex + ey]: st.add_vertex(p)
+	for p in [c - ex - ey, c + ex + ey, c + ex - ey, c - ex - ey, c - ex + ey, c + ex + ey]: st.add_vertex(p)   # 1128c: clockwise from the side n points to (was inside out)
 
 static func windows_mesh(w: float, d: float, h: float) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -768,10 +780,10 @@ func _flat_mat(c: Color, rough := 0.85) -> StandardMaterial3D:
 
 func _build_places(objs: Array) -> void:
 	_clear(_root_places)
-	_homes.clear(); _porch = {}
+	_homes.clear(); _porch = {}; _kit_keep.clear()
 	var wall_cols := [Color(0.86, 0.80, 0.68), Color(0.78, 0.84, 0.82), Color(0.90, 0.74, 0.60), Color(0.82, 0.82, 0.76)]
 	var roof_cols := [Color(0.50, 0.22, 0.16), Color(0.36, 0.38, 0.42), Color(0.46, 0.28, 0.18)]
-	var body_mat := StandardMaterial3D.new(); body_mat.vertex_color_use_as_albedo = true; body_mat.roughness = 0.9; body_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var body_mat := StandardMaterial3D.new(); body_mat.vertex_color_use_as_albedo = true; body_mat.roughness = 0.9; body_mat.metallic_specular = 0.2; body_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for o in objs:
 		var t := str(o.t)
 		var p: Vector2 = o.p
@@ -785,16 +797,24 @@ func _build_places(objs: Array) -> void:
 			elif role == "health": w = 10.0; d = 7.0; h = 3.6; rh = 1.6; wall = Color(0.92, 0.92, 0.90); roof = Color(0.55, 0.57, 0.60)
 			var n := Node3D.new(); n.name = "Home_%s_%d" % [str(model.towns[int(o.ti)].id), int(o.k)]
 			n.position = Vector3(x, y - 0.1, z); n.rotation.y = (v - 0.5) * 0.35; n.scale = Vector3.ONE * _bs(); _root_places.add_child(n)
-			var bi := MeshInstance3D.new(); bi.mesh = house_mesh(w, d, h, rh, wall, roof); bi.material_override = body_mat; n.add_child(bi)
-			var wi := MeshInstance3D.new(); wi.mesh = windows_mesh(w, d, h)
 			var wm := StandardMaterial3D.new(); wm.albedo_color = Color(0.13, 0.17, 0.25); wm.metallic = 0.3; wm.roughness = 0.2; wm.cull_mode = BaseMaterial3D.CULL_DISABLED; wm.emission_enabled = true; wm.emission = WARM; wm.emission_energy_multiplier = 0.0
-			wi.material_override = wm; wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(wi)
+			var grp := "bay_%d_%d" % [int(o.ti), int(o.k)]
+			var hm_k = null
+			if role == "":   # 11-29 CC0 pass: a Kenney suburban house (as WO-23); its panes take the home's window material, its porch lamp the home's group; 11-29 sweep 6: the low cottages only (a, g, c: 5.3-8 m), the 11 m house_k towered over them
+				var hm := Assets3D.house_mats(wm, grp); _kit_keep.append(hm); hm_k = hm
+				var kh := Assets3D.house(n, [0, 3, 1][int(v * 97.0) % 3], Vector3.ZERO, 0.0, hm, quality, false); kh.scale = Vector3.ONE * 0.5
+			else:
+				var bi := MeshInstance3D.new(); bi.mesh = house_mesh(w, d, h, rh, wall, roof); bi.material_override = body_mat; n.add_child(bi)
+				var wi := MeshInstance3D.new(); wi.mesh = windows_mesh(w, d, h)
+				wi.material_override = wm; wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(wi)
 			var lt := OmniLight3D.new(); lt.omni_range = (16.0 if role == "" else 22.0); lt.omni_attenuation = 1.3; lt.light_specular = 0.2; lt.position = Vector3(0, h * 0.6, d * 0.5 + 1.6); n.add_child(lt)
 			if role == "health":   # a red cross on the front
 				var cm := _flat_mat(Color(0.8, 0.1, 0.1)); var cb := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.5, 2.0, 0.1); cb.mesh = bm; cb.material_override = cm; cb.position = Vector3(0, h * 0.62, d * 0.5 + 0.06); n.add_child(cb)
 				var cb2 := MeshInstance3D.new(); var bm2 := BoxMesh.new(); bm2.size = Vector3(2.0, 0.5, 0.1); cb2.mesh = bm2; cb2.material_override = cm; cb2.position = cb.position; n.add_child(cb2)
 			var pool := _pool(n, Vector3(0, 0.35, d * 0.5 + 2.0), 9.0 if role == "" else 14.0)
-			_homes.append({"ti": int(o.ti), "k": int(o.k), "light": lt, "mat": wm, "pool": pool})
+			# 1128c rollout: a street lamp at the front corner, its arm over the door; halo and pool lit with the home (_update_lights), dark when unserved
+			Kit3D.street_lamp(n, Vector3(w * 0.5 + 2.2, -0.1, d * 0.5 + 3.4), PI, quality, grp, 5.2)
+			_homes.append({"ti": int(o.ti), "k": int(o.k), "light": lt, "mat": wm, "pool": pool, "group": grp, "kit": hm_k})
 		elif t == "unit" and str(o.u.kind) == "hut": _build_hut(Vector3(x, y, z), bool(o.u.online))
 		elif t == "sub": _build_sub(Vector3(x, y, z))
 		elif t == "flag":
@@ -874,6 +894,8 @@ func _update_lights() -> void:
 		var lt: OmniLight3D = h.light; var mat: StandardMaterial3D = h.mat
 		lt.light_energy = b * HOME_LIGHT_E; lt.light_color = col; lt.visible = b > 0.003
 		mat.emission = col; mat.emission_energy_multiplier = b * 9.0
+		Kit3D.set_group(str(h.group), b > 0.003); Kit3D.set_level(str(h.group), b)
+		if h.get("kit") != null: Assets3D.dim_mats(h.kit, b <= 0.003 and WorldMath.night(_minute) > 0.4)   # 11-29 (art review): a home with no supply sits darker and colder than the moonlit ground (as WO-23's blackout)
 		var pm: ShaderMaterial = h.pool; pm.set_shader_parameter("tint", Color(col, 1.0)); pm.set_shader_parameter("power", b * 1.5)
 	if not _porch.is_empty():
 		var b := porch_brightness(model)
@@ -882,17 +904,17 @@ func _update_lights() -> void:
 		mat.emission = WHITE; mat.emission_energy_multiplier = b * 4.0
 		var pm: ShaderMaterial = _porch.pool; pm.set_shader_parameter("tint", Color(WHITE, 1.0)); pm.set_shader_parameter("power", b * 0.9)
 	if not _lh.is_empty():
-		var nn := WorldMath.night(float(model.get("minute", 1080.0)))
+		var nn := WorldMath.night(ShiftReport.night_hold(float(model.get("minute", 1080.0))))   # 11-29: a held night lights the lighthouse too
 		var k := clampf(0.25 + 1.2 * nn, 0.0, 1.4)
 		(_lh.light as OmniLight3D).light_energy = 3.0 * k; (_lh.halo as ShaderMaterial).set_shader_parameter("power", 1.0 * k)
-		(_lh.lamp as StandardMaterial3D).albedo_color = Color(1.0, 0.92, 0.7) * (0.6 + 1.6 * k)
+		(_lh.lamp as StandardMaterial3D).albedo_color = Color(1.0, 0.82, 0.55) * (0.6 + 3.2 * k)   # 11-29: blooms as the one working light at night
 
 ## What the scene's own lights say (tests/bay_lights_truth.gd): per home its brightness, the Light3D's energy and colour; the porch bulb.
 func lamp_report() -> Dictionary:
 	var homes: Array = []
 	for h in _homes:
 		var lt: OmniLight3D = h.light
-		homes.append({"town": model.towns[int(h.ti)].id, "k": int(h.k), "b": home_brightness(model, int(h.ti), int(h.k)), "light": lt.light_energy, "warm": lt.light_color.g > 0.7})
+		homes.append({"town": model.towns[int(h.ti)].id, "k": int(h.k), "b": home_brightness(model, int(h.ti), int(h.k)), "light": lt.light_energy, "warm": lt.light_color.g > 0.7, "lamp_on": Kit3D.group_on(str(h.group))})
 	var rep := {"homes": homes}
 	if not _porch.is_empty():
 		var lt: OmniLight3D = _porch.light
@@ -904,6 +926,60 @@ func lamp_report() -> Dictionary:
 # --------------------------------------------------------------------------------------------------------------------
 func _map_m() -> Vector2: return Vector2(float(_W), float(_H)) * tm
 
+## 11-29 hand play (C35): the report shows the homes the night was for. A player who panned or zoomed away from them saw a report over open
+## sea; when the hamlets' centre is off the free part of the view (or the camera is far out), aim at it at no more than the opening distance.
+func report_focus() -> bool:
+	if title or cam == null or (model.get("towns", []) as Array).is_empty(): return false
+	var tc := Vector2.ZERO
+	for tw in model.towns: tc += ((tw.pos as Vector2) + Vector2(0.5, 0.5)) * tm
+	tc /= float((model.towns as Array).size())
+	var p3 := Vector3(tc.x, maxf(ground(tc.x, tc.y), 0.0), tc.y)
+	var vs := get_viewport().get_visible_rect().size
+	if not cam.is_position_behind(p3) and _g_dist <= _dist_default * 1.4:
+		var sp := cam.unproject_position(p3)
+		if sp.x > vs.x * 0.05 and sp.x < vs.x * 0.62 and sp.y > vs.y * 0.1 and sp.y < vs.y * 0.85: return false
+	_g_target = p3; _g_dist = minf(_g_dist, _dist_default)
+	return true
+
+## 11-29 class 2 (FailStage): a failed night frames the homes that missed the limit (dark or dim), the hut when there is one, from the sea side,
+## so the island and the lit lighthouse stand behind them: the dark hamlet against the one light that works.
+func fail_focus(f: Dictionary) -> bool:
+	if bool(f.get("won", true)) or title or cam == null or _homes.is_empty(): return false
+	var pts: Array = []; var all: Array = []
+	for h in _homes:
+		var p3: Vector3 = (h.light as Node3D).get_parent().global_position
+		all.append(p3)
+		if home_brightness(model, int(h.ti), int(h.k)) < 0.98 or not home_warm(model, int(h.ti)): pts.append(p3)
+	if pts.is_empty(): pts = all
+	if str(model.get("level", "")) == "L02":   # sweep 8 (manager): most homes miss the limit a little, so the frame took the whole island; keep the hamlet that sagged most
+		var worst_ti := -1; var wb := INF
+		for h in _homes:
+			var hb := home_brightness(model, int(h.ti), int(h.k))
+			if hb < wb: wb = hb; worst_ti = int(h.ti)
+		var sag: Array = []
+		for h in _homes: if int(h.ti) == worst_ti: sag.append((h.light as Node3D).get_parent().global_position)
+		if not sag.is_empty(): pts = sag
+	if not _porch.is_empty(): pts.append((_porch.light as Node3D).get_parent().global_position)
+	elif str(model.get("level", "")) == "L01":   # art round 3: the hut never placed stands as a pale outline on the nearest beach peg (off the report frame: framing it too pushed the hamlet to a speck; seen on Look around)
+		var hp: Vector2 = WorldModel.l01_hut_pos(120.0) + Vector2(0.5, 0.5)
+		var gx := hp.x * tm; var gz := hp.y * tm
+		FailStage.mark(self, Vector3(gx, ground(gx, gz) - 0.1, gz), "ghost", _bs() * 1.7)
+	var c := Vector3.ZERO
+	for p in pts: c += p
+	c /= float(pts.size())
+	var yaw := NAN
+	if _lh_pos.x > -1e8: yaw = FailStage.yaw_towards(c, Vector3(_lh_pos.x, 0.0, _lh_pos.y)) - 24.0   # the lighthouse behind the hamlet, left of it (clear of the sheet)
+	var lv := str(model.get("level", ""))
+	if lv == "L02" or lv == "L03":   # 11-29 (sweep 7: map height, a speck of a target): lower and tighter, the lighthouse still behind
+		FailStage.frame(self, pts, 11.0, yaw, 50.0 * _bs(), _dist_default, 1.3 if lv == "L02" else 2.2)
+	else:
+		FailStage.frame(self, pts, 15.0, yaw, 60.0 * _bs(), _dist_default, 0.95)
+	if _lh_pos.x > -1e8:   # aim a little inland: the hamlet sits low in the frame, the island and lighthouse above it, less open sea
+		var inl := Vector3(_lh_pos.x, 0.0, _lh_pos.y) - Vector3(c.x, 0.0, c.z)
+		_g_target += inl.normalized() * minf(inl.length() * 0.18, _g_dist * 0.22); _clamp_goal()
+	ShiftReport.set_shed_hold(true)
+	return true
+
 func reset_camera() -> void:
 	var mm := _map_m()
 	_dist_default = maxf(mm.x * 0.66, mm.y * 1.25)
@@ -913,10 +989,14 @@ func reset_camera() -> void:
 		# routes and hut sites run away behind them; the box of everything the player places or lights stays in view
 		var hm: Vector2 = ((model.towns[0].pos as Vector2) + Vector2(0.5, 0.5)) * tm
 		var c := play.get_center()
-		var tg := hm.lerp(c, 0.62)
+		var two: bool = (model.towns as Array).size() > 1   # 11-28b (B17): with two hamlets, frame the whole play box; hamlet 2 sat cut at the left edge
+		var tc := Vector2.ZERO
+		for tw in model.towns: tc += ((tw.pos as Vector2) + Vector2(0.5, 0.5)) * tm
+		tc /= float(maxi(1, (model.towns as Array).size()))
+		var tg := tc.lerp(c, 0.35) if two else hm.lerp(c, 0.62)
 		var away := (c - hm); var yaw0 := atan2(-away.x, -away.y) if away.length() > tm else deg_to_rad(30.0)   # the camera stands behind the hamlet, looking over it to the work
 		_g_yaw = yaw0 - deg_to_rad(52.0); _g_pitch = deg_to_rad(29.0)
-		_dist_default = clampf(maxf(play.size.x, play.size.y) * 0.62 + 60.0 * _bs(), 120.0, mm.x * 0.8)
+		_dist_default = clampf(maxf(play.size.x, play.size.y) * (0.75 if two else 0.62) + 60.0 * _bs(), 120.0, mm.x * 0.8)
 		_g_dist = _dist_default; _g_target = Vector3(tg.x, 0.0, tg.y)
 	if title:   # from the east along the island: the hamlet in the foreground, the lighthouse at the far end, the last of the sun behind it; the menu sits over the quiet left
 		var hamlet := Vector2(mm.x * 0.8, mm.y * 0.3)
@@ -943,7 +1023,7 @@ func _clamp_goal() -> void:
 	_g_target.x = clampf(_g_target.x, -0.1 * mm.x, 1.1 * mm.x); _g_target.z = clampf(_g_target.z, -0.1 * mm.y, 1.1 * mm.y)
 	_g_target.y = maxf(ground(_g_target.x, _g_target.z), 0.0)
 	_g_pitch = clampf(_g_pitch, PITCH_MIN, PITCH_MAX)
-	_g_dist = clampf(_g_dist, 25.0, _dist_default * 1.8)
+	_g_dist = clampf(_g_dist, 25.0, _dist_default * 1.35)   # 11-28b (B01): farther out than 1.35x, the sea plane's edge showed
 
 func _apply_camera() -> void:
 	var y := yaw + (deg_to_rad(4.0) * sin(_t * 0.05) if drift else 0.0)
@@ -951,28 +1031,48 @@ func _apply_camera() -> void:
 	var tg := target
 	if drift: tg += Vector3(cos(y), 0, -sin(y)) * 14.0 * sin(_t * 0.031)
 	var pos := tg + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
-	pos.y = maxf(pos.y, maxf(ground(pos.x, pos.z), 0.0) + 4.0)
 	if not cam.is_inside_tree(): return
+	if not drift and _rig.is_user(_g_target, _g_yaw, _g_pitch, _g_dist):
+		pos = _rig.eye(get_world_3d(), tg, y, p, dist, _cam_floor, 4.0, 8.0)
+	else:   # a framing the game set: the guard it was composed with (lift over the ground, tilt up past a building)
+		pos.y = maxf(pos.y, maxf(ground(pos.x, pos.z), 0.0) + 4.0)
+		pos = Kit3D.clear_eye(get_world_3d(), tg, pos)
 	cam.look_at_from_position(pos, tg, Vector3.UP)
 	cam.current = true
 
+func _cam_floor(x: float, z: float) -> float: return maxf(ground(x, z), 0.0)
+
+## The player's camera (CamRig): the first touch starts from the frame on the screen, then each gesture writes one thing and marks the goal as theirs.
+func _user_begin() -> void:
+	if _rig.is_user(_g_target, _g_yaw, _g_pitch, _g_dist): return
+	if cam != null and cam.is_inside_tree():
+		var a := CamRig.adopt(target, cam.global_position)
+		yaw = a[0]; pitch = a[1]; dist = a[2]
+	_g_target = target; _g_yaw = yaw; _g_pitch = pitch; _g_dist = dist
+	_clamp_goal()
+
+func _user_end() -> void: _rig.mark(_g_target, _g_yaw, _g_pitch, _g_dist)
+
 func pan_px(rel: Vector2) -> void:
+	_user_begin()
 	var s := dist * 0.0012
 	var right := Vector3(cos(yaw), 0, -sin(yaw)); var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	_g_target += (-right * rel.x + fwd * rel.y) * s / maxf(0.35, sin(pitch) * 0.6 + 0.4)
-	_clamp_goal()
+	_clamp_goal(); _user_end()
 
 func orbit_px(rel: Vector2) -> void:
-	_g_yaw -= rel.x * 0.006; _g_pitch += rel.y * 0.004; _clamp_goal()
+	_user_begin()
+	_g_yaw -= rel.x * 0.006; _g_pitch += rel.y * 0.004; _clamp_goal(); _user_end()
 
 func zoom_at(sp: Vector2, f: float) -> void:
+	_user_begin()
 	var g := ground_point(sp)
-	var nd := clampf(_g_dist / f, 25.0, _dist_default * 1.8)
+	var nd := clampf(_g_dist / f, 25.0, _dist_default * 1.35)
 	if not is_nan(g.x): _g_target = _g_target.lerp(g, (1.0 - nd / _g_dist) * 0.9)
-	_g_dist = nd; _clamp_goal()
+	_g_dist = nd; _clamp_goal(); _user_end()
 
 func center_on_tile(p: Vector2, z := 1.0) -> void:
-	_g_target = Vector3((p.x + 0.5) * tm, 0.0, (p.y + 0.5) * tm); _g_dist = clampf(_dist_default / z, 25.0, _dist_default * 1.8); _clamp_goal()
+	_g_target = Vector3((p.x + 0.5) * tm, 0.0, (p.y + 0.5) * tm); _g_dist = clampf(_dist_default / z, 25.0, _dist_default * 1.35); _clamp_goal()
 
 ## CB_CAM camera words for screenshots: yaw=deg, pitch=deg, dist=m, tx / ty (tiles), zoom (1 = the opening framing). They apply at once.
 func set_camera_spec(spec: String) -> bool:
@@ -988,6 +1088,12 @@ func set_camera_spec(spec: String) -> bool:
 			"ty": _g_target.z = (float(kv[1]) + 0.5) * tm; used = true
 			"zoom": _g_dist = _dist_default / maxf(0.1, float(kv[1])); used = true
 			"nodrift": drift = false; used = true
+			"node":   # QA shots: aim at the first node whose name matches the pattern (wildcards allowed), e.g. node=Home*
+				var nd := find_child(kv[1], true, false) as Node3D
+				if nd != null:
+					var c := nd.global_position
+					if nd is VisualInstance3D: c = (nd as VisualInstance3D).global_transform * (nd as VisualInstance3D).get_aabb().get_center()
+					_g_target = c; used = true
 	_clamp_goal()
 	target = _g_target; yaw = _g_yaw; pitch = _g_pitch; dist = _g_dist; _apply_camera()
 	return used
@@ -997,7 +1103,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	var k := 1.0 - exp(-dt * 9.0)
 	target = target.lerp(_g_target, k); yaw = lerp_angle(yaw, _g_yaw, k); pitch = lerpf(pitch, _g_pitch, k); dist = lerpf(dist, _g_dist, k)
-	_apply_camera()
+	_rig.tick(dt); _apply_camera()
 	for b in _boats:   # moored boats ride the swell
 		var bn: Node3D = b.node
 		bn.position.y = float(b.y) + 0.09 * sin(_t * 1.1 + float(b.ph)); bn.rotation.z = 0.035 * sin(_t * 0.9 + float(b.ph) * 1.7); bn.rotation.x = 0.02 * sin(_t * 0.7 + float(b.ph))

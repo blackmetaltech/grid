@@ -15,12 +15,19 @@ func _initialize() -> void:
 	T.level("L01")
 	var bay := _scene(T)
 	T.check(bay.lamp_report().homes.size() == 10, "ten homes stand before anything is placed")
-	for h in bay.lamp_report().homes: T.check(float(h.b) == 0.0, "dark hamlet: brightness 0")
+	for h in bay.lamp_report().homes: T.check(float(h.b) == 0.0 and not bool(h.lamp_on), "dark hamlet: brightness 0 and the street lamp dark")
 	T.check(not bay.lamp_report().has("porch"), "no hut, no porch bulb")
 	bay.free()
 	# the Classic chip: only the levels the bay draws lose it
 	for id in Bay3D.LEVELS: T.check(WorldView.LOOK2_LEVELS.has(id), "%s is in LOOK2_LEVELS (no Classic chip)" % id)
-	for id in ["L04", "L06", "P0"]: T.check(not WorldView.LOOK2_LEVELS.has(id), "%s keeps the Classic chip" % id)   # 1.18: L05 and L29 are drawn in 3D (DECISIONS 25)
+	for id in ["L04", "L06"]: T.check(not WorldView.LOOK2_LEVELS.has(id), "%s is not a province level" % id)   # 1.18: L05 and L29 are drawn in 3D (DECISIONS 25)
+	T.check(WorldView.LOOK2_LEVELS.has("P0"), "P0, the prologue, is drawn by the 3D province (1.19, DECISIONS 27)")
+	for id in ["L04", "L06"]: T.check(Bench3D.LEVELS.has(id) and not Jobs.is_classic(id), "%s is drawn by the 3D bench: no Classic chip (1.19)" % id)   # was: L04 and L06 keep the Classic chip
+	for id in WorldView.LOOK2_LEVELS: T.check(not Jobs.is_classic(id), "%s has no Classic chip" % id)
+	# Every job from P0 to L36 has a 3D place now (chapters 4, 7 and 8 through Stage3D), so no real level id is left to stand for "a job no 3D layer draws". The rule is the
+	# predicate's: an id that no 3D layer lists keeps the Classic chip. L99 is such an id (it is in no list; checked here so the example cannot become a real job unnoticed).
+	T.check(not WorldView.LOOK2_LEVELS.has("L99") and not Bench3D.LEVELS.has("L99") and not Stage3D.STAGES.has("L99"), "L99 is listed by no 3D layer")
+	T.check(Jobs.is_classic("L99"), "a job no 3D layer draws (L99) keeps the Classic chip")   # was L10, then L23, then L31, until every chapter got its 3D place
 	for id in ["L05", "L29", "L30"]: T.check(WorldView.LOOK2_LEVELS.has(id), "%s, a chapter 2 map level, is in the 3D look" % id)
 	T.check(Bay3D.LEVELS.has("L01"), "L01 is drawn in 3D")
 	T.finish("BAY-LIGHTS-TRUTH", self)
@@ -44,6 +51,7 @@ func _check(T: Truth, tag: String) -> void:
 	for h in rep.homes:
 		T.near(float(h.b), want, 1e-4, "%s: home brightness is (V/V0)^2" % tag)
 		T.near(float(h.light) / Bay3D.HOME_LIGHT_E, want, 1e-4, "%s: the Light3D energy follows" % tag)
+		T.check(bool(h.lamp_on) == (want > 0.003), "%s: the street lamp by a home is on exactly when the home is lit" % tag)
 		T.check(bool(h.warm) == (float(vs[0]) >= lim), "%s: warm iff V >= %.1f (V = %.2f)" % [tag, lim, float(vs[0])])
 	T.check(rep.has("porch"), "%s: the hut has a porch bulb" % tag)
 	T.near(float(rep.porch.b), (v0 / v0) * (v0 / v0), 1e-4, "%s: porch (V0/V0)^2 = 1" % tag)

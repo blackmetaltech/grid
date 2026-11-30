@@ -33,6 +33,36 @@ func _init() -> void:
 
 func _phone() -> bool: return CbLayout.kind == "phone"
 
+## The 3D place (world3d/stage3d.gd) is showing: this stage keeps only its charts and its panel, in glass, and hangs chips on the place's anchors.
+func _look3() -> bool:
+	var w = app.get("grid_world") if app != null else null
+	return w != null and w.look3d != null and w.look3d.visible and w.look3d is Stage3D
+
+## In 3D only the panel (and what the stage lists in _extra_hit_rects: the houses' taps) takes the mouse; drags elsewhere reach the world and turn the camera.
+func _has_point(p: Vector2) -> bool:
+	if not _look3(): return Rect2(Vector2.ZERO, size).has_point(p)
+	if panel.grow(4.0).has_point(p) or _tag_rect().has_point(p) or _fold_rect().has_point(p): return true
+	if GridTheme.charts_folded and not _exam_sheet(): return false
+	for r in _stage_rects(): if (r as Rect2).has_point(p): return true
+	return false
+
+## An exam job (L27, L36) keeps its exam sheet when the charts fold: the sheet is the job (1128c, like WO-18's).
+func _exam_sheet() -> bool: return false
+
+## The rects of the stage that take the mouse in 3D (charts that are controls: none today; L10's houses).
+func _stage_rects() -> Array: return []
+
+func _fold_rect() -> Rect2: return Rect2()
+func _tag_rect() -> Rect2:
+	return Rect2(Vector2(panel.end.x - 260.0, panel.position.y - 56.0), Vector2(260.0, 56.0)) if _narrow() else Rect2()
+
+## The fill behind a plot: a light tint over the glass in 3D (the world shows through), the stage's own navy otherwise. Charts in 3D are all one glass.
+func _bg(c: Color) -> Color: return Color(0.0, 0.0, 0.0, 0.2) if _look3() else c
+
+## A chart box: glass over the 3D place, the navy ink of the classic stage otherwise.
+func _box_sb(a: float) -> StyleBoxFlat:
+	return GridTheme.glass_sb(0.78, 4, 0.0) if _look3() else GridTheme.ink_sb(a, 10, 0.0)
+
 ## The stage's drawing size: the screen on desktop, a fixed canvas on phone.
 func _vs() -> Vector2: return Vector2(maxf(size.x, 1366.0), 768.0) if _phone() else size
 
@@ -80,6 +110,7 @@ func layout() -> void:
 		hits.clear()
 		if not _collapsed: _layout_panel()
 		else: _on_collapsed()
+		_layout_extra()
 		hits.append({"rect": Rect2(Vector2(_p0.x + w - 40.0, _p0.y), Vector2(40.0, 26.0)), "kind": "fold", "id": "fold", "arg": "", "screen": true})
 		return
 	_sc = 1.0
@@ -88,7 +119,11 @@ func layout() -> void:
 	_p0 = panel.position
 	hits.clear()
 	_layout_panel()
+	_layout_extra()
 
+## A stage's own hits on the screen (the chip that opens the charts it keeps shut in 3D).
+func _layout_extra() -> void: pass
+func _tog(_id: String) -> void: pass
 func _layout_panel() -> void: pass
 func _on_collapsed() -> void: pass
 func _draw_stage() -> void: pass
@@ -107,6 +142,7 @@ func _gui_input(e: InputEvent) -> void:
 				if _phone(): _panning = true; accept_event()
 				return
 			if str(h.kind) == "fold": _collapsed = not _collapsed; layout(); queue_redraw(); accept_event(); return
+			if str(h.kind) == "tog": _tog(str(h.id)); layout(); queue_redraw(); app.sfx("click"); accept_event(); return   # a view toggle works while the clock runs
 			if _locked(): app.toast(T("C4_LOCKED"), "warn"); app.sfx("bad"); accept_event(); return
 			h = h.duplicate(); h["right"] = e.button_index == MOUSE_BUTTON_RIGHT or e.shift_pressed
 			drag_id = str(h.id) if str(h.kind) == "slider" and on_track(h.rect, _local(h, e.position)) else ""   # a press on − / + or the caption never starts a drag
@@ -149,18 +185,103 @@ func _act(act: String, args: Array) -> bool:
 func _process(dt: float) -> void:
 	if not visible: return
 	_t += dt
+	var l3 := _look3()
+	if l3 != _was3: _was3 = l3; layout()   # the 3D place came up (or went) after this level's first layout
 	if not CbSettings.reduced_motion: queue_redraw()
+
+# ---- the 3D place: glass chips hung on its anchors --------------------------------------------------------------------------------
+const TOP := 92.0               ## below the work order pin
+var _pins: Array = []           ## rects of the chips drawn this frame (a later chip steps clear of an earlier one)
+var _top_y := TOP
+var _was3 := false
+
+func _right() -> float: return size.x - (app.world_cover() if app != null and app.has_method("world_cover") else 0.0)
+
+## A glass chip hung over a place of the 3D scene (Stage3D.anchors), with a leader line down to it; off screen or behind the camera it is not drawn.
+func _pin(key: String, lines: Array, cols: Array, lift := 34.0) -> void:
+	var wv = app.get("grid_world")
+	var l3 = wv.look3d
+	var a = l3.anchors.get(key)
+	if a == null: return
+	_pin_at(l3.project(a), lines, cols, lift, wv)
+
+## A point in the 3D world's screen space (what Stage3D.project returns) in this stage's own space.
+func _to_local(wp: Vector2, wv = null) -> Vector2:
+	if wv == null: wv = app.get("grid_world")
+	return get_global_transform_with_canvas().affine_inverse() * ((wv as Control).get_global_transform_with_canvas() * wp)
+
+## The instrument cluster (clock, gauges) is an obstacle for the chips: a chip anchored behind it steps aside (1128c C36: WO-23 'T1, T2: Z = ...' sat behind the clock).
+func _pin_obstacles() -> void:
+	var ch = app.get("chrome") if app != null else null
+	var ins = ch.get("instruments") if ch != null else null
+	if ins == null or not (ins as Control).visible or (ins as Control).size.x < 8.0: return
+	var r: Rect2 = ins.cluster_rect()
+	var to_local := get_global_transform_with_canvas().affine_inverse()
+	_pins.append(Rect2(to_local * r.position, r.size).grow(2.0))
+
+func _pins_hit(r: Rect2) -> bool:
+	for c in _pins: if (c as Rect2).grow(4.0).intersects(r): return true
+	return false
+
+func _pin_at(wp: Vector2, lines: Array, cols: Array, lift: float, wv = null) -> void:
+	if wp.x < -9000.0: return
+	if wv == null: wv = app.get("grid_world")
+	var sp := _to_local(wp, wv)
+	if not Rect2(Vector2.ZERO, Vector2(_right(), size.y)).grow(-4.0).has_point(sp): return
+	var semi := _semi(); var fz := GridText.floor_size(self, GridTheme.fs(13)) if _look3() else GridTheme.fs(13)   # 11-28b: measured at the size drawn (the 16 px floor), or the text ran out of its chip
+	var cw := 0.0
+	for ln in lines: cw = maxf(cw, semi.get_string_size(str(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x)
+	var lh := float(fz) + 6.0
+	var r := Rect2(Vector2(sp.x - (cw + 24.0) * 0.5, sp.y - lift * size.y / 1080.0 - (lh * lines.size() + 12.0)), Vector2(cw + 24.0, lh * lines.size() + 12.0))
+	r.position.x = clampf(r.position.x, M, _right() - M - r.size.x)
+	r.position.y = clampf(r.position.y, _top_y, panel.position.y - 8.0 - r.size.y)
+	if _pins_hit(r):   # step clear of the chips (and glass cards) already drawn: the nearest free place to the side on the same row, below them only if none is free
+		var cands: Array = []
+		for c in _pins:
+			cands.append((c as Rect2).end.x + 10.0); cands.append((c as Rect2).position.x - 10.0 - r.size.x)
+		cands.sort_custom(func(a: float, b: float) -> bool: return absf(a - r.position.x) < absf(b - r.position.x))
+		var placed := false
+		for cx in cands:
+			if float(cx) < M or float(cx) + r.size.x > _right() - M: continue
+			var tr := Rect2(Vector2(float(cx), r.position.y), r.size)
+			if not _pins_hit(tr): r = tr; placed = true; break
+		if not placed:
+			var low := r.position.y
+			for c in _pins: if (c as Rect2).grow(4.0).intersects(r): low = maxf(low, (c as Rect2).end.y + 8.0)
+			r.position.y = low
+	if r.end.y > panel.position.y - 8.0: return
+	if _pins_hit(r.grow(-4.0)): return   # 11-28b: no free place left (small windows): leave the chip out rather than print it over a chart (L32 at 1280x800)
+	_pins.append(r)
+	var foot := Vector2(clampf(sp.x, r.position.x + 8.0, r.end.x - 8.0), r.end.y)
+	if sp.y > r.end.y + 4.0:
+		draw_line(foot, sp, Color(GridTheme.G_TICK, 0.7), 1.0, true)
+		draw_circle(sp, 3.0, GridTheme.G_TICK)
+	draw_style_box(GridTheme.glass_sb(0.78, 4, 0.0), r)
+	for i in lines.size():
+		_text(semi, 13, Vector2(r.position.x + 12.0, r.position.y + 6.0 + lh * (i + 1) - 6.0), str(lines[i]), cols[mini(i, cols.size() - 1)])
 
 # ---- drawing helpers --------------------------------------------------------------------------------------------------------------
 func _text(font: Font, fsz: int, at: Vector2, s: String, col: Color, w := -1.0, align := 0) -> void:
-	var f := GridTheme.fs(fsz); var tw := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x
+	var l3 := _look3()   # the fixes below are for the 3D place; the classic stage keeps its drawing
+	var f := GridText.floor_size(self, GridTheme.fs(fsz)) if l3 else GridTheme.fs(fsz); var tw := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x   # measured at the size that is drawn (the 16 px floor)
+	if l3 and w > 0.0 and tw > w and "$" in s: s = _short_money(s); tw = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x   # "$900,000" in a narrow chip ran into its neighbour: "$0.9M"
 	var x := at.x
-	if w > 0.0: x = at.x + (w - tw) * (0.5 if align == 1 else 1.0 if align == 2 else 0.0)
+	if w > 0.0: x = at.x + (maxf(w - tw, 0.0) if l3 else (w - tw)) * (0.5 if align == 1 else 1.0 if align == 2 else 0.0)   # too wide for its box: it starts at the box's edge, never spills left
 	GridText.ds(self, font, Vector2(x, at.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, f, col)
 
 ## Text wrapped to the width w (the boxes of the estate are 220 px wide; a long gloss ran out of its box at 1080p).
 func _wrap(font: Font, fsz: int, at: Vector2, s: String, col: Color, w: float) -> void:
 	GridText.dm(self, font, at, s, HORIZONTAL_ALIGNMENT_LEFT, w, GridTheme.fs(fsz), -1, col)
+
+static var _money_re: RegEx
+## "$1,000,000" -> "$1.0M" for every full dollar amount in a string (CbRegion.money's short form).
+static func _short_money(s: String) -> String:
+	if _money_re == null: _money_re = RegEx.new(); _money_re.compile("\\$[0-9]{1,3}(,[0-9]{3})+")
+	var out := s
+	for m in _money_re.search_all(s):
+		var digits := m.get_string().replace("$", "").replace(",", "")
+		out = out.replace(m.get_string(), CbRegion.money(float(digits), true))
+	return out
 
 func _money(x: float) -> String: return CbRegion.money(x, false, 0)
 func _f(x: float, d: int) -> String: return String.num(x, d)
@@ -169,6 +290,7 @@ func _mono() -> Font: return GridTheme.font("mono")
 func _semi() -> Font: return GridTheme.font("semi")
 
 func _cell_sb(fill: Color, lit: bool) -> StyleBoxFlat:
+	if _look3(): return GridTheme.glass_cell_sb(fill, lit)
 	var s := StyleBoxFlat.new(); s.bg_color = fill; s.set_corner_radius_all(7)
 	s.border_color = GridTheme.SODIUM if lit else Color(GridTheme.SODIUM_DIM, 0.28); s.set_border_width_all(2 if lit else 1)
 	return s
@@ -188,8 +310,9 @@ func _chip(r: Rect2, label: String, sub := "", on := false, id := "", arg = "", 
 	if sub == "":
 		_text(mono, 13, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 5.0), label, col, r.size.x, 1)
 	else:
-		_text(mono, 13, Vector2(r.position.x, r.position.y + r.size.y * 0.5 - 1.0), label, col, r.size.x, 1)
-		_text(mono, 10 if sub.length() < 10 else 9, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 12.0), sub, Color(GridTheme.TEXT, 0.6), r.size.x, 1)
+		var l3 := _look3()   # 3D: two lines at the 16 px floor need 18 px between baselines (the label and its price printed over each other)
+		_text(mono, 13, Vector2(r.position.x, r.position.y + r.size.y * 0.5 - (5.0 if l3 else 1.0)), label, col, r.size.x, 1)
+		_text(mono, 10 if sub.length() < 10 else 9, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + (13.0 if l3 else 12.0)), sub, Color(GridTheme.TEXT, 0.6), r.size.x, 1)
 
 func _add_chip(r: Rect2, id: String, arg) -> void: hits.append({"rect": r, "kind": "chip", "id": id, "arg": arg})
 
@@ -233,6 +356,12 @@ func _arrow(a: Vector2, b: Vector2, col: Color, wd := 3.0) -> void:
 func _draw() -> void:
 	if not visible or q.is_empty(): return
 	if panel.size.x < 1.0: layout()   # the first layout came before the chrome was built
+	if _look3():   # the 3D place is the stage: charts and the panel stay, in glass
+		_pins.clear(); _top_y = TOP
+		_pin_obstacles()
+		if not GridTheme.charts_folded or _exam_sheet(): _draw_stage()   # 11-28b: V folds the charts away
+		_draw_panel()
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), GridTheme.NIGHT, true)   # an opaque stage: the world underneath is not this level's place
 	_sky()
 	if _phone():
@@ -247,12 +376,15 @@ func _draw() -> void:
 
 func _draw_fold() -> void:
 	var w := panel.size.x * _sc
-	if _collapsed: draw_style_box(GridTheme.ink_sb(0.94, 8, 0.0), Rect2(_p0, Vector2(w, 26.0)))
+	if _collapsed: draw_style_box(_panel_sb(8), Rect2(_p0, Vector2(w, 26.0)))
 	_text(_semi(), 12, _p0 + Vector2(10.0, 18.0), T("C4_PANEL_TITLE") if _collapsed else "", Color(GridTheme.TEXT, 0.75))
 	_text(_mono(), 16, _p0 + Vector2(w - 34.0, 19.0), "▸" if _collapsed else "▾", GridTheme.SODIUM)
 
+func _panel_sb(r: int) -> StyleBoxFlat:
+	return GridTheme.glass_sb(0.86, 4, 0.0) if _look3() else GridTheme.ink_sb(0.94, r, 0.0)
+
 func _draw_panel() -> void:
-	draw_style_box(GridTheme.ink_sb(0.94, 10, 0.0), panel)
+	draw_style_box(_panel_sb(10), panel)
 	draw_line(panel.position + Vector2(10, 2), panel.position + Vector2(panel.size.x - 10, 2), Color(GridTheme.SODIUM_DIM, 0.35), 1.0)
 	_draw_panel_body()
 	_draw_price_tag(panel)
@@ -267,12 +399,14 @@ func _draw_price_tag(pn: Rect2) -> void:
 	var fz16 := GridText.floor_size(self, 13)   # 1.9: the tag grows to its words at the 16 px floor (it clipped "build incl. starting kit")
 	w = maxf(w, maxf(semi.get_string_size(tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, fz16).x + 34.0, mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz16).x + 20.0)); h = maxf(h, fz16 * 2.0 + 16.0)
 	var org := Vector2(pn.end.x - 12.0 - w, pn.end.y - 12.0 - h) if not _narrow() else Vector2(pn.end.x - 12.0 - w, pn.position.y - h - 6.0)
-	draw_set_transform(_scr(org + Vector2(w, h) * 0.5), deg_to_rad(-1.4), Vector2(_sc, _sc))
+	var g3 := _look3()
+	draw_set_transform(_scr(org + Vector2(w, h) * 0.5), 0.0 if g3 else deg_to_rad(-1.4), Vector2(_sc, _sc))
 	var rect := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
-	draw_style_box(GridTheme.paper_sb(3, 0.0), rect)
-	draw_circle(Vector2(-w * 0.5 + 11.0, -h * 0.5 + 11.0), 3.5, GridTheme.INK)
+	draw_style_box(GridTheme.glass_sb(0.8, 4, 0.0) if g3 else GridTheme.paper_sb(3, 0.0), rect)
+	if not g3: draw_circle(Vector2(-w * 0.5 + 11.0, -h * 0.5 + 11.0), 3.5, GridTheme.INK)
 	var fsz := GridTheme.fs(13); var tw2 := mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	while tw2 > w - 16.0 and fsz > 9: fsz -= 1; tw2 = mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
-	GridText.ds(self, semi, Vector2(-w * 0.5 + 22.0, -h * 0.5 + 15.0), tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(10), Color(GridTheme.PAPER_INK, 0.7))
-	GridText.ds(self, mono, Vector2(-tw2 * 0.5, h * 0.5 - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, GridTheme.BAD.darkened(0.15) if over else GridTheme.PAPER_INK)
+	var ink := GridTheme.G_TEXT if g3 else GridTheme.PAPER_INK
+	GridText.ds(self, semi, Vector2(-w * 0.5 + (12.0 if g3 else 22.0), -h * 0.5 + 15.0), tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(10), Color(GridTheme.G_DIM if g3 else ink, 1.0 if g3 else 0.7))
+	GridText.ds(self, mono, Vector2(-tw2 * 0.5, h * 0.5 - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, (GridTheme.BAD if g3 else GridTheme.BAD.darkened(0.15)) if over else ink)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

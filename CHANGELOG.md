@@ -2,6 +2,43 @@
 
 All notable changes to GRID. The release workflow publishes the section whose heading contains `[x.y.z]`.
 
+## [1.19.0] - "Night Shift" (LOOK2 phase D; review in docs/CRITIQUE-1.19.md)
+Every job is now played in a 3D place, from the prologue to the finale, and each new idea starts with a short card.
+### Added
+- **All 37 jobs in 3D.** The island, the Mainland, the benches, the substation sites, the province and the finale are places you can orbit. Models, ground and sky are CC0: houses, trees, props and industrial buildings, PBR ground textures, HDRI skies. Credits are in `docs/ASSETS.md`.
+- **Night has its own palette:** a moon key, a slate ambient light, lit windows and street lamps that follow the voltage, floodlit yards. A place with power stands out. A place without it reads dark.
+- **Failure reports show what failed.** The report camera goes to the fault and frames it: smoke and fire where a fault struck, a red lamp on a breaker that opened, steam from a tripped unit (WO-19), a dark wedge of shed homes, the burnt neutral on WO-10.
+- **New places:** the mill (WO-07, WO-08), the waterworks (WO-11), a PV farm (WO-20, WO-21), dressed plant yards with step-up transformers and fences (WO-22, WO-26), the Mainland town with a church and water tower, the powerhouse at the waterfall (WO-04), the town line (WO-06). Coal and gas plants have halls, chimneys with red lights and cooling towers.
+- **Chapters 4 to 8 are places too:** the street at dusk for the phases, the works yard, the valley with the long circuits, the generator hall, the 33 kV substation, the feeder with four relays, the dispatch room, the studies of chapter 8.
+- **Concept primers:** 52 idea cards, once per save, foundations first. Chapter 1 starts with current, voltage, resistance and power before WO-01. Each card goes one step at a time with its own picture; the last step of most cards is a live demo driven by the engine (alternator, phasor, capacitor bank, tap changer, inertia, fault current, two relays, merit order). Colour is fixed per quantity. Skip with Skip or Esc; Next and Back work by arrow keys, Page keys and the pad.
+- **Codex entry for every card.** Open it from the pause menu, or from "The idea first" on the work order.
+- **A boot splash** with the name and blackmetal.tech.
+- **`make run SAVE=fresh`** plays from the beginning on a separate save. `SAVE=continue` goes on with it, `SAVE=tour` opens every job. `make help` lists the rest.
+### Changed
+- **One camera rule in every 3D place.** The wheel zooms towards the pointer and never changes the angle. Left-drag moves the view. Right-drag or middle-drag turns and tilts it. The gesture is fixed when you press. A click that wobbles does not move the view.
+- **The coach no longer gives answers away** on WO-03, WO-04, WO-06 and WO-29, or in the WO-05 brief. The hints after a failed run still walk you there.
+- **A word waits for its card.** Briefs and lessons no longer use a term before the card that explains it; a test checks 37 terms.
+- **The frequency dial shows only on jobs where frequency matters.**
+- **WO-12's third lamp asks for a first swing under 60 degrees.** WO-20 reports at dusk, WO-21 at noon.
+- **The prologue, WO-04 and WO-06** are 3D places. The benches work with a pad.
+- Woods have natural edges, fields have grass margins, the mill stands on level ground.
+### Fixed
+- Roofs and houses drawn inside out (winding) on the industrial kit; a test now checks every imported model.
+- Trees: whole crowns at the closest zoom, no floating leaf cards.
+- Retry now replays the settings you had chosen.
+- A half-second stall about 10 s after start (the music was rendered on the main thread). On the low tier WO-10 went from 21 to 50 fps.
+- On a province town at a low angle the camera could end inside a building (a black screen).
+- WO-20's lesson said "At dusk" when the steepest climb was at 10:00.
+- A drag that starts on a site peg no longer moves the view; a click anywhere on a peg takes it.
+- The exam sheets of WO-27 and WO-36 opened with no givens and no answer boxes.
+- The report camera for WO-02, WO-03, WO-06, WO-12 and WO-24 no longer starts at map height.
+- The radio stays at least 360 px wide beside a stage panel at 1280x800.
+### Known gaps
+- **The look is not finished.** The art director's sweep of all 37 jobs scores a mean of 5.04 of 10; the target is 7 for every job. One job (WO-23) is at 7.
+- **Low tier:** WO-19 on the integrated GPU runs at about 46 fps.
+- **Not played by hand:** the finale and the Career in the new look. The gamepad and touch were not re-checked on the cards or the new places; no physical pad was used.
+- Several report frames still show a failure that looks healthy (BUGS D13). Windows and macOS builds are produced but not played by a person. Sound has not been listened to by a person.
+
 ## [1.18.1] - "Bay and Mainland" (patch)
 ### Fixed
 - The game reported itself as 1.17.0. It now reports its own version. No gameplay change.

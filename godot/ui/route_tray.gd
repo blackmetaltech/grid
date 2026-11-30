@@ -17,8 +17,8 @@ const GAP := 6.0
 const GGAP := 12.0                  ## extra space between the groups of cells
 const WIDE := 900.0                 ## tray width from which the price tag sits inline at the right end
 const TAG_W := 176.0
-const MIN_CELL := 66.0                ## wide enough for "Concrete" at a readable size; a narrow screen scrolls the tray instead of crushing names
-const CELL_W := 70.0
+const MIN_CELL := 80.0                ## wide enough for "Concrete" at a readable size; a narrow screen scrolls the tray instead of crushing names
+const CELL_W := 84.0   # 11-28b (B29): "Concrete" and "Steel" were cut at 70 with the 16 px floor
 const SPANS := [60, 70, 90, 100, 120]
 const FAMS := ["wood-9", "pcc-11", "tubular-13"]
 const CROSS := ["none", "crossing-h", "tubular-13"]
@@ -71,7 +71,6 @@ var focus := -1                     ## pad / keyboard focus
 var engaged := false
 var level := ""
 var preview := {}                   ## last routePreview result
-var _district: Array = []           ## branch ids of lines the job started with (L29: the district's L05 line); the kit never re-strings them
 var _note_of := {}                  ## {text, note}: the amber salt line of the chip that shows `text`
 var chip_text := ""
 var chip_dot := Color.TRANSPARENT   ## green / amber / red dot of the chip; transparent = none
@@ -118,17 +117,34 @@ func refresh() -> void:
 		_read_yards(w); kit.kv = kvs()[0] if not kvs().is_empty() else 0.42
 		var rs: Array = b.g.get("routes", [])
 		if not rs.is_empty(): kit.kv = float(rs[0].request.kv)   # a kept design (Retry): the cell shows the line's own voltage
-		_district = []
-		if ins_allowed(b) and int(b.g.get("tick", 0)) <= int(b.g.get("levelStart", 0)): for r in rs: _district.append(str(r.branchId))   # a fresh job: whatever stands already is the district's, not the player's
 		if ins_allowed(b):   # insulators are a kit part only where the level allows them (L05 keeps its 7 args)
 			kit.insulator = "pin"; kit.coast = "pin"
 			var pr := player_routes()
 			if not pr.is_empty() and pr[0].request.has("insulatorId"): kit.insulator = str(pr[0].request.insulatorId); kit.coast = str(pr[0].request.get("coastInsulatorId", kit.insulator))
+	_sync_kit_from_line()
 	_cost_cache = {}
 	_read_yards(w); _build_items()
 	visible = true
 	if mode != "": _show_pegs()
 	layout(); _layout_items(); queue_redraw()
+
+var _kit_sig := ""
+## 11-28b (B36): after Retry the line still stands, but the tray showed the default kit (wood, pin, 60 m) and the next tile press re-strung the
+## whole line from those defaults. When the player's lines change underneath the tray (a kept design comes back), the tray takes their kit.
+func _sync_kit_from_line() -> void:
+	var pr := player_routes()
+	var sig := ""
+	for r in pr: sig += str(r.branchId) + ","
+	if sig == _kit_sig: return
+	_kit_sig = sig
+	if pr.is_empty(): return
+	var req: Dictionary = pr[0].request
+	kit.family = str(req.get("familyId", kit.family))
+	kit.crossing = str(req.crossingFamilyId) if req.get("crossingFamilyId") != null else "none"
+	kit.span = int(float(req.get("spanM", kit.span)))
+	kit.conductor = str(req.get("conductorId", "acsr-" + str(kit.conductor))).trim_prefix("acsr-")
+	kit.kv = float(req.get("kv", kit.kv))
+	if kit.has("insulator") and req.has("insulatorId"): kit.insulator = str(req.insulatorId); kit.coast = str(req.get("coastInsulatorId", kit.insulator))
 
 func _clear_all() -> void:
 	mode = ""; armed_xf = ""; armed_sea = ""; armed_isl = ""; sea_from = ""; from_id = ""; waypoints = []; hover_m = Vector2(NAN, NAN); hover_yard = ""; cursor_on = false; target_hi = -1; hover = -1
@@ -158,9 +174,12 @@ func _parts(action: String, fallback: Array) -> Array:
 		for a in pal.actions: if str(a.action) == action and not (a.parts as Array).is_empty(): return a.parts
 	return fallback
 
-## The lines the player laid: every route except the ones the job started with.
+## The lines the player laid: every route the player bought. The district's own line (L29's L05 line) was placed by the scenario and is in no `purchases` entry (the level's
+## setup clears them), so the kit never re-strings it. This reads the engine's state: the tray used to remember at the first refresh which lines stood, and when it lost its
+## level (a refresh with no terrain) and met the job again it took the player's own line for the district's, so a tile click changed nothing (1128c B37).
 func player_routes() -> Array:
-	return (b.g.get("routes", []) as Array).filter(func(r): return not _district.has(str(r.branchId)))
+	var pur = b.g.get("purchases", {})
+	return (b.g.get("routes", []) as Array).filter(func(r): return pur is Dictionary and pur.has(str(r.branchId)))
 
 ## Does the running level let the player choose insulators? The palette lists them when the engine exposes `buildRoute.insulator`; until then the level's fog rule says so.
 static func ins_allowed(bridge) -> bool:

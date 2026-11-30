@@ -26,9 +26,9 @@ export const L12: GridLevelSpec = {
     { id: 'circuit', options: [{ id: 'two', actions: [] }, { id: 'three', actions: [A('addCircuit', true)] }] },
     { id: 'redispatch', options: REDUCE_STEPS_MW.map((m) => ({ id: `r${m}`, actions: m ? [A('setRedispatch', m)] : [] })) },
   ],
-  thresholds: { oosMax: 0, peakDeltaMaxDeg: 70 },
+  thresholds: { oosMax: 0, peakDeltaMaxDeg: 70, peakDeltaStarDeg: 60 },
   decisive: { key: 'outOfStep', limit: 'oosMax', dir: 'max' },
-  star3: [{ key: 'peakDeltaDeg', max: 'peakDeltaMaxDeg' }],
+  star3: [{ key: 'peakDeltaDeg', max: 'peakDeltaStarDeg' }],   // 1128c B27: lamp 3 asks for a first swing under 60 degrees; lamp 2 (star2) and lamp 3 were the same condition (70 degrees, same spend)
   // 1.1: the AVR alone (1.05 pu, $0) passes with a 73 degree first swing; the spend lamp also needs the swing under 70 degrees, so it takes a change of the system (series capacitors, a third circuit or a re-dispatch)
   star2: [{ key: 'peakDeltaDeg', max: 'peakDeltaMaxDeg' }],
   story: { placeKey: 'level.L12.place', lineKeys: ['level.L12.story1', 'level.L12.story2'], lessonKey: 'level.L12.lesson' },
@@ -37,10 +37,10 @@ export const L12: GridLevelSpec = {
   naive: { actions: [], failKind: 'machine' },
   // lesson: raise the excitation to 1.05 pu and put 30 % series capacitors on both circuits
   lesson: set(1.05, 30, false, 0),
-  // reference: the cheapest design of the population that keeps the first swing under 70 degrees
-  reference: set(1.05, 0, false, 20),
+  // reference: the cheapest design of the population that keeps the first swing under 60 degrees (AVR 1.05 pu and a 40 MW re-dispatch: 54.5 degrees, $480,000)
+  reference: set(1.05, 0, false, 40),
   // frozen from the bot population (src/level/population.ts); tools/oracles/ch4_oracles.py replays the circuit independently; level.test.ts fails on drift > 2 %
-  frozen: { global: { budget: 1200000, starA: 480000, starB: 480000 }, in: { budget: 11000000, starA: 4320000, starB: 4320000 } },
+  frozen: { global: { budget: 1200000, starA: 660000, starB: 660000 }, in: { budget: 11000000, starA: 5940000, starB: 5940000 } },
   coach: [
     { id: 'excite', textKey: 'coach.L12.excite', whyKey: 'coach.L12.excite.why', done: (s) => (l(s)?.vref ?? 0.9) > 0.9 },
     { id: 'margin', textKey: 'coach.L12.margin', whyKey: 'coach.L12.margin.why', done: (s) => hydroNumbers(hydroBuildOf(s)).pmaxPost > 2.2 },

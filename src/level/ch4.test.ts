@@ -143,6 +143,15 @@ describe.each(REGIONS)('chapter 4 lesson gates in region %s', (region) => {
     const over = runDesign(spec, region, [{ name: 'setBank', args: [100, 110, 'Y', 250] }, { name: 'setStarter', args: ['yd'] }]);
     expect(over.state.block.verdictKey).toBe('level.lost.b4.pfLead');
   });
+  it('L12 (1128c B27): lamp 3 asks for more than lamp 2 (a first swing under 60 degrees, not 70)', () => {
+    const spec = specOf('L12')!, fz = spec.frozen![region as 'global' | 'in'];
+    expect(spec.thresholds.peakDeltaStarDeg as number).toBeLessThan(spec.thresholds.peakDeltaMaxDeg as number);   // the swing conditions differ (the spend targets may be the same: starB <= starA)
+    expect(fz.starB).toBeLessThanOrEqual(fz.starA);
+    const two = runDesign(spec, region, [{ name: 'setAvrRef', args: [1.05] }, { name: 'setRedispatch', args: [20] }]);
+    expect(two.status).toBe('won'); expect(two.track.peakDeltaDeg).toBeLessThanOrEqual(70); expect(two.track.peakDeltaDeg).toBeGreaterThan(60); expect(two.stars).toBe(2);   // 63 degrees at $240,000: lamps 1 and 2 only
+    const ref = play('L12', 'reference');
+    expect(ref.stars).toBe(3); expect(ref.track.peakDeltaDeg).toBeLessThanOrEqual(60);
+  });
   it('L12: the night set-point loses the plant at 19:30 (P_max after the trip 2.01 pu against 2.0 pu); raising excitation passes; the reference keeps the swing under 70 degrees', () => {
     const n = play('L12', 'naive');
     expect(n.status).toBe('lost'); expect(n.state.block.verdictKey).toBe('level.lost.b4.outOfStep'); expect(n.ticks).toBe(6); expect(n.track.outOfStep).toBe(1);
@@ -218,6 +227,8 @@ describe('the report and determinism', () => {
     expect(q(l12, 'levelInfo').tryHint).toMatch(/excitation/); expect(q(l12, 'levelInfo').lesson).toMatch(/E′ = 0\.96 pu/);
     const l11 = fresh('L11'); act(l11, 'setBank', 100, 72, 'Y', 250); expect(q(l11, 'levelInfo').lesson).toMatch(/345\.8 kVAr.*6879 µF per phase wired in star or 2293 µF per phase in delta/);
     const l13 = fresh('L13'); expect(q(l13, 'levelInfo').lesson).toMatch(/= 1\.97 pu at δ = 29\.2°/);
+    const l11n = fresh('L11'); const ln = String(q(l11n, 'levelInfo').lesson);   // 11-28b playtest: with no bank it printed '(0 µF per phase, -, cans at 0 V of a rating of 0 V)'
+    expect(ln).toMatch(/No capacitor bank stood on the bus/); expect(ln).not.toMatch(/0 V of a rating of 0 V|, -,/); expect(ln).toMatch(/345\.8 kVAr/);
   });
   it('the same design twice gives the same state (the swing, the street and the exam are deterministic)', () => {
     for (const id of ['L10', 'L11', 'L12', 'L13']) {

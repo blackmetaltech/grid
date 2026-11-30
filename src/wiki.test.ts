@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LEVEL_SPECS } from './level';
 import { CHARTER_IDS } from './career/data';
-import { CHAPTERS, PLATFORMS, boardHeadings, buildWiki, newLookIds, releaseOf, releasePlatforms } from '../scripts/wiki';
+import { CHAPTERS, PLATFORMS, boardHeadings, buildWiki, newLookIds, primerCards, releaseOf, releasePlatforms } from '../scripts/wiki';
 
 const ROOT = join(__dirname, '..');
 const SITE = join(ROOT, 'site');
@@ -15,8 +15,8 @@ describe('wiki', () => {
   const pages = buildWiki(readFileSync(join(SITE, 'index.html'), 'utf8'));
   const wikiPages = Object.entries(pages).filter(([p]) => p.startsWith('wiki/'));
   it('covers the home, how a job goes, controls, every chapter and the Career, with no unrendered keys or placeholders', () => {
-    expect(Object.keys(pages).length).toBe(1 + 4 + CHAPTERS.length);
-    expect(Object.keys(pages)).toEqual(expect.arrayContaining(['wiki/index.html', 'wiki/how.html', 'wiki/controls.html', 'wiki/career.html']));
+    expect(Object.keys(pages).length).toBe(1 + 5 + CHAPTERS.length);
+    expect(Object.keys(pages)).toEqual(expect.arrayContaining(['wiki/index.html', 'wiki/how.html', 'wiki/controls.html', 'wiki/concepts.html', 'wiki/career.html']));
     expect(pages['index.html']).toContain('class="letter card"');
     for (const [p, html] of Object.entries(pages)) {
       expect(html, p).not.toMatch(/\{[a-zA-Z]+\}/);
@@ -81,6 +81,27 @@ describe('wiki home: what is in the game now', () => {
   it('says what is planned and not built, and what nobody has checked', () => {
     expect(home).toContain('The campaign is complete. What is not built yet');
     expect(home).toContain('What nobody has checked yet');
+  });
+});
+
+describe('wiki concepts', () => {
+  const pages = buildWiki();
+  const cards = primerCards();
+  const raw = readFileSync(join(ROOT, 'godot/ui/primers/primer_data.gd'), 'utf8');
+  it('lists every idea card the game has, with all its steps', () => {
+    const a = raw.indexOf('const PRIMERS := {'), b = raw.indexOf('const JOBS := {');
+    const ids = [...raw.slice(a, b).matchAll(/^\t"([a-z_0-9]+)": \{$/gm)].map((m) => m[1]);
+    expect(cards.map((c) => c.id)).toEqual(ids);
+    expect(cards.length).toBeGreaterThanOrEqual(52);
+    const html = pages['wiki/concepts.html']!;
+    for (const c of cards) {
+      expect(c.steps.length, c.id).toBeGreaterThanOrEqual(2);
+      expect(html, c.id).toContain(`id="${c.id}"`);
+    }
+    expect(text(html)).toContain(`${cards.length} short idea cards`);
+  });
+  it('every job a card opens before is a job of the campaign', () => {
+    for (const c of cards) for (const j of c.jobs) expect(LEVEL_SPECS.some((l) => l.id === j), `${c.id}: ${j}`).toBe(true);
   });
 });
 

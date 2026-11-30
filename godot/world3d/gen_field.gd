@@ -31,6 +31,10 @@ func _init(model: Dictionary, tile_vis_m: float) -> void:
 		towns.append({"c": (Vector2(t.pos) + Vector2(0.5, 0.5)) * tm, "r": r})
 	for s in model.subs: flats.append({"c": (Vector2(s.pos) + Vector2(0.5, 0.5)) * tm, "r": 120.0})
 	for u in model.units: flats.append({"c": (Vector2(u.pos) + Vector2(0.5, 0.5)) * tm, "r": 450.0})
+	for ti in model.towns.size():   # sweep 8 (manager): the mill works (Province3D._build_works, same site formula) stands on level ground, not a table on a slope
+		if "Mill" in str(model.towns[ti].get("name", "")):
+			var wr := TAU * WorldMath.hash2(ti, 7, 901); var wa := wr + PI * 0.5
+			flats.append({"c": towns[ti].c + Vector2(cos(wa), sin(wa)) * (town_edge(ti, wr) * 0.6 + 190.0), "r": 175.0})
 	for ti in towns.size(): _bucket(towns[ti].c, towns[ti].r * 2.4 * 1.45, 0, ti)   # the ribbon reaches 1.45 r
 	for fi in flats.size(): _bucket(flats[fi].c, flats[fi].r * 3.0, 1, fi)
 	kinds_str.resize(W * H2); kind.resize(W * H2); base.resize(W * H2)
@@ -164,5 +168,5 @@ func river_mesh() -> ArrayMesh:
 			var d := (p1 - p0).normalized(); var o := Vector2(-d.y, d.x) * 70.0
 			var y := RIVER_LEVEL
 			var v := [Vector3(p0.x + o.x, y, p0.y + o.y), Vector3(p1.x + o.x, y, p1.y + o.y), Vector3(p1.x - o.x, y, p1.y - o.y), Vector3(p0.x - o.x, y, p0.y - o.y)]
-			for idx in [0, 1, 2, 0, 2, 3]: st.add_vertex(v[idx])
+			for idx in [0, 2, 1, 0, 3, 2]: st.add_vertex(v[idx])   # 1128c C03: faces up (it faced down and the water shader culls it away)
 	return st.commit()

@@ -49,6 +49,23 @@ describe('L25 oracle', () => {
     }
   });
 });
+describe('L25 swing trace (11-28b: the study never recorded it, so the swing chart showed only the verdict)', () => {
+  it('every design carries a trace from t = 0 to the end or the loss of step, and recording changes no number', () => {
+    for (const k of Object.keys(E.l25.designs)) {
+      const [relay, cy, rc] = k.split('/');
+      const st = studyL25({ relay: relay!, cycles: +cy!, reclose: rc === '1' });
+      const tr = st.swing;
+      expect(tr.t.length, k).toBeGreaterThan(10);
+      expect(tr.t.length).toBe(tr.deltaDeg.length); expect(tr.t.length).toBe(tr.omega.length);
+      expect(tr.t[0]).toBe(0);
+      for (let i = 1; i < tr.t.length; i++) expect(tr.t[i]!, k).toBeGreaterThan(tr.t[i - 1]!);
+      if (!st.stable) near(tr.t[tr.t.length - 1]!, tr.tLossS!, 1e-12);
+      near(Math.max(...tr.deltaDeg), tr.maxDeg, 1e-2);
+      const v = E.l25.designs[k];
+      expect(st.stable, k).toBe(v.stable); near(st.marginMs, v.marginMs, 1e-6);
+    }
+  });
+});
 describe('L26 oracle', () => {
   it('water value and the 1296 designs', () => {
     near(hydroSchedule().nu, E.l26.nu, 1e-4);
@@ -60,6 +77,18 @@ describe('L26 oracle', () => {
       expect(st.ok, k).toBe(v.ok); near(st.costUSD, v.cost, 1e-4);
     }
     near(E.l26.optCost, SC.l26.optCost!, 1e-9);
+  });
+});
+describe('L26 incident report (1128c C26)', () => {
+  it('says what the engine says: no "went dark" when 0 MWh were not served, "went dark" when some were', () => {
+    const spec = specOf('L26')!;
+    const o = runDesign(spec, 'global', spec.naive.actions);
+    expect(o.failKind).toBe('ch7.congestion');
+    const ens = Math.round(o.track.ensMWh ?? NaN);
+    const text = String(o.reason);
+    expect(text).toContain(`(${ens} MWh not served)`);
+    if (ens === 0) { expect(text).not.toMatch(/went dark/); expect(text).toMatch(/local plants carried the load area/); }
+    else expect(text).toMatch(/load area went dark/);
   });
 });
 describe('L27 oracle', () => {

@@ -14,6 +14,8 @@ uniform float scale = 1.0;
 uniform float night = 0.0;
 uniform bool use_sky_col = false;   // 1.18: the bay passes the sky's own horizon colour, so the far sea meets the sky without a hard line
 uniform vec3 sky_col : source_color = vec3(0.52, 0.68, 0.86);
+uniform vec4 bed_rect = vec4(0.0);   // 11-29 (C34): the sea bed mesh's world xz extent (x0, z0, x1, z1); towards its border the water fades to open-sea depth, so its edge never shows. Unset (0) on rivers
+uniform float bed_fade = 0.35;   // the outer part of the ellipse (0..1) over which the water deepens to open sea
 uniform int ssr_steps = 0;      // 1.18: >0 marches the reflected ray through the depth buffer, so land, homes and lamps show in the water (high and medium)
 uniform float surf = 0.0;       // 1.18: >0 draws surf lines running in to the shore (the bay)
 
@@ -54,8 +56,14 @@ void fragment() {
 	vec4 ndc = vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
 	vec4 vw = INV_PROJECTION_MATRIX * ndc; vw.xyz /= vw.w;
 	float thick = clamp(VERTEX.z - vw.z, 0.0, 400.0);
+	if (bed_rect.z > bed_rect.x) {
+		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec2 c = (bed_rect.xy + bed_rect.zw) * 0.5; vec2 hw = (bed_rect.zw - bed_rect.xy) * 0.5;
+		float e = length((wp.xz - c) / hw);   // an ellipse inside the bed: the shelf is round, not the mesh's rectangle
+		thick = mix(thick, 400.0, smoothstep(1.0 - bed_fade, 1.0, e));
+	}
 	float k = 1.0 - exp(-thick * 0.09);
-	vec3 col = mix(shallow, deep, k);
+	vec3 col = mix(mix(shallow, deep * 2.0, night * 0.6), deep, k);   // 11-29 class 1: under the moon the pale shelf read as a disc on the open sea
 	float foam = (1.0 - smoothstep(0.0, 1.6, thick)) * (0.55 + 0.45 * texture(wave_b, uv * 9.0 + TIME * 0.05).r);
 	col = mix(col, vec3(0.85, 0.9, 0.92), foam * 0.5 * (1.0 - night * 0.7));
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
@@ -67,6 +75,7 @@ void fragment() {
 		col = mix(col, vec3(0.92, 0.95, 0.96), sw * (1.0 - night * 0.6));
 	}
 	float rf = clamp(fres * 1.6, 0.0, 0.7);
+	rf = mix(rf, max(rf, 0.42), night);   // 11-29 class 1: at night the open sea read as a black void; it carries the night sky's tone
 	col = mix(col, sky, rf);
 	float refl = 0.0;
 	if (ssr_steps > 0) {
@@ -76,8 +85,9 @@ void fragment() {
 		EMISSION = hit.rgb * refl * 0.9;   // the screen is already lit: the reflection is added as light, not re-shaded
 	}
 	ALBEDO = col * (1.0 - refl);
+	EMISSION += sky * 0.18 * night * (1.0 - refl);   // 11-29 class 1: deep water at night read as a black hole (WO-04's river, the open sea); it keeps the sky's tone
 	ALPHA = clamp(max(0.55 + 0.45 * k + fres * 0.3, refl), 0.0, 1.0);
-	ROUGHNESS = mix(0.06, 0.42, night);   // a rougher sea at night: the moon path was a hard white slab (art review 1.15)
+	ROUGHNESS = mix(0.06, 0.6, night);   // a rougher sea at night: the moon path was a hard white slab (art review 1.15; 11-28b B18: still a white strip at 0.42)
 	METALLIC = 0.0;
-	SPECULAR = mix(0.55, 0.18, night);
+	SPECULAR = mix(0.55, 0.06, night);
 }
