@@ -165,7 +165,7 @@ core/                    private submodule: engine kit, Godot app shell, QA harn
 
 ## Status
 
-1.19. **1702 tests in 78 files** and **41 Godot steps** (flow and truth tests, the UI smoke and the text audit) pass locally before every tag. Wall-clock perf budgets are re-run alone when the machine is loaded. Every clock time and quantity a level's text quotes is checked against the engine by a test.
+1.19. **1705 tests in 78 files** and **41 Godot steps** (flow and truth tests, the UI smoke and the text audit) pass locally before every tag. Wall-clock perf budgets are re-run alone when the machine is loaded. Every clock time and quantity a level's text quotes is checked against the engine by a test.
 
 - Played on desktop Linux only. The gamepad pass used scripted pad events in the game window at 1280×800, not a physical pad; no one has played it on a phone; the phone layout was checked on a desktop window at 2424×1080. On the phone layout chapter 8's study screens pan (drag or wheel) to clear the coach card.
 - The Windows build is produced but not played on Windows. The macOS build (from 1.18.0) passes a headless smoke run on a Mac build server but no one has opened it on a Mac.

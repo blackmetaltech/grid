@@ -5,7 +5,7 @@
 ## Gate
 | Item | Result | Evidence |
 |---|---|---|
-| Types and unit tests | 1702 of 1702 (after the wiki was regenerated; it fails when stale) | `pnpm typecheck`, vitest with 2 workers |
+| Types and unit tests | 1705 of 1705 (after the wiki was regenerated; it fails when stale) | `pnpm typecheck`, vitest with 2 workers |
 | Godot flows | 40 flow and truth tests, the smoke and the text audit pass (text_flow 8938, minimum 8854) | `make flows` |
 | Privacy scan | Fixed: local paths in two audit docs, a Blender script and scratch paths in docs. No emails, keys or phone ids. Commit authors are the noreply address. Not changed: the app id and the export company name carry the owner's public handle | git grep |
 | Assets | Every model and texture is listed in docs/ASSETS.md with source and CC0 licence; fonts (OFL) added in this release; README and site credit them | docs/ASSETS.md |
