@@ -58,7 +58,7 @@
 .taped{margin:0;position:relative;transform:rotate(-.8deg);background:#fff9ea;padding:10px;box-shadow:0 10px 30px rgba(42,36,24,.35)}
 .taped::before{content:"";position:absolute;top:-12px;left:42%;width:90px;height:24px;background:rgba(255,197,107,.6);transform:rotate(2deg)}
 .taped figcaption{font:500 13px var(--mono);color:var(--paper-dim);padding-top:8px}
-.districts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:40px}
+.districts{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin:40px auto 0;max-width:760px}
 .districts figure{margin:0}
 .districts img{border-radius:3px;box-shadow:0 6px 18px rgba(42,36,24,.3)}
 .districts figcaption{font-size:15px;margin-top:8px}
