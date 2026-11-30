@@ -68,7 +68,7 @@ for f in bm.faces:
 print("WINDOWS",isl)
 print("FACES",cnt)
 bm.to_mesh(me); bm.free()
-exec(open('/tmp/claude-1000/assets-dl/tools/nrm.py').read())
+exec(open('scratch/assets-dl/tools/nrm.py').read())
 clean_normals(o)
 bpy.ops.object.shade_flat()   # Kenney's low-poly look; each face keeps its own normal, which is exactly its winding
 bpy.ops.export_scene.gltf(filepath=out,export_format="GLB",use_selection=True,export_apply=True,export_image_format="NONE")

@@ -23,7 +23,7 @@ if t > target:
     md = o.modifiers.new("d", "DECIMATE"); md.decimate_type = "COLLAPSE"; md.ratio = target / t; md.use_collapse_triangulate = True
     md.delimit = {"MATERIAL", "UV"}
     bpy.ops.object.modifier_apply(modifier="d")
-exec(open('/tmp/claude-1000/assets-dl/tools/nrm.py').read())
+exec(open('scratch/assets-dl/tools/nrm.py').read())
 clean_normals(o)
 # base to the origin
 from mathutils import Vector

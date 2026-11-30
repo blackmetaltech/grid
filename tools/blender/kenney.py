@@ -1,7 +1,7 @@
 # Blender headless: Kenney model -> one static mesh (armature modifiers applied), scaled so its longest side (character: height) is <size> m, base at origin, textures embedded.
 # usage: blender -b -P kenney.py -- <in.glb> <out.glb> <size_m> <axis x|y|z>
 import bpy,sys
-exec(open('/tmp/claude-1000/assets-dl/tools/nrm.py').read())
+exec(open('scratch/assets-dl/tools/nrm.py').read())
 a=sys.argv[sys.argv.index("--")+1:]
 src,out,size,axis=a[0],a[1],float(a[2]),a[3]
 bpy.ops.wm.read_factory_settings(use_empty=True)

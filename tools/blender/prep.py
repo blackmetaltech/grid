@@ -1,7 +1,7 @@
 import os, shutil
 from PIL import Image
-D = "/tmp/claude-1000/assets-dl"
-T = "$HOME/src/ORGS/cobanana/grid/godot/world3d/tex"
+D = "scratch/assets-dl"
+T = "godot/world3d/tex"
 os.makedirs(T, exist_ok=True)
 
 def jpg(src, name, size=1024, q=88):

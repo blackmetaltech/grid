@@ -81,7 +81,7 @@ Ravi, QA Engineer
 
 ## WO-29 and WO-05 by hand (second pass)
 
-Second pass by the playtester, branch look6, slot e (1920x1080, LP_NUM_THREADS=4, load 6 to 8). Clicks and keys only, no CB_CAM hook, throwaway save. I read neither l29.ts nor l05.ts: the in-game text and the engine's live refusals were enough to find both designs. Shots: $HOME/src/ORGS/cobanana/.qa/grid/e/shots/ (a*.png to e7.png for WO-29, f*.png to h5.png for WO-05).
+Second pass by the playtester, branch look6, slot e (1920x1080, LP_NUM_THREADS=4, load 6 to 8). Clicks and keys only, no CB_CAM hook, throwaway save. I read neither l29.ts nor l05.ts: the in-game text and the engine's live refusals were enough to find both designs. Shots: .qa/grid/e/shots/ (a*.png to e7.png for WO-29, f*.png to h5.png for WO-05).
 
 | Job | Reached | Done | Result | Min | Bugs | Notes |
 |---|---|---|---|---|---|---|

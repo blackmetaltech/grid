@@ -112,3 +112,12 @@ Kenney City Kit (Industrial) 2.0, https://kenney.nl/assets/city-kit-industrial. 
 | assets/industry/water-tower.glb | Kenney | water-tower | Kenney | same | CC0 1.0 | 1k tris | pump-house site |
 | assets/industry/shipping-container-a.glb, -b.glb | Kenney | shipping-container-a, -b | Kenney | same | CC0 1.0 | 0.4k tris | yard dressing |
 | assets/industry/Textures/colormap.png | Kenney | City Kit (Industrial) colormap | Kenney | same | CC0 1.0 | 512x512 | albedo of every model above |
+
+## Fonts (godot/ui/fonts)
+| File | Font | Licence | Licence text |
+|---|---|---|---|
+| BigShouldersDisplay.ttf | Big Shoulders Display | SIL Open Font License 1.1 | OFL-BigShoulders.txt |
+| IBMPlexSans.ttf, IBMPlexMono-Medium.ttf | IBM Plex Sans, IBM Plex Mono | SIL Open Font License 1.1 | OFL-IBMPlex.txt |
+
+## Own art
+godot/splash.png (the boot splash) and the icons are made for GRID. Nothing else in the game is third-party.
