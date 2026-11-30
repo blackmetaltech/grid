@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concepts · GRID wiki</title>
+<meta name="description" content="52 idea cards, by chapter, with their steps.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="wiki.css">
+</head>
+<body class="wiki">
+<header class="nav"><a class="logo" href="../">GRID</a><nav aria-label="Primary"><a href="./">Wiki</a><a href="how.html">How a job goes</a><a href="controls.html">Controls</a><a href="concepts.html">Concepts</a><a href="career.html">Career</a><a href="../#download" class="btn mini">Download</a></nav></header>
+<main class="wrap">
+<p class="crumbs"><a href="./">Wiki</a> · Concepts</p>
+<h1>Concepts</h1>
+<p class="lede">52 short idea cards. A card opens once, before the first job that needs its idea; the basics come first. Each goes one step at a time with a picture, and 10 end in a live demo run by the game's engine. Skip a card with Skip or Esc. You can open any card again from the work order ("The idea first") or from Codex in the pause menu.</p>
+<h2 id="chapter-1">Chapter 1 · The Island</h2>
+<article class="level card concept" id="cascade">
+<h3>One trip, then the next</h3>
+<p class="meta">Opens before Prologue.</p>
+<ol><li>Every line has a rating: the most it can carry. Carry more and the wire heats up, and a relay, which watches the current, starts a timer.</li><li>When the timer runs out, a breaker opens the line. The town still wants its power, so it moves onto the lines left in service.</li><li>If those lines were already near their rating, they overload too. One trip can pull down the next, and the next.</li><li>So grids are planned so that losing any one part leaves everything else inside its rating.</li></ol>
+</article>
+<article class="level card concept" id="current">
+<h3>Current flows round a loop <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-01.</p>
+<ol><li>Wires are full of tiny charges. Push them and they all move along together. That flow is the current, written I, measured in amps.</li><li>Current flows only round a closed loop: out from the battery, through the lamp and back. None of it is used up on the way.</li><li>Open a switch and the loop is broken. The charge stops everywhere at once, and the lamp goes dark.</li></ol>
+</article>
+<article class="level card concept" id="voltage">
+<h3>Voltage is the push <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-01.</p>
+<ol><li>Charge needs a push to move. That push is the voltage, written V and measured in volts. Picture water between two tanks.</li><li>The bigger the height difference, the harder the water is pushed through the pipe. A battery keeps one side high, like a pump.</li><li>The picture has a limit. Water drains away until the tanks are level, but charge is never used up: the lamp spends the push.</li></ol>
+</article>
+<article class="level card concept" id="resistance">
+<h3>Resistance slows the flow <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-01.</p>
+<ol><li>Anything that makes it hard for charge to move is resistance, written R and measured in ohms. Every wire has a little.</li><li>A long wire resists more than a short one. A thin wire resists more than a thick one, as a narrow pipe holds back water.</li><li>Pushing charge through resistance warms the wire. That heat is energy taken from the push, so less is left for the lamp.</li></ol>
+</article>
+<article class="level card concept" id="power">
+<h3>Power is push times flow <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-01.</p>
+<ol><li>How bright a lamp burns depends on two things: how hard the charge is pushed, and how much of it flows each second.</li><li>Power is how fast energy is delivered, written P, in watts. A kilowatt, kW, is a thousand watts; a megawatt, MW, a million.</li><li>Double the push or double the flow and the power doubles. So power is voltage times current: P = V × I.</li></ol>
+</article>
+<article class="level card concept" id="voltage_shared">
+<h3>The cable takes its share</h3>
+<p class="meta">Opens before WO-01.</p>
+<ol><li>The hut pushes current out along one core of the cable, through the lamps, and back along the other core. It is one loop.</li><li>Every part of the loop takes a share of the push. The cable takes a little, and the lamps get what is left.</li><li>Lamps left with too little push glow dim. That is a brownout. What counts is the voltage at the homes, not at the hut.</li><li>The cable's share is its current times its resistance: V = I × R. More current or more resistance means dimmer homes.</li></ol>
+</article>
+<article class="level card concept" id="cable_resistance">
+<h3>Long and thin resists more <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-01. Last step: a cable you can lengthen and thin.</p>
+<ol><li>A cable resists the current a little for every metre it runs. The current runs it twice: out on one core and back on the other.</li><li>Twice the length gives twice the resistance. Twice the copper's cross-section, its area, gives half the resistance.</li><li>Fat copper costs more per metre. Now try it: move the length and the thickness, and watch the voltage at the lamp and the heat lost.</li></ol>
+</article>
+<article class="level card concept" id="currents_add">
+<h3>Currents add at a junction</h3>
+<p class="meta">Opens before WO-02.</p>
+<ol><li>At a junction the current coming in equals the current going out, split between the branches. None is lost or made.</li><li>So the shared trunk of a feeder carries the current of every home behind it. Each branch carries only its own hamlet's current.</li><li>A far home sees two voltage drops in a row, the trunk's and its branch's. A voltage drop is the share of the push a stretch of cable takes.</li></ol>
+</article>
+<article class="level card concept" id="heat_in_cable">
+<h3>Current squared makes heat</h3>
+<p class="meta">Opens before WO-03.</p>
+<ol><li>Current pushed through resistance warms the cable. That heat is power the far end never receives.</li><li>Double the current and the heat is four times as much. Triple it and the heat is nine times as much.</li><li>The current counts twice. The cable's share of the push is I × R, and power is push times flow, so the heat is I² × R.</li></ol>
+</article>
+<article class="level card concept" id="same_power_less_current">
+<h3>Same power, less current <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-03. Last step: the same power at four voltages.</p>
+<ol><li>The same power can travel as a small push with a big flow, or a big push with a small flow. Power is push times flow.</li><li>A converter raises the voltage onto the line, and a partner lowers it again for the load. Each wastes a little.</li><li>Raise the voltage and the current falls by the same factor, so the cable's heat falls by that factor squared.</li><li>Now try it: pick the voltage on the line and watch the current in the cable and the heat lost on the way.</li></ol>
+</article>
+<h2 id="chapter-2">Chapter 2 · Alternating Current, the Mainland</h2>
+<article class="level card concept" id="ac">
+<h3>Alternating current, AC <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-04.</p>
+<ol><li>A battery always pushes the same way, so the current goes one way round the loop. That is direct current, DC.</li><li>A spinning generator pushes one way, then the other, over and over. The charge just rocks back and forth: alternating current, AC.</li><li>One full swing out and back is a cycle. The number of cycles each second is the frequency, written f, in hertz.</li></ol>
+</article>
+<article class="level card concept" id="alternator">
+<h3>How an alternator makes AC <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-04. Last step: an alternator: speed and poles.</p>
+<ol><li>A magnet spins past a coil. Each time a north and a south pole sweep by, the coil's voltage swings up and down once: one cycle.</li><li>More poles or a faster shaft give more cycles a second. The peak grows with the turns, the magnet's strength and how fast poles sweep past.</li><li>Meters show the rms value: the steady voltage that would warm a lamp just as much. The peak is higher by the square root of two.</li><li>Now try it: pick the shaft speed and the number of poles, and watch the frequency, the peak and the rms.</li></ol>
+</article>
+<article class="level card concept" id="transformer">
+<h3>A transformer trades V for I</h3>
+<p class="meta">Opens before WO-05.</p>
+<ol><li>Two coils share one iron core. Changing current in the first coil makes a changing magnetic field, and that pushes a voltage in the second.</li><li>The voltage ratio is the turns ratio: more turns on the output side give a higher voltage there. A kilovolt, kV, is a thousand volts.</li><li>Power in is about power out. So when the voltage goes up, the current goes down by the same ratio, and the line's heat by that ratio squared.</li><li>Only a changing field drives the second coil, so it works on AC, not DC. It is rated in kVA: the volts times amps it can carry.</li></ol>
+</article>
+<article class="level card concept" id="per_unit">
+<h3>Volts as a share of nominal</h3>
+<p class="meta">Opens before WO-05.</p>
+<ol><li>A bus is a point where lines and machines meet. Each bus is built for its own voltage, called its nominal, and the levels differ hugely.</li><li>Per unit, pu, writes a voltage as a share of its nominal. One pu is exactly nominal on any level, whatever the kV.</li><li>So one band, from a little under one pu to a little over, judges every bus at once. Below it lamps dim; above it things wear out.</li></ol>
+</article>
+<article class="level card concept" id="sag_clearance">
+<h3>Wires sag, and sag more hot</h3>
+<p class="meta">Opens before WO-05.</p>
+<ol><li>A wire strung between two supports hangs in a curve. How far its lowest point drops is the sag.</li><li>Sag grows with the square of the span: half the span gives about a quarter of the sag. Pulling the wire tighter also reduces it.</li><li>Current heats the wire, the metal stretches and it hangs lower. The worst hour is the hottest, most loaded one.</li><li>Below the lowest point there must be a safe gap to the ground, a road or a river. That gap is the clearance.</li></ol>
+</article>
+<article class="level card concept" id="creepage">
+<h3>Salt makes a path for current</h3>
+<p class="meta">Opens before WO-29.</p>
+<ol><li>An insulator holds a live wire off its support, which is earthed: joined to the ground. Current could leak along its surface.</li><li>Dry and clean, it blocks current. Sea salt and fog lay a wet film that conducts, and it can flash over: a spark races along it and the line trips.</li><li>The defence is a longer surface path, called creepage. Dirtier air, such as beside the sea, needs more creepage per kV.</li><li>A string of discs hangs the wire below the arm. A longer string gives more creepage but lowers the wire, eating into its clearance.</li></ol>
+</article>
+<article class="level card concept" id="capacitor">
+<h3>A capacitor stores charge <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-30.</p>
+<ol><li>Two metal plates close together, with insulation between them, make a capacitor. Charge cannot cross the gap.</li><li>Push one way and charge piles up on one plate and leaves the other. Current flows only while the plates fill.</li><li>On AC the push reverses every half cycle, so the plates fill one way, then the other. Current keeps flowing in and out.</li></ol>
+</article>
+<article class="level card concept" id="cable_charging">
+<h3>A cable is a long capacitor</h3>
+<p class="meta">Opens before WO-30.</p>
+<ol><li>In a cable the live core sits close to the earthed metal sleeve, the screen, all the way along. Together they make a capacitor as long as the cable.</li><li>On AC that capacitor fills and empties every cycle, so current flows in the cable even with nothing switched on at the far end.</li><li>The charging current grows with the length and with the voltage. It warms the cable and uses up part of its rating.</li><li>An overhead line does the same far more weakly: its wires are metres apart in air. A cable also costs much more per kilometre.</li></ol>
+</article>
+<article class="level card concept" id="energy_vs_power">
+<h3>Power is rate, energy is store</h3>
+<p class="meta">Opens before WO-30.</p>
+<ol><li>Power, in kW, is how fast energy flows right now. Energy, in kWh (kilowatt-hours), is how much is stored: power kept up for a time.</li><li>A battery has two limits. Its inverter, which turns the cells' DC into AC, caps the power at once; its cells cap the total energy.</li><li>Cells are kept away from completely empty and completely full, so only a middle window is usable, and a little is lost on the way.</li><li>To ride out the loss of a supply, check both: enough kW for the peak, and enough kWh for every hour until help returns.</li></ol>
+</article>
+<h2 id="chapter-3">Chapter 3 · Phasors and Power Factor</h2>
+<article class="level card concept" id="phasor">
+<h3>Out of step: the phase angle <span class="look classic">The basics</span> <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-07. Last step: a phasor you can turn.</p>
+<ol><li>On AC the voltage and the current both swing. In a lamp they peak at the same moment: they are in phase.</li><li>In a motor the current peaks a little after the voltage: it lags. The delay is an angle, where a whole cycle is a full turn.</li><li>Draw each swing as an arrow that turns once a cycle: a phasor. The angle between the voltage and current arrows is the phase angle.</li><li>Now try it: change the angle between current and voltage, and watch the line current needed for the same useful power.</li></ol>
+</article>
+<article class="level card concept" id="reactive_power">
+<h3>Current that does no work <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-07. Last step: a capacitor bank in steps.</p>
+<ol><li>A motor needs a magnetic field. The energy that builds it flows in and back out each cycle, so it does no useful work.</li><li>That part is reactive power, Q, in var; the useful part is P, active power. They meet at a right angle; the long side, S, is what the line carries.</li><li>Power factor is P divided by S: low means much current for little use. A capacitor beside the motor can supply its Q there.</li><li>Now try it: add capacitor steps beside the motor and watch the line current and the power factor.</li></ol>
+</article>
+<article class="level card concept" id="reactance">
+<h3>Reactance: coils and capacitors <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-08.</p>
+<ol><li>On AC a coil fights every change of current, and a capacitor fills and empties. Both hold the current back without heating.</li><li>That holding back is reactance, written X. A coil's grows with frequency; a capacitor's falls as the frequency rises.</li><li>Resistance and reactance together are the impedance, written Z: everything that limits an AC current.</li><li>At one frequency a coil's and a capacitor's reactance are equal and cancel: the pair rings. That frequency is their tuning.</li></ol>
+</article>
+<article class="level card concept" id="harmonic_resonance">
+<h3>When a bank rings like a bell</h3>
+<p class="meta">Opens before WO-08.</p>
+<ol><li>Drives draw current in chopped pulses. A chopped wave is the clean wave plus smaller waves at whole multiples of its frequency: harmonics.</li><li>THD, total harmonic distortion, measures how much of the voltage those extra waves make up. Lower is cleaner.</li><li>A capacitor bank and the supply's reactance make a tuned pair. If a harmonic lands on its tuning, that current swells into the bank.</li><li>A small coil in series with the bank detunes it, moving the tuning below the harmonics the drives make.</li></ol>
+</article>
+<article class="level card concept" id="fault">
+<h3>A short circuit, or fault <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-09.</p>
+<ol><li>Normally the current must pass through the load, which limits it. A fault is a path that skips the load: a branch, a bird, a cracked insulator.</li><li>With only the wires' own impedance left in the way, the current becomes huge, many times the normal load current.</li><li>A breaker must open the circuit fast, before the heat and the forces wreck the wires. It must be able to break that much current.</li></ol>
+</article>
+<article class="level card concept" id="series_capacitor">
+<h3>Cancel reactance, raise faults</h3>
+<p class="meta">Opens before WO-09.</p>
+<ol><li>A long AC line has reactance X as well as resistance R. With a motor load, its reactance makes most of the voltage drop.</li><li>A capacitor in series, series compensation, has the opposite reactance. It cancels part of the line's X, so the far end sags less.</li><li>A fault current is limited only by the impedance between the source and the fault. Cancel reactance and that current grows.</li><li>The breaker has to break whatever fault current is left. Cancel too much and it cannot.</li></ol>
+</article>
+<h2 id="chapter-4">Chapter 4 · Three-Phase and Machines</h2>
+<article class="level card concept" id="three_phases">
+<h3>Three waves, a third apart <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-10.</p>
+<ol><li>A big generator has three sets of coils round its rotor, so it makes three AC voltages instead of one. Each is called a phase.</li><li>The three waves are a third of a cycle apart: each peaks in turn, like three runners spaced evenly round a track.</li><li>Balanced, the three currents add to zero at every moment, so they need no return wire. Three wires carry all three phases.</li></ol>
+</article>
+<article class="level card concept" id="three_phase">
+<h3>Three phases share a neutral</h3>
+<p class="meta">Opens before WO-10.</p>
+<ol><li>On a street, each house hangs on one phase, and all of them share a fourth wire, the neutral, to carry current back.</li><li>The neutral carries what is left when the three currents are added as arrows at their angles, not as plain numbers.</li><li>Equal currents a third of a turn apart cancel to nothing. Any imbalance is left over and flows in the neutral.</li><li>A large neutral current shifts the shared centre point: some houses see too little voltage while others see too much.</li></ol>
+</article>
+<article class="level card concept" id="star_delta">
+<h3>Star or delta: what each sees</h3>
+<p class="meta">Opens before WO-11.</p>
+<ol><li>Three lines carry the three phases. The voltage between two lines is the line voltage; the voltage across one load is its phase voltage.</li><li>In star each load runs from one line to a shared centre. Its phase voltage is the line voltage divided by the square root of three.</li><li>In delta each load sits between two lines, so its phase voltage is the full line voltage.</li><li>A capacitor's Q grows with its voltage squared, so the same capacitor gives three times the Q in delta. It must be rated for that voltage.</li></ol>
+</article>
+<article class="level card concept" id="motor_start">
+<h3>A motor start dips the voltage</h3>
+<p class="meta">Opens before WO-11.</p>
+<ol><li>Switched straight on, direct on line, a motor at rest draws several times its running current: no spin yet holds it back.</li><li>That large current flows through the supply's own impedance, so the voltage dips for the motor and every neighbour on the bus.</li><li>Lower the voltage on the windings while the motor starts and its starting current falls with it, so the dip shrinks.</li></ol>
+</article>
+<article class="level card concept" id="power_angle">
+<h3>Power rides on an angle</h3>
+<p class="meta">Opens before WO-12.</p>
+<ol><li>A generator's rotor runs a little ahead of the grid. The angle between them is the power angle, δ (not delta wiring). It pushes power down the line.</li><li>Power rises with the angle up to a quarter turn, then falls. Its top depends on the grid's V and the machine's inner voltage E, set by its field.</li><li>Lose a circuit and the line's reactance X rises, so the whole curve drops. The rotor swings to a new angle, overshooting it first.</li><li>Swing past the point the curve can hold and the machine slips out of step. The top is E × V ÷ X: more E or less X lifts it.</li></ol>
+</article>
+<article class="level card concept" id="excitation_q">
+<h3>The field sets reactive power</h3>
+<p class="meta">Opens before WO-13.</p>
+<ol><li>Inside the generator the field makes the inner voltage E. The terminal voltage V differs from it by a drop across the machine's reactance.</li><li>Drawn as arrows, E is V plus that reactance drop, which stands at right angles to the current.</li><li>Raise the field current, the excitation, and E grows: reactive power goes out. Lower it and the machine soaks reactive power up.</li><li>The turbine sets active power; the field sets reactive power. A smaller E for the same power means a bigger angle and less margin.</li></ol>
+</article>
+<h2 id="chapter-5">Chapter 5 · Load Flow and Voltage</h2>
+<article class="level card concept" id="tap_changer">
+<h3>Taps nudge the ratio <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-14. Last step: a tap changer.</p>
+<ol><li>A tap changer moves a transformer's turns ratio in small steps, raising or lowering the voltage on its far side.</li><li>An automatic one steps when its bus stays out of band past a delay. Two in a row can chase each other back and forth: hunting.</li><li>A fixed tap shifts the quiet night and the busy peak by the same amount. If the swing is wider than the band, no tap holds both.</li><li>Now try it: step the tap and watch the far-end voltage at night and at the peak move together.</li></ol>
+</article>
+<article class="level card concept" id="ferranti">
+<h3>Long lines lift their far end</h3>
+<p class="meta">Opens before WO-15.</p>
+<ol><li>A long high-voltage line is also a long capacitor. Its charging current flows even with no load, as in a cable but spread thinner.</li><li>Lightly loaded, that current through the line's own reactance raises the voltage along the way. The far end can sit above the sending end.</li><li>Heavily loaded, the line soaks up reactive power and the far end sags. At one load in between, the two balance.</li><li>A shunt reactor, a big coil to earth, soaks up charging current when the line is quiet. A switched one can come out at heavy load.</li></ol>
+</article>
+<article class="level card concept" id="loop_flow">
+<h3>Power takes every path</h3>
+<p class="meta">Opens before WO-16.</p>
+<ol><li>Between two points joined by two paths, power does not pick one. It splits between them.</li><li>The split goes by impedance: the path with less impedance takes the larger share, whatever the planner intended.</li><li>Add a short, low-impedance line and it can draw far more than its rating while the long way round sits half empty.</li><li>To change the split you have to change the paths, or change where the power is made.</li></ol>
+</article>
+<article class="level card concept" id="n_minus_one">
+<h3>Plan for the loss of one</h3>
+<p class="meta">Opens before WO-16.</p>
+<ol><li>Any line, transformer or generator can fail without warning: a storm, a fault, an anchor on a cable.</li><li>N minus one means the grid with any single part out. After that loss, everything left must stay inside its rating and band.</li><li>So a design is checked many times: as built, and with each part removed in turn. The worst of those cases decides.</li></ol>
+</article>
+<article class="level card concept" id="pv_nose">
+<h3>The nose of the curve</h3>
+<p class="meta">Opens before WO-17.</p>
+<ol><li>Feed a growing load down a long line and the voltage at the load falls, slowly at first, then faster and faster.</li><li>Past a certain load, the nose, no voltage can deliver the power asked for. The voltage collapses instead of sagging.</li><li>Losing a circuit pulls the nose closer. Reactive support at the load pushes it further out.</li><li>A capacitor's support falls with voltage squared, so it is weakest when needed most. A STATCOM, an inverter making Q, holds its current.</li></ol>
+</article>
+<article class="level card concept" id="load_flow">
+<h3>Solving a grid: guess and check</h3>
+<p class="meta">Opens before WO-18.</p>
+<ol><li>Each bus has four quantities: voltage, angle, active and reactive power. At every bus two are known and two must be found.</li><li>The power between two buses depends on the voltages at both ends, so every bus depends on every other.</li><li>So a load flow solver guesses all the voltages, works out each bus from its neighbours, updates, and repeats until nothing changes.</li></ol>
+</article>
+<article class="level card concept" id="q_limit">
+<h3>A generator's voltage has limits</h3>
+<p class="meta">Opens before WO-18.</p>
+<ol><li>A generator can hold its bus at a set voltage by giving or taking reactive power as the load changes.</li><li>Its reactive power has a ceiling. At the ceiling it can no longer hold the voltage, and the bus sags like any load bus.</li><li>So when the load grows, watch the generator's reactive power as well as its voltage.</li></ol>
+</article>
+<h2 id="chapter-6">Chapter 6 · Frequency and Renewables</h2>
+<article class="level card concept" id="frequency_balance">
+<h3>Frequency shows the balance <span class="look classic">The basics</span></h3>
+<p class="meta">Opens before WO-19.</p>
+<ol><li>Every big generator on the grid spins in step with the others, so they all share one frequency.</li><li>When demand is more than supply, the machines give up some of their speed and slow down together: the frequency falls.</li><li>When supply is more than demand, they speed up and the frequency rises. Frequency is the grid's balance gauge.</li></ol>
+</article>
+<article class="level card concept" id="inertia_rocof">
+<h3>Spinning mass slows the fall <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-19. Last step: inertia and the frequency dip.</p>
+<ol><li>A spinning rotor stores energy and resists any change of speed. That inertia is written H, in seconds: how long the store could run it at full power.</li><li>When a unit trips, the others cover the gap from that stored energy at first and slow down together: the frequency falls.</li><li>The more mass spinning, the slower the fall: a lower rate of change of frequency, RoCoF. Fall too far and blocks of load are cut.</li><li>Now try it: change how much mass is spinning and watch the frequency dip and its lowest point.</li></ol>
+</article>
+<article class="level card concept" id="droop_reserve">
+<h3>Governors share the gap</h3>
+<p class="meta">Opens before WO-19.</p>
+<ol><li>Within seconds each running unit's governor, its speed control, opens the valves in proportion to how far the frequency fell: droop.</li><li>A unit can only add what it has spare. Headroom spread over many running units, spinning reserve, answers faster than one unit's.</li><li>Each unit's share of a step follows its size divided by its droop. A smaller droop takes a bigger share.</li><li>Batteries can answer within a fraction of a second, before any governor moves: fast frequency response.</li></ol>
+</article>
+<article class="level card concept" id="duck_curve">
+<h3>The sun leaves fast</h3>
+<p class="meta">Opens before WO-20.</p>
+<ol><li>Net load is demand minus the sun. Over a day it dips deep at noon and climbs steeply at dusk.</li><li>Coal units cannot run below their minimum stable load, so at noon spare sun has to be thrown away: curtailment.</li><li>At dusk the climb can be faster than slow units can ramp. Whatever they cannot follow shows up as a frequency excursion.</li><li>Quick-starting units, stores filled at noon and loads moved into sunny hours all reshape the curve.</li></ol>
+</article>
+<article class="level card concept" id="inverters_inertia">
+<h3>Inverters do not spin</h3>
+<p class="meta">Opens before WO-21.</p>
+<ol><li>Solar panels and batteries connect through inverters. Unless set up to, they add no spinning mass to slow a frequency fall.</li><li>With few machines spinning, the same trip makes the frequency fall much faster than on a grid full of turbines.</li><li>Older inverters disconnect when the frequency falls too fast. Each one that drops off turns a small loss into a bigger one.</li><li>Spinning mass can return without burning fuel: a synchronous condenser spins on the grid and makes no power.</li></ol>
+</article>
+<h2 id="chapter-7">Chapter 7 · Protection and Markets</h2>
+<article class="level card concept" id="fault_level">
+<h3>Every source feeds a fault <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-23. Last step: source impedance and fault current.</p>
+<ol><li>At a fault the current is limited only by the impedance between the sources and the fault. Less impedance, more current.</li><li>Every source adds its own share. A new generator nearby raises the fault current, the fault level, at every breaker on that bus.</li><li>A breaker has a breaking capacity. A fault above it cannot be broken, and backup protection then cuts off much more.</li><li>Now try it: change the impedance and watch the fault current, V ÷ Z, where V is one phase: the line voltage over the square root of three.</li></ol>
+</article>
+<article class="level card concept" id="grading">
+<h3>Nearest relay trips first <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-24. Last step: two relays and their margin.</p>
+<ol><li>A relay watches the current and tells its breaker to open. It waits longer for a small overcurrent and acts fast for a big one.</li><li>Every relay above a fault sees its current. Only the nearest should trip, so only that part of the feeder goes dark.</li><li>So each relay further up waits a set margin longer than the one below, at the fault current they share. None may trip on load.</li><li>Now try it: slide the fault current and watch both relays' times and the margin between them.</li></ol>
+</article>
+<article class="level card concept" id="critical_clearing">
+<h3>Clear the fault in time</h3>
+<p class="meta">Opens before WO-25.</p>
+<ol><li>During a nearby fault the generator can hardly send power out, but the turbine keeps pushing. The rotor speeds up and its angle grows.</li><li>When the fault clears, the line takes power again and the rotor brakes. It must stop before the point where braking runs out.</li><li>The energy gained during the fault must be matched by braking after it: the equal-area rule. A longer fault needs more braking.</li><li>The longest fault the machine survives is the critical clearing time. Relay time plus breaker time must beat it.</li></ol>
+</article>
+<article class="level card concept" id="merit_order">
+<h3>Cheapest first, until a limit <span class="look new">Live demo</span></h3>
+<p class="meta">Opens before WO-26. Last step: the merit-order stack.</p>
+<ol><li>Stack the plants by the cost of one more MWh. Run the cheapest first and add dearer ones as demand rises: the merit order.</li><li>The last plant needed sets the price. Sharing load so every running plant has the same extra cost, called lambda, is cheapest.</li><li>A corridor between areas has a limit. If cheap power cannot all cross it, dearer plant runs on the far side and the price splits.</li><li>Now try it: slide the demand and watch which plants run and which one sets the price.</li></ol>
+</article>
+<h2 id="chapter-8">Chapter 8 · Distribution</h2>
+<article class="level card concept" id="drop_adds_up">
+<h3>Drops add up down a feeder</h3>
+<p class="meta">Opens before WO-31.</p>
+<ol><li>Along a feeder each section drops the voltage a little. The drops add up toward the far end.</li><li>Customers near the source see little drop. The last ones see the sum of every section between them and the source.</li><li>A tap shifts everyone up or down by the same amount, at peak and at night alike. It moves the spread; it does not shrink it.</li><li>Each section drops about R × P plus X × Q, all over V. So compare the gap between peak and night at the far end with the band.</li></ol>
+</article>
+<article class="level card concept" id="reliability_indices">
+<h3>How often, and how long</h3>
+<p class="meta">Opens before WO-32.</p>
+<ol><li>A fault on an overhead line darkens every customer below the nearest fuse or switch upstream of it, until it is repaired or switched round.</li><li>SAIFI is how many interruptions the average customer has in a year. SAIDI is how many minutes they spend in the dark.</li><li>Switches and fuses shrink how many customers each fault reaches. A tie lets the healthy part be fed from the next feeder.</li><li>Very short interruptions are not counted. A switch worked remotely can restore that quickly; a crew driving out cannot.</li></ol>
+</article>
+<article class="level card concept" id="fuse_saving">
+<h3>Let temporary faults pass</h3>
+<p class="meta">Opens before WO-33.</p>
+<ol><li>Most overhead faults pass: a branch or a bird touches the line and is gone. Switch off briefly and the fault clears.</li><li>A recloser is a breaker that trips, waits and closes again. Its fast curve opens before the fuse on a side branch, a spur, can melt.</li><li>If the fault is still there, its slow curve waits so the spur's own fuse clears it, and only that spur goes dark.</li><li>Both must hold over the spur's whole range of fault current, from the tap to the far end of the spur.</li></ol>
+</article>
+<article class="level card concept" id="firm_capacity">
+<h3>Firm capacity and hot spots</h3>
+<p class="meta">Opens before WO-34.</p>
+<ol><li>Firm capacity is what a substation can still carry after its largest unit trips: the total minus that one unit.</li><li>If the peak is above firm capacity, a trip leaves the survivor overloaded until load is moved away or shed.</li><li>A transformer can carry an overload for a while. Its winding hot spot climbs, and above a limit its own protection trips it.</li><li>Paper insulation ages faster as it heats: every few degrees more doubles the rate. One hot evening can use days of its life.</li></ol>
+</article>
+<article class="level card concept" id="voltage_rise">
+<h3>Rooftop sun lifts the voltage</h3>
+<p class="meta">Opens before WO-35.</p>
+<ol><li>At noon on a quiet feeder, rooftop solar can make more than the street uses. The extra flows back toward the substation.</li><li>Power flowing back raises the voltage toward the roofs, the mirror image of the evening sag.</li><li>The same wire must keep everyone in band at both: high at noon, low at the evening peak. The most solar that fits is the hosting capacity.</li><li>Anything that lowers the noon rise without deepening the evening sag lets more sun fit.</li></ol>
+</article>
+<nav class="pager" aria-label="Pages"><a class="prev" href="controls.html"><small>Previous</small>Controls</a><a class="next" href="chapter-0.html"><small>Next</small>Prologue</a></nav>
+</main>
+<footer class="foot wrap"><p>Generated from the game's own text and data by <code>scripts/wiki.ts</code>. Places, people and companies are fictional; the physics is not. <a href="https://github.com/blackmetaltech/grid">Source</a></p></footer>
+</body>
+</html>

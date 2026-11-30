@@ -82,25 +82,25 @@ const shot = (file: string, look: Look, alt: string, shared = false): Shot => ({
 /** Chapter number → title (the job board's headings), what it teaches, and its screenshots. Screenshots are captures of the released builds from docs/readme and docs/look2. */
 export const CHAPTERS: { n: number; title: string; teach: string; shots: Shot[] }[] = [
   { n: 0, title: 'Prologue', teach: 'One breaker closes and a cascading failure puts the lights out. You watch how one trip loads the next line until it trips too.',
-    shots: [shot('workorder.jpg', 'classic', 'The paper work order every classic-look job opens with (here The River Line, from an older build). The prologue has no capture of its own on this wiki yet.', true)] },
+    shots: [shot('look-prologue.jpg', 'new', 'The prologue opens at night behind a coal plant: two cooling towers and a chimney with red lights, and the line that runs along the river to the city', true)] },
   { n: 1, title: 'Chapter 1 · The Island', teach: 'Ohm\'s law and cable resistance. You power a hamlet from a battery hut and learn what distance costs in volts, then in watts.',
-    shots: [shot('l01.jpg', 'new', 'WO-01 First Light at night: the hut, the first cable and the hamlet\'s windows lit by the voltage they get'), shot('title.jpg', 'new', 'The title: the island bay at dusk, the lighthouse lit and the hamlet waiting for power')] },
+    shots: [shot('hero-island.jpg', 'new', 'WO-01 First Light: the hamlet is lit after the first cable, with the battery hut on the beach and the lighthouse on the point', true), shot('title-dusk.jpg', 'new', 'The title: the island at dusk, the lighthouse lit and the hamlet waiting for power', true)] },
   { n: 2, title: 'Chapter 2 · Alternating Current, the Mainland', teach: 'AC lines on the Mainland: sag and clearance, pole spans, transformers at each end, salt on the insulators and a sea cable home.',
-    shots: [shot('l05.jpg', 'new', 'WO-05 The River Line in 3D: survey a route over the river and ridge, then string it. Farms, a bridge and the yard at each end')] },
+    shots: [shot('look-townline.jpg', 'new', 'WO-06 The Town Line: a powerhouse in the valley and a 15 km line that glows with the power it wastes', true)] },
   { n: 3, title: 'Chapter 3 · Phasors and Power Factor', teach: 'A mill full of motors: reactive power, power factor, capacitor banks and the harmonics they can ring with.',
-    shots: [shot('mill.jpg', 'new', 'The mill town in the evening: sheds, chimneys and a rail siding, with the harmonic card beside the map')] },
+    shots: [shot('look-mill.jpg', 'new', 'The mill in the evening: sheds with lit windows, two chimneys, tanks and a rail siding', true)] },
   { n: 4, title: 'Chapter 4 · Three-Phase and Machines', teach: 'Unbalance, star and delta, the generator\'s phasor triangle and the power-angle curve.',
-    shots: [shot('phasors.jpg', 'classic', 'WO-13 Exam Bridge: generator phasors drawn from your answer', true)] },
+    shots: [shot('look-street.jpg', 'new', 'WO-10 Balance the Phases: a street at dusk, with the neutral wire glowing with its current and the planning card at the bottom', true)] },
   { n: 5, title: 'Chapter 5 · Load Flow and Voltage', teach: 'Per unit, the long line, loop flow and the nose of the P-V curve.',
-    shots: [shot('nose.jpg', 'classic', 'WO-17 Nose of the Curve: the margin before voltage collapses', true)] },
+    shots: [shot('look-province-day.jpg', 'new', 'WO-17: a town and its substation by day, among fields and roads', true), shot('look-province-night.jpg', 'new', 'WO-16: the province at night, with its lit towns and the lines between them', true)] },
   { n: 6, title: 'Chapter 6 · Frequency and Renewables', teach: 'Fifty hertz, governors and droop, inertia, and the duck curve at dusk when the sun goes down.',
-    shots: [shot('duck.jpg', 'classic', 'WO-20 Sun Goes Down: the shift report after the ramp', true)] },
+    shots: [shot('look-steam-report.jpg', 'new', 'WO-19 Fifty Hertz: the incident report after a unit trip. Steam rises from the tripped unit and the frequency dial shows the dip', true)] },
   { n: 7, title: 'Chapter 7 · Protection and Markets', teach: 'Fault level, inverse-time relays and how they grade, clearing time, and the merit order of a market.',
-    shots: [shot('relays.jpg', 'classic', 'WO-24 Coordination: four relay curves and their grading margins', true)] },
+    shots: [shot('look-breaker-report.jpg', 'new', 'WO-23 Fault Level: the incident report. Smoke rises at the breaker that failed to open and the estate is dark', true), shot('look-substation.jpg', 'new', 'WO-23: the 33 kV substation and the estate it feeds, at night', true)] },
   { n: 8, title: 'Chapter 8 · Distribution', teach: 'A junior engineer\'s feeder work: voltage drop down 16 km, SAIFI and SAIDI, recloser and fuse coordination, N-1 at a primary and rooftop solar.',
-    shots: [shot('tcc.jpg', 'classic', 'WO-33 Fuse Saving: recloser and fuse curves on a time-current chart', true)] },
+    shots: [shot('look-arc.jpg', 'new', 'WO-34: a substation and the village it feeds at night, with the fault mark at the transformer', true)] },
   { n: 9, title: 'Finale · Keep the Lights On', teach: 'Three days of the whole province: a heatwave, a storm that trips a line, a unit and a transformer, then a holiday of full sun and no factories. You spend one budget and decide during the run.',
-    shots: [shot('finale.jpg', 'new', 'WO-28 opens on the harbour and Saltmarsh Island, where the trouble comes'), shot('street-3d.jpg', 'new', 'A town at street level at dusk in the finale', true)] },
+    shots: [shot('look-finale.jpg', 'new', 'WO-28 The finale at night: the island town, the line across the water and the mainland towns', true)] },
 ];
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -138,7 +138,7 @@ const lookChip = (look: 'new' | 'classic'): string => `<span class="look ${look}
 // ---- pages, in reading order --------------------------------------------------------------------------------------------------
 interface PageRef { file: string; title: string }
 const ORDER = (): PageRef[] => [
-  { file: 'how.html', title: 'How a job goes' }, { file: 'controls.html', title: 'Controls' },
+  { file: 'how.html', title: 'How a job goes' }, { file: 'controls.html', title: 'Controls' }, { file: 'concepts.html', title: 'Concepts' },
   ...CHAPTERS.map((c) => ({ file: `chapter-${c.n}.html`, title: c.title })), { file: 'career.html', title: 'Career: The Utility' },
 ];
 function pager(file: string): string {
@@ -162,7 +162,7 @@ function page(title: string, desc: string, body: string, crumbs: string, file: s
 <link rel="stylesheet" href="wiki.css">
 </head>
 <body class="wiki">
-<header class="nav"><a class="logo" href="../">GRID</a><nav aria-label="Primary"><a href="./">Wiki</a><a href="how.html">How a job goes</a><a href="controls.html">Controls</a><a href="career.html">Career</a><a href="../#download" class="btn mini">Download</a></nav></header>
+<header class="nav"><a class="logo" href="../">GRID</a><nav aria-label="Primary"><a href="./">Wiki</a><a href="how.html">How a job goes</a><a href="controls.html">Controls</a><a href="concepts.html">Concepts</a><a href="career.html">Career</a><a href="../#download" class="btn mini">Download</a></nav></header>
 <main class="wrap">
 <p class="crumbs">${crumbs}</p>
 ${body}
@@ -288,7 +288,7 @@ function careerPage(): string {
   const endings = ENDINGS.map((k) => `<tr><th>${esc(tx(`career.endingName.${k}`))}</th><td>${esc(tx(`career.ending.${k}`))}</td></tr>`).join('');
   const body = `<h1>Career: The Utility</h1>
 <p class="lede">Ten years, one quarter at a time, as the district engineer for two primary substations and nine feeders: about 40,000 customers in Home Counties, 51,000 in Harbour City, 16,000 on High Moor.</p>
-${figure(shot('career-glass.jpg', 'none', 'The Career at the start of year 1: the district, the board of projects and the two reliability numbers, in glass panels over a flat map'))}
+${figure(shot('look-career.jpg', 'none', 'The Career district at the start of year 1: two substations, nine feeders with their loading, and the section you are looking at', true))}
 <figure class="shot"><img src="../assets/shots/career-letter.jpg" alt="A letter on the desk: the hospital asks for a promise" width="1400" height="787" loading="lazy"><figcaption>A letter on the desk: each answer shows what it costs before you press it</figcaption></figure>
 <h2>The two numbers</h2>
 <dl class="terms">
@@ -315,17 +315,17 @@ ${figure(shot('career-glass.jpg', 'none', 'The Career at the start of year 1: th
 // ---- how a job goes, controls ---------------------------------------------------------------------------------------------------
 function howPage(): string {
   const body = `<h1>How a job goes</h1>
-<p class="lede">Every job is the same four steps. The shots below are the finale, which draws in the new look.</p>
+<p class="lede">Every job is the same four steps. The shots below are WO-23, Fault Level.</p>
 <ol class="how">
 <li><b>Read the work order.</b> It opens when you take a job: the place, three people on the radio, the goal in plain words, the pass conditions with their numbers and the three lamps you can earn. The pin on the screen opens it again.</li>
 </ol>
-${figure(shot('look-job.jpg', 'new', '1. The work order for the finale: the goal, the pass conditions with numbers, and "Take the job".', true))}
+${figure(shot('step-order.jpg', 'new', '1. The work order (WO-23): the goal, the pass condition with its number, three lamps to earn, and "Take the job".', true))}
 <ol class="how" start="2"><li><b>Build.</b> Pick parts from the tray and put them on the map. Each part has a price, and the budget tag keeps the running total. A job over its budget is lost.</li></ol>
-${figure(shot('look-build.jpg', 'new', '2. Build. The planning card holds the parts and what the day will bring. The budget is in the corner.', true))}
+${figure(shot('step-build.jpg', 'new', '2. Build. The planning card holds the parts you can pick. The budget is in the corner.', true))}
 <ol class="how" start="3"><li><b>Run the day.</b> The lever runs the 24-hour clock in 15-minute blocks, at 1x, 2x or 4x. Voltage, loading and frequency move on the dials and the map. In the new look the windows of a town light by the voltage it gets, and go dark when it loses supply.</li></ol>
-${figure(shot('look-run.jpg', 'new', '3. Run the day. The dials show frequency and the clock; towns light as power reaches them.', true))}
+${figure(shot('step-run.jpg', 'new', '3. Run. The clock runs and the place shows what happens; here the fault is cleared and smoke rises at the transformer.', true))}
 <ol class="how" start="4"><li><b>Read the report.</b> It explains what happened in your own numbers and what to try next. A won job shows the lamps you earned. A lost day names the first thing that failed, and Retry starts the job again with your design kept.</li></ol>
-${figure(shot('look-report.jpg', 'new', '4. A lost day: the incident report names the first thing that failed and shows the numbers behind it, with the world still visible behind it.', true))}
+${figure(shot('step-report.jpg', 'new', '4. The report: three lamps earned, the cost, and the working behind the result, with the world still visible behind it.', true))}
 <h2>The three lamps</h2>
 <p>Passing the job lights the first lamp. The second and third ask for less spend, and the third often adds a condition of its own. The lamps are on the work order, with their numbers, before you build.</p>
 <h2>Modes</h2>
@@ -336,7 +336,7 @@ ${figure(shot('look-report.jpg', 'new', '4. A lost day: the incident report name
 </ul>
 <p>Cute is a switch in the settings. It adds faces to the drawings; the drawings still follow the numbers.</p>
 <h2>Order of jobs</h2>
-<p>A job opens when you have passed the one before it. "See the finale" on the job board opens the finale at any time. The jobs board marks every job that still draws in the classic look with a "Classic" chip.</p>`;
+<p>A job opens when you have passed the one before it. "See the finale" on the job board opens the finale at any time. Every job is drawn in the 3D look.</p>`;
   return page('How a job goes', 'The four steps of every GRID job: read the work order, build, run the day, read the report.', body, '<a href="./">Wiki</a> / How a job goes', 'how.html');
 }
 
@@ -357,6 +357,7 @@ function controlsPage(): string {
 <tr><td>Take a step back</td><td colspan="2">Backspace takes the last pick back. Esc cancels the pick, or closes an open tag.</td></tr>
 <tr><td>Survey a line (chapter 2)</td><td colspan="2">S starts the survey. Click to drop bends. Enter finishes at the nearest yard, Backspace removes the last bend, Tab walks the yards. A right-click finishes or undoes.</td></tr>
 <tr><td>Operate a part</td><td colspan="2">Click it to open its tag: breakers, tap changers, capacitor steps, unit commitment. X closes the tag.</td></tr>
+<tr><td>Idea cards</td><td colspan="2">Right arrow, Page Down or Enter is Next; Left arrow or Page Up is Back. Up reaches the demo's slider or chips, and the arrows move them. Esc skips the card.</td></tr>
 <tr><td>Build, Inspect, Timeline</td><td colspan="2">B, I and T open those drawers on the jobs that have them (the grid jobs without the parts tray), and close them again.</td></tr>
 </tbody></table></div>
 <h2>Gamepad</h2>
@@ -373,6 +374,7 @@ function controlsPage(): string {
 <tr><td>Take a step back</td><td>B undoes the pick, then steps out of the tray, then closes a tag.</td></tr>
 <tr><td>Run the day</td><td>X pulls the lever. Back cycles the speed (1x, 2x, 4x) from anywhere.</td></tr>
 <tr><td>Open the next tag</td><td>Y.</td></tr>
+<tr><td>Idea cards</td><td>RB is Next and LB is Back. The D-pad and A work the demo. B skips the card.</td></tr>
 <tr><td>Move the camera (3D look)</td><td>The left stick pans. The right stick turns (left and right) and zooms (up and down).</td></tr>
 <tr><td>Type a number</td><td>A on a number box opens an on-screen number pad.</td></tr>
 <tr><td>Menu</td><td>Start.</td></tr>
@@ -382,16 +384,59 @@ function controlsPage(): string {
   return page('Controls', 'GRID controls for mouse, keyboard and gamepad, in the new 3D look and the classic 2D look.', body, '<a href="./">Wiki</a> / Controls', 'controls.html');
 }
 
+// ---- concepts (the idea cards) -------------------------------------------------------------------------------------------------
+export interface PrimerCard { id: string; title: string; chapter: number; found: boolean; demo: string | null; steps: string[]; jobs: string[] }
+/** The idea cards, read from godot/ui/primers/primer_data.gd (the game's own data), in file order. */
+export function primerCards(src = read('godot/ui/primers/primer_data.gd')): PrimerCard[] {
+  const un = (x: string): string => x.replace(/\\"/g, '"').replace(/\\u([0-9a-f]{4})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+  const a = src.indexOf('const PRIMERS := {'), b = src.indexOf('const JOBS := {');
+  if (a < 0 || b < a) throw new Error('primer_data.gd: PRIMERS / JOBS not found');
+  const jobsOf = new Map<string, string[]>();
+  const jobsBlock = /const JOBS := \{([\s\S]*?)\n\}/.exec(src.slice(b))?.[1] ?? '';
+  for (const m of jobsBlock.matchAll(/"([A-Z]\d+)":\s*\[([^\]]*)\]/g)) for (const id of m[2]!.matchAll(/"([a-z_0-9]+)"/g)) jobsOf.set(id[1]!, [...(jobsOf.get(id[1]!) ?? []), m[1]!]);
+  const after = /const AFTER := \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? '';
+  for (const m of after.matchAll(/"([A-Z]\d+)":\s*\[([^\]]*)\]/g)) for (const id of m[2]!.matchAll(/"([a-z_0-9]+)"/g)) jobsOf.set(id[1]!, [...(jobsOf.get(id[1]!) ?? []), m[1]!]);
+  const out: PrimerCard[] = [];
+  const re = /^\t"([a-z_0-9]+)": \{\n\t\t"title": "((?:[^"\\]|\\.)*)", "chapter": "(\d+)"([^\n]*)\n\t\t"steps": \[\n([\s\S]*?)\n\t\t\],/gm;
+  for (const m of src.slice(a, b).matchAll(re)) {
+    const rest = m[4]!;
+    const demo = /"demo": "([a-z_]+)"/.exec(rest)?.[1] ?? null;
+    const steps = [...m[5]!.matchAll(/^\t\t\t"((?:[^"\\]|\\.)*)",?$/gm)].map((x) => un(x[1]!));
+    out.push({ id: m[1]!, title: un(m[2]!), chapter: Number(m[3]), found: /"found": true/.test(rest), demo, steps, jobs: jobsOf.get(m[1]!) ?? [] });
+  }
+  return out;
+}
+const DEMO_WORD: Record<string, string> = { cable: 'a cable you can lengthen and thin', volts: 'the same power at four voltages', alternator: 'an alternator: speed and poles', phasor: 'a phasor you can turn', capbank: 'a capacitor bank in steps', tap: 'a tap changer', inertia: 'inertia and the frequency dip', fault: 'source impedance and fault current', relay: 'two relays and their margin', merit: 'the merit-order stack' };
+function conceptsPage(): string {
+  const cards = primerCards();
+  const byChapter = [...new Set(cards.map((c) => c.chapter))].sort((x, y) => x - y);
+  const demos = cards.filter((c) => c.demo).length;
+  const sections = byChapter.map((n) => {
+    const here = cards.filter((c) => c.chapter === n);
+    const items = here.map((c) => `<article class="level card concept" id="${esc(c.id)}">
+<h3>${esc(c.title)}${c.found ? ' <span class="look classic">The basics</span>' : ''}${c.demo ? ' <span class="look new">Live demo</span>' : ''}</h3>
+<p class="meta">${c.jobs.length ? `Opens before ${c.jobs.map(jobNo).join(', ')}.` : 'Opens from the Codex.'}${c.demo ? ` Last step: ${esc(DEMO_WORD[c.demo] ?? c.demo)}.` : ''}</p>
+<ol>${c.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+</article>`).join('\n');
+    return `<h2 id="chapter-${n}">${esc(CHAPTERS.find((c) => c.n === n)?.title ?? `Chapter ${n}`)}</h2>\n${items}`;
+  }).join('\n');
+  const body = `<h1>Concepts</h1>
+<p class="lede">${cards.length} short idea cards. A card opens once, before the first job that needs its idea; the basics come first. Each goes one step at a time with a picture, and ${demos} end in a live demo run by the game's engine. Skip a card with Skip or Esc. You can open any card again from the work order ("The idea first") or from Codex in the pause menu.</p>
+${sections}`;
+  return page('Concepts', `${cards.length} idea cards, by chapter, with their steps.`, body, '<a href="./">Wiki</a> · Concepts', 'concepts.html');
+}
+
 // ---- the home page ------------------------------------------------------------------------------------------------------------
 /** Not built yet, written plainly. Review with each release: src/wiki.test.ts checks the counts and look lists around it, not this prose. */
 export const PLANNED: string[] = [
-  'The new 3D look on a phone. On a phone, chapters 4 to 8 still draw in the classic 2D look.',
-  'A lighter Career screen: the district is in 3D, the top strip and the project drawer are still dense panels.',
+  'Better art in every job. An art review of all 37 jobs gives 5.0 out of 10 on average. The aim is 7 for every job.',
+  'The new 3D look on a phone. The places have been checked on a desktop window only.',
   'A busier first day in the finale. This is an open item from the 1.18 review.',
 ];
 export const NOT_CHECKED: string[] = [
   'Nobody has listened to the sound. Every cue is made in code and measured, not heard.',
   'The Windows build is made and started on Linux for every release, and has not been played by a person.',
+  'The finale and the Career have not been played by hand in the new look. The idea cards have not been tried with a physical gamepad or on a touch screen.',
   'The two Mainland map jobs (WO-05 and WO-29) were played by hand with a pad, but no line was finished that way: the survey cursor steps too far. No one has played them with a mouse at full speed.',
 ];
 
@@ -432,15 +477,15 @@ function indexPage(): string {
     return `<li><a href="chapter-${c.n}.html"><b>${esc(c.title)}</b></a> ${allNew ? lookChip('new') : noneNew ? lookChip('classic') : '<span class="look new">New look</span> <span class="look classic">Classic look</span>'}<span>${ids.map((id) => esc(titleOf(id))).join(' · ')}</span></li>`;
   }).join('');
   const body = `<h1>GRID wiki</h1>
-<p class="lede">What each chapter teaches, every job with its goal and what failing looks like, the controls, and a guide to the Career.</p>
+<p class="lede">What each chapter teaches, every job with its goal and what failing looks like, the idea cards, the controls, and a guide to the Career.</p>
 ${nowSection()}
 <h2>Start here</h2>
-<ul class="start"><li><a href="how.html"><b>How a job goes</b></a><span>The four steps, with shots.</span></li><li><a href="controls.html"><b>Controls</b></a><span>Mouse, keyboard and gamepad.</span></li></ul>
+<ul class="start"><li><a href="how.html"><b>How a job goes</b></a><span>The four steps, with shots.</span></li><li><a href="controls.html"><b>Controls</b></a><span>Mouse, keyboard and gamepad.</span></li><li><a href="concepts.html"><b>Concepts</b></a><span>The idea cards before each new idea, with their steps.</span></li></ul>
 <h2>The campaign</h2>
 <ul class="chapters">${chapters}</ul>
 <h2>Career</h2>
 <p><a href="career.html">Career: The Utility</a>: districts, projects, the two reliability numbers and the endings.</p>`;
-  return page('GRID wiki', 'Player guide to GRID: what is in the game now, every job with its goal, the controls and the Career mode.', body, 'Wiki', 'index.html');
+  return page('GRID wiki', 'Player guide to GRID: what is in the game now, every job with its goal, the idea cards, the controls and the Career mode.', body, 'Wiki', 'index.html');
 }
 
 /** The home page with its generated story block (between the <!--story--> markers) refreshed. */
@@ -450,7 +495,7 @@ export function homePage(src: string): string {
 
 /** Every wiki page, path relative to site/; with the home page's source, index.html too. */
 export function buildWiki(home?: string): Record<string, string> {
-  const out: Record<string, string> = { 'wiki/index.html': indexPage(), 'wiki/how.html': howPage(), 'wiki/controls.html': controlsPage(), 'wiki/career.html': careerPage() };
+  const out: Record<string, string> = { 'wiki/index.html': indexPage(), 'wiki/how.html': howPage(), 'wiki/controls.html': controlsPage(), 'wiki/career.html': careerPage(), 'wiki/concepts.html': conceptsPage() };
   if (home !== undefined) out['index.html'] = homePage(home);
   for (const c of CHAPTERS) out[`wiki/chapter-${c.n}.html`] = chapterPage(c.n);
   return out;
