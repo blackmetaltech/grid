@@ -253,17 +253,30 @@ static func _look(app: CbApp, won: bool) -> void:
 
 ## Retry keeps the player's design: the job restarts at dusk with the same hut, reels, junction and converters already laid (the work order
 ## stays folded in the pin), so a failed night costs one swap and a breaker pull, not a rebuild. "Start over" (pause menu) still clears it.
+const COVER_STEPS := 12   ## a design of this many steps or more shows the loading card while it is laid again
+const COVER_MS := 300.0   ## ... and so does any Retry once the last one on this machine took longer than this (the world rebuild, not the step count, is what a window waits for)
+static var _last_ms := 0.0
 static func _retry(app: CbApp, lid: String, mode: String) -> void:
 	if lid == "": app.new_game(mode); return
 	var design := design_of(app)
 	var bs = app.b.q("benchStatus"); var bench_job: bool = bs is Dictionary and bool(bs.get("active", false))   # chapter 1's bench (hut, reels, breaker) has its own line; every other job gets the plain one
 	WorkOrder.skip_once = true   # Retry never re-reads the docket (a tester met the briefing again and the step counter back at "Press Run"); the pin still opens it
 	var cq = app.b.q("coach"); var coach_at: int = int(cq.get("index", 0)) if cq is Dictionary and bool(cq.get("active", false)) else 0
+	var covered := (design.size() >= COVER_STEPS or _last_ms > COVER_MS) and DisplayServer.get_name() != "headless"   # a slow Retry shows the loading card, so the build is never watched going back up
+	var t0 := Time.get_ticks_msec()
+	var ov: Control = await GridLoading.cover(app) if covered else null
+	if covered: app.set_meta("cb_input_block_until", Time.get_ticks_msec() + 600000)   # presses queued behind the card are dropped, as in GridLoading.start
+	app.set_meta("cb_replaying", true)   # one flag, set and cleared on the straight line below (no early return between): the replay shows nothing until the end
 	app.start_level(lid, true)
 	var refused := replay(app, design)
 	if coach_at > 0 and refused == 0: app.b.act("coachCarry", [coach_at])   # the coach carries on where the last attempt left it (a partly refused design keeps the full coach)
-	app.game_on_changed()
+	app.remove_meta("cb_replaying")
 	var ch = app.get("chrome")
+	if ch != null and ch.has_method("quiet_coach"): ch.quiet_coach()
+	app._sync_log()   # what the replay logged is not news: no toast and no radio line per step
+	app._on_changed()   # the one refresh: world, chrome, sound, coach
+	_last_ms = float(Time.get_ticks_msec() - t0)
+	if covered: GridLoading.uncover(app, ov)
 	var grid_job: bool = design.any(func(a): return str(a[0]) == "buildRoute")
 	if not design.is_empty() and ch != null: ch.radio.say("TOBI", T("REP_RETRY_PARTIAL") % refused if refused > 0 else T("REP_RETRY_KEPT_GRID" if grid_job else ("REP_RETRY_KEPT" if bench_job else "REP_RETRY_KEPT_BUILD")))
 

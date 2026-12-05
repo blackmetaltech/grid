@@ -48,4 +48,12 @@ if (want.length === 0 || want.includes('text_flow')) {
   console.log(ok ? r.line : `FAIL ${r.line} (TEXT-FLOW OK required)`);
   if (!ok) bad++;
 }
+// 12-06 Retry is quiet and fast: CB_RETRYFLOW=1 loses jobs with long designs, presses Retry and measures cues, world refreshes, radio lines, toasts and time (tests/retry_quiet_flow.gd)
+if (want.length === 0 || want.includes('retry_quiet_flow')) {
+  const r = flow('retry_quiet_flow', 300, ['-k', 'retry_quiet_flow', '--'], { CB_RETRYFLOW: '1', CB_NOAUDIO: '1', CB_NOAUTOSAVE: '1' });
+  const log = readFileSync(join(logDir, 'retry_quiet_flow.log'), 'utf8');
+  const ok = r.ok && /^RETRY-QUIET-FLOW OK/m.test(log);
+  console.log(ok ? r.line : `FAIL ${r.line} (RETRY-QUIET-FLOW OK required)`);
+  if (!ok) bad++;
+}
 process.exit(bad ? 1 : 0);

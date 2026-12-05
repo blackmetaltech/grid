@@ -52,6 +52,11 @@ func _bullet_check() -> void:
 		sfx("breaker_open")   # the relay lets go
 	_trips_seen = out
 
+## Retry's replay (ShiftReport._retry) sets cb_replaying: the engine calls run, nothing is shown, and _retry refreshes once at the end.
+func _on_changed() -> void:
+	if has_meta("cb_replaying"): return
+	super()
+
 func game_on_changed() -> void:
 	_bullet_check()
 	if grid_world != null: grid_world.refresh(b)
@@ -182,6 +187,13 @@ func game_build_chrome(r: Control) -> void:
 			await pf.run(self)
 			print("PRIMER-FLOW OK" if CbSmoke.fails == 0 else "PRIMER-FLOW FAIL %d" % CbSmoke.fails)
 			get_tree().quit(0 if CbSmoke.fails == 0 else 1))
+	if OS.has_environment("CB_RETRYFLOW"):   # 12-06: Retry is quiet and fast (tests/retry_quiet_flow.gd)
+		get_tree().create_timer(1.0).timeout.connect(func():
+			var rf = load("res://tests/retry_quiet_flow.gd")
+			if rf == null: get_tree().quit(2); return
+			await rf.run(self)
+			print("RETRY-QUIET-FLOW OK" if rf.fails == 0 else "RETRY-QUIET-FLOW FAILED %d" % rf.fails)
+			get_tree().quit(0 if rf.fails == 0 else 1))
 	if OS.has_environment("CB_TEXTAUDIT"):   # 1.9: the text-size audit (tests/text_flow.gd, loaded by path: tests/ is not exported)
 		get_tree().create_timer(1.0).timeout.connect(func():
 			var tf = load("res://tests/text_flow.gd")

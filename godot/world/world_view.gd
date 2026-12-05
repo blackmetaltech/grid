@@ -103,7 +103,9 @@ func set_title(on: bool) -> void:
 # --------------------------------------------------------------------------------------------------------------------
 # Model
 # --------------------------------------------------------------------------------------------------------------------
+var refreshes := 0   ## how many times the world was refreshed from the engine (tests/retry_quiet_flow.gd reads it)
 func refresh(b) -> void:
+	refreshes += 1
 	var t0 := Time.get_ticks_usec()
 	set_model(WorldModel.build(b))
 	perf.model_us += Time.get_ticks_usec() - t0; perf.models += 1

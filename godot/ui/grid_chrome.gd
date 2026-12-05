@@ -235,6 +235,7 @@ func toggle_charts() -> void:
 
 func refresh() -> void:
 	if app == null or not app.started or instruments == null: return
+	if app.has_meta("cb_replaying"): return   # Retry's replay (ShiftReport._retry): one refresh at its end
 	sync_look2()
 	if radio != null: radio.end_preview()
 	var li = app.b.q("levelInfo"); var act: bool = li is Dictionary and li.get("active", false)
@@ -260,6 +261,11 @@ func refresh() -> void:
 	_home_drawer()
 	_update_pin(li if act else {})
 	layout()
+
+## Retry: the coach is carried to where the last attempt left it, so the next refresh says nothing about it (Tobi's own Retry line follows).
+func quiet_coach() -> void:
+	var c = app.b.q("coach")
+	if c is Dictionary and c.get("active", false): _coach_id = str(c.id)
 
 func _poll_coach(act: bool) -> void:
 	if not act or CbSettings.tutorial == "off": return
