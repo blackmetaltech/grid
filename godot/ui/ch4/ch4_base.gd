@@ -42,8 +42,8 @@ func _look3() -> bool:
 func _has_point(p: Vector2) -> bool:
 	if not _look3(): return Rect2(Vector2.ZERO, size).has_point(p)
 	if panel.grow(4.0).has_point(p) or _tag_rect().has_point(p) or _fold_rect().has_point(p): return true
+	for r in _stage_rects(): if (r as Rect2).has_point(p): return true   # G4 (hand play 12-08): L10's houses are controls, folded charts or not
 	if GridTheme.charts_folded and not _exam_sheet(): return false
-	for r in _stage_rects(): if (r as Rect2).has_point(p): return true
 	return false
 
 ## An exam job (L27, L36) keeps its exam sheet when the charts fold: the sheet is the job (1128c, like WO-18's).

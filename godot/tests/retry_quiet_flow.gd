@@ -81,6 +81,24 @@ static func _scenarios() -> Array:
 			["setDtTap", ["N1", 0]], ["setDtTap", ["N2", 2.5]], ["setDtTap", ["N3", 2.5]], ["setDtTap", ["N4", 5]], ["setDtTap", ["N5", 5]]]},
 	]
 
+## After Retry on WO-10 a click on a house moves its drop to the next phase, as on a fresh job: the street takes the press and the engine answers.
+static func _house_click_after_retry(app: CbApp, tag: String) -> void:
+	var st = app.chrome.ch4.stages.get("l10") if app.chrome.ch4 != null else null
+	_ck(st != null and st.visible, "%s: the street stage is up after Retry" % tag)
+	if st == null: return
+	_ck(not st._locked(), "%s: the street is not locked after Retry (speed %d, status %s)" % [tag, app.speed, str(app.b.g.get("status", ""))])
+	var before: String = str(app.b.q("ch4Status").houses[0].phase)
+	var hit: Dictionary = {}
+	for h in st.hits: if str(h.id) == "house" and int(h.arg) == 0: hit = h
+	_ck(not hit.is_empty(), "%s: house 1 has a tap" % tag)
+	if hit.is_empty(): return
+	var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true
+	ev.position = st.global_position + (hit.rect as Rect2).get_center() + st._off()
+	st._gui_input(ev)
+	var after: String = str(app.b.q("ch4Status").houses[0].phase)
+	_ck(after != before, "%s: a click on house 1 moves its drop (%s -> %s)" % [tag, before, after])
+	app.b.act("assignPhase", ["H1", before])   # put it back: the flow goes on with the design it had
+
 static func run(app: CbApp) -> void:
 	var quiet0: bool = app.quiet; app.quiet = false
 	GridSettings.reset_progress()
@@ -105,6 +123,7 @@ static func run(app: CbApp) -> void:
 		var d := _delta(s0, s1); _say(tag + " | Retry", d, design_before.size())
 		_ck(str(app.b.g.get("status", "")) == "playing" and app.end_ui == null and ShiftReport.host_node() == null, "%s: Retry starts the job again, the report is gone" % tag)
 		_ck(JSON.stringify(ShiftReport.design_of(app)) == JSON.stringify(design_before), "%s: the same design stands after Retry (%d moves)" % [tag, design_before.size()])
+		if lid == "L10": await _house_click_after_retry(app, tag)   # G4 (hand play 12-08): clicks on the houses did nothing after Retry
 		var last: String = str(app.chrome.radio.lines.back().text) if not app.chrome.radio.lines.is_empty() else ""
 		_ck(last == TranslationServer.translate("REP_RETRY_KEPT_GRID") or last == TranslationServer.translate("REP_RETRY_KEPT") or last == TranslationServer.translate("REP_RETRY_KEPT_BUILD"), "%s: Tobi's one line says the build is still standing (%s)" % [tag, last.left(40)])
 		var asked: Array = cues.slice(int(s0.cues), int(s1.cues))

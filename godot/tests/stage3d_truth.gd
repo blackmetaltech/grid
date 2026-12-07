@@ -566,4 +566,12 @@ func _input_pass(T: Truth) -> void:
 	var right := InputEventMouseButton.new(); right.button_index = MOUSE_BUTTON_RIGHT; right.pressed = true; right.position = c
 	st._gui_input(right)
 	T.check(str(T.b.q("ch4Status").houses[4].phase) == "a", "3D: right-click moves it back")
+	# G4: with the charts folded (how chapter 4 opens in 3D) the houses still take the click; the open stage still goes to the world
+	var was := GridTheme.charts_folded; GridTheme.charts_folded = true
+	T.check(st._has_point(c), "3D, charts folded: a press on a house stays with the stage")
+	T.check(not st._has_point(stage), "3D, charts folded: a press on the open stage still goes to the world")
+	var ev2 := InputEventMouseButton.new(); ev2.button_index = MOUSE_BUTTON_LEFT; ev2.pressed = true; ev2.position = c
+	var b2 := str(T.b.q("ch4Status").houses[4].phase); st._gui_input(ev2)
+	T.check(str(T.b.q("ch4Status").houses[4].phase) != b2, "3D, charts folded: clicking the house moves its drop")
+	GridTheme.charts_folded = was
 	st.free(); wv.free(); sg.free()

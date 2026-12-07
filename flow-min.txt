@@ -26,7 +26,7 @@ retry_truth 99
 route_flow 86
 route_world_truth 93
 salt_flow 35
-stage3d_truth 762
+stage3d_truth 785
 tag_truth 1462
 text_flow 8854
 ticker_flow 10
@@ -38,5 +38,5 @@ clock_agree_truth 61
 night_open_truth 101
 province_lines_truth 68
 camera_flow 534
-retry_quiet_flow 78
+retry_quiet_flow 82
 fail_stage_truth 131
