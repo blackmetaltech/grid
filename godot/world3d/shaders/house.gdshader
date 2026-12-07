@@ -55,7 +55,8 @@ void fragment() {
 		vec2 f = vec2(fract(u / 2.6), fract(hy / 2.9));
 		float win = step(0.28, f.x) * step(f.x, 0.72) * step(0.35, f.y) * step(f.y, 0.8);
 		win *= step(1.0, hy);   // no windows in the plinth
-		float lit = step(h21(cell + ic.g * 17.0), ic.r) * win * step(0.18, h21(cell * 1.7 + ic.g * 5.0));   // some rooms dark by design
+		float over = step(0.5, -ic.b);   // an over-voltage district (the failed report): ic.b = -1, more windows lit and brighter than a healthy town can be
+		float lit = step(h21(cell + ic.g * 17.0), ic.r + 0.18 * over) * win * step(0.18, h21(cell * 1.7 + ic.g * 5.0));   // some rooms dark by design
 		float dark = (1.0 - step(0.001, ic.r)) * night;
 		float wfar = smoothstep(600.0, 3000.0, length(VERTEX));
 		ALBEDO = mix(base * (1.0 - 0.45 * wfar), vec3(0.05, 0.06, 0.08), win * 0.85) * (1.0 - 0.45 * dark);   // far walls a little darker so the roofs carry the town
@@ -63,8 +64,8 @@ void fragment() {
 		ROUGHNESS = mix(0.85, 0.15, win); SPECULAR = mix(0.4, 0.1, smoothstep(300.0, 1500.0, length(VERTEX)));
 		float flick = 0.85 + 0.15 * h21(cell * 3.1 + ic.g);
 		float far = smoothstep(350.0, 1500.0, length(VERTEX));
-		float em = lit * lamp_power * flick * (0.04 * (1.0 - far) + smoothstep(0.15, 0.8, night)) * (1.0 + 5.0 * far);
-		EMISSION = lamp * min(em, mix(8.0, 3.0, step(0.5, ic.a)));   // r3 (P02): the core blocks' windows are capped so they stay amber under the bloom   // windows carry the town from afar at night; by day they do not glow (far daytime towns read as pink dots)
+		float em = lit * lamp_power * (1.0 + 0.9 * over) * flick * (0.04 * (1.0 - far) + smoothstep(0.15, 0.8, night)) * (1.0 + 5.0 * far);
+		EMISSION = lamp * min(em, mix(8.0, 3.0, step(0.5, ic.a)) * (1.0 + 0.8 * over));   // r3 (P02): the core blocks' windows are capped so they stay amber under the bloom   // windows carry the town from afar at night; by day they do not glow (far daytime towns read as pink dots)
 		EMISSION += lamp * step(0.001, ic.r) * night * 0.3 * far;   // a lit house reads as a warm dot from the whole province; a dark one is dark
 	}
 }

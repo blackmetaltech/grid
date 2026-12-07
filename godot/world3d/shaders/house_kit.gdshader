@@ -38,16 +38,17 @@ vec3 shed_tone(vec3 c, float shed) {   // shed by the engine while the town is l
 
 void fragment() {
 	float shed = step(0.5, ic.b);
+	float over = step(0.5, -ic.b);   // an over-voltage district (the failed report): ic.b = -1, more windows lit and brighter than a healthy town can be
 	float dark = (1.0 - step(0.001, ic.r)) * night;   // a dark town at night: its walls lose the lamplight they would catch
 	if (mode == 3) {
 		float pid = pane;
 		if (grid) { float u = abs(ln.x) > abs(ln.z) ? lp.z : lp.x; pid = h21(floor(vec2(u / 3.2, lp.y / 3.2)) + floor(ln.xz * 2.0) * 31.0); }
-		float lit = step(h21(vec2(pid * 91.0, ic.g * 17.0)), ic.r) * step(0.18, h21(vec2(pid * 53.0, ic.g * 5.0)));   // some rooms dark by design
+		float lit = step(h21(vec2(pid * 91.0, ic.g * 17.0)), ic.r + 0.18 * over) * step(0.18, h21(vec2(pid * 53.0, ic.g * 5.0)));   // some rooms dark by design
 		float flick = 0.85 + 0.15 * h21(vec2(pid * 7.0, ic.g));
 		ALBEDO = vec3(0.045, 0.055, 0.07) * (1.0 - 0.4 * dark); ROUGHNESS = 0.12; SPECULAR = 0.6;
 		float far = smoothstep(80.0, 700.0, length(VERTEX));   // a pane is a pixel from the province camera: it glows wider and brighter with distance, as the far LOD's windows do
-		float em = lit * lamp_power * flick * (0.06 + smoothstep(0.15, 0.8, night)) * (1.0 + 2.6 * far);
-		EMISSION = lamp * min(em, grid ? 2.6 : 6.0);   // r3 (P02): a core tower's lit bays summed to white blobs under the bloom; the emission is capped, the colour stays amber
+		float em = lit * lamp_power * (1.0 + 0.9 * over) * flick * (0.06 + smoothstep(0.15, 0.8, night)) * (1.0 + 2.6 * far);
+		EMISSION = lamp * min(em, (grid ? 2.6 : 6.0) * (1.0 + 0.8 * over));   // r3 (P02): a core tower's lit bays summed to white blobs under the bloom; the emission is capped, the colour stays amber
 	} else if (mode == 2) {
 		float k = ic.g;
 		vec3 rc = k < 0.6 ? roof_tint[0] : (k < 0.85 ? roof_tint[1] : roof_tint[2]);   // terracotta, slate-blue, brown on the tile texture

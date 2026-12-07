@@ -257,9 +257,9 @@ func _tp(label: String) -> void:
 
 func set_model(m: Dictionary) -> void:
 	model = m
-	if not (_rep_shed.is_empty() and _rep_dim.is_empty()):
+	if not (_rep_shed.is_empty() and _rep_dim.is_empty() and _rep_over.is_empty()):
 		if ShiftReport.is_open(): _apply_rep_shed()
-		else: _rep_shed = {}; _rep_dim = {}
+		else: _rep_shed = {}; _rep_dim = {}; _rep_over = {}
 	_tp("")
 	var has_t: bool = m.get("terrain") is Dictionary and not (m.terrain as Dictionary).is_empty()
 	var tid: String = str(m.terrain.id) if has_t else "gen:" + str(m.level)
@@ -1850,7 +1850,7 @@ func _update_dynamic() -> void:
 	for t in model.towns: by_id[str(t.id)] = t
 	for id in _town_inst:   # a change in a town's energies starts a wave from its centre (the first model applies at once)
 		var tw: Dictionary = by_id.get(id, {})
-		var sig := str(tw.get("energies", [])) + str(tw.get("v", 0.0) > 0.0)
+		var sig := str(tw.get("energies", [])) + str(tw.get("v", 0.0) > 0.0) + str(_rep_over.has(id))
 		if not _wave.has(id): _wave[id] = {"t0": -100.0, "sig": sig, "done": false}
 		elif str(_wave[id].sig) != sig: _wave[id] = {"t0": _t, "sig": sig, "done": false}
 	for id in _town_lamps:
@@ -1859,6 +1859,7 @@ func _update_dynamic() -> void:
 		var bright := clampf(float(tw.get("v", 0.0)), 0.0, 1.1)
 		bright *= bright
 		if _rep_dim.has(id) and ShiftReport.is_open(): bright *= float(_rep_dim[id])
+		if _rep_over.has(id): bright *= OVER_LAMP
 		for node in _town_lamps[id]:
 			node.visible = on
 			if node is OmniLight3D: node.light_energy = 2.2 * bright * n
@@ -1972,8 +1973,9 @@ func _run_waves() -> void:
 			var e := en[int(it[2]) % en.size()] if en.size() > 0 else 0.0
 			var cd := mm.get_instance_custom_data(int(it[1]))
 			var shed := live and e <= 0.0
-			mm.set_instance_custom_data(int(it[1]), Color(clampf(e, 0.0, 1.0) * 0.82, cd.g, 1.0 if shed else 0.0, cd.a))
-			w["written"] = int(w.get("written", 0)) + 1; w["shed_n"] = int(w.get("shed_n", 0)) + (1 if shed else 0)   # counted, so a headless test can see what was written (the dummy renderer keeps no buffers)   # .b: shed while the town is live (shown cool and grey by day)
+			var over := live and _rep_over.has(id)   # an over-voltage district: .b = -1, the shaders light more windows, brighter
+			mm.set_instance_custom_data(int(it[1]), Color(clampf(e, 0.0, 1.0) * 0.82, cd.g, 1.0 if shed else (-1.0 if over else 0.0), cd.a))
+			w["written"] = int(w.get("written", 0)) + 1; w["shed_n"] = int(w.get("shed_n", 0)) + (1 if shed else 0); w["over_n"] = int(w.get("over_n", 0)) + (1 if over else 0)   # counted, so a headless test can see what was written (the dummy renderer keeps no buffers)   # .b: shed while the town is live (shown cool and grey by day)
 		if _town_lampmm.has(id):
 			var lm: Array = _town_lampmm[id]
 			var dns: PackedFloat32Array = lm[1]
@@ -2128,7 +2130,8 @@ var _rep_dim := {}   # town id -> share of its window light kept while the repor
 ## half its window light, a dark one none (the engine's own zero), an over-voltage one keeps its lights and its label turns to the warning colour.
 ## Every one is noted in FailStage.staged, so the camera keeps it in the frame. Presentation only: the engine's numbers are not read back.
 func _stage_towns() -> void:
-	_rep_dim = {}
+	_rep_dim = {}; _rep_over = {}
+	var worst := ""; var wdev := 0.0
 	for t in model.towns:
 		var id := str(t.id)
 		if not _town_geo.has(id): continue
@@ -2137,15 +2140,40 @@ func _stage_towns() -> void:
 		if v <= 0.0: FailStage.note("dark", id, at)
 		elif v < 0.95 and not Array(t.get("energies", [])).any(func(e): return float(e) <= 0.0):   # a town with shed sectors shows its lit and dark wedges (WO-17), not a dimmed whole
 			_rep_dim[id] = FailStage.DIM_UNDERVOLT; FailStage.note("undervolt", id, at, {"dim": FailStage.DIM_UNDERVOLT})
-		elif v > 1.05: FailStage.note("overvolt", id, at)
-	if not _rep_dim.is_empty():
-		ShiftReport.set_shed_hold(true)   # dimmed windows read at night, as dark and shed ones do (C05)
+		elif v > 1.05: _rep_over[id] = true; FailStage.note("overvolt", id, at, {"over": true})
+		else: continue
+		if absf(v - 1.0) > wdev: wdev = absf(v - 1.0); worst = id   # several buses out of band: the worst one is the subject, the others stay as context
+	_volt_subject = worst
+	if worst != "":
+		for s in FailStage.staged:
+			if str(s.kind) in ["undervolt", "overvolt"] and str(s.id) != worst: s["ctx"] = true
+		var cw: Vector2 = _town_geo[worst].c
+		FailStage.subject = Vector3(cw.x, ground(cw.x, cw.y), cw.y)
+		if _rep_dim.has(worst) and _subst.has(worst):   # the load at the far end drops out: its yard lamp goes red, its floodlights stop
+			var sp: Vector3 = _subst[worst].p
+			FailStage.mark(self, sp + Vector3(0, 9.0, 0), "trip", 2.2)
+			for node in _yard_lights.get("town:" + worst, []): node.visible = false
+	if not (_rep_dim.is_empty() and _rep_over.is_empty()):
+		ShiftReport.set_shed_hold(true)   # dimmed and over-bright windows read at night, as dark and shed ones do (C05)
 		_apply_rep_shed(); _update_dynamic()
+
+const OVER_LAMP := 1.6   # an over-voltage district's street lamps: 60 % above healthy
+var _rep_over := {}   # town id -> true while the report shows an over-voltage district over-bright (windows and lamps above the healthy level, house shaders: ic.b = -1)
+var _volt_subject := ""   # the worst out-of-band town this report staged
 
 func fail_focus(f: Dictionary) -> bool:
 	if bool(f.get("won", true)): return false
-	FailStage.staged = []
 	_stage_towns()
+	var r := _fail_focus_inner(f)
+	var only_volt := _volt_subject != ""   # a failure that is only about voltage (WO-09, 14, 15): the worst bus close, a third of the free part of the screen, the others as context
+	for s in FailStage.staged: if not (str(s.kind) in ["undervolt", "overvolt"]) and not bool(s.ctx): only_volt = false
+	if only_volt:
+		var g: Dictionary = _town_geo[_volt_subject]
+		FailStage.fit_radius(self, FailStage.subject, float(g.r) * 0.5, 0.45, 20.0, 150.0, 6000.0)   # the lit core, about half the edge radius, fills 45 % of the free part
+		return true
+	return r
+
+func _fail_focus_inner(f: Dictionary) -> bool:
 	var lv := str(model.get("level", ""))
 	if FREQ_SHED.has(lv): return _fail_freq(f)
 	if lv == "L22": return _fail_share(f)
@@ -2168,7 +2196,7 @@ func fail_focus(f: Dictionary) -> bool:
 ## The failure the engine left in the grid: a line it took out or ran over its rating (marked hot or tripped at mid-span), dead towns
 ## beside a lit neighbour, or else the town with the lowest voltage. Frames them at the player's heading.
 ## 11-29 class 4: chapter 3's mill line is one site for two jobs; each report stands at the hour its failure names, from its own side.
-const REPORT_HOUR := {"L07": 1020.0, "L08": 765.0}
+const REPORT_HOUR := {"L07": 1110.0, "L08": 765.0}   # round 2: WO-07 reports at dusk (18:30) like the other failed frames, not at its 17:00 afternoon
 const REPORT_YAW := {"L08": 160.0}
 
 func _fail_generic(_f: Dictionary) -> bool:
@@ -2239,6 +2267,11 @@ func _fail_mill() -> bool:
 		pts.append(Vector3(tc.x, ground(tc.x, tc.y), tc.y).lerp(pad, 0.55))
 	FailStage.mark(self, pad + Vector3(0, 6.0, 0), "hot", 3.0)
 	var side := FailStage.yaw_towards(pad, wc) + (70.0 if lvl == "L07" else -110.0)
+	if lvl == "L07":   # round 2: the burning incomer is the subject, close, the mill behind it
+		FailStage.subject = pad + Vector3(0, 6.0, 0)
+		for st in FailStage.staged: if str(st.kind) in ["dark", "undervolt", "overvolt"]: st["ctx"] = true   # the mill town is context in the close frame
+		FailStage.frame(self, [pad, pad.lerp(wc, 0.35)], 17.0, side, 110.0, 700.0, 0.8)
+		return true
 	FailStage.frame(self, pts, 17.0, side, 320.0, 1400.0, 0.85)
 	return true
 

@@ -149,11 +149,19 @@ static func _frame_for_report(app: CbApp, w: float) -> void:
 	if wv == null: return
 	var l3 = wv.get("look3d")
 	if l3 == null or not is_instance_valid(l3) or not (l3 as Node3D).visible: return
-	if bool(_d.get("lost", false)): FailStage.focus(l3, FailStage.facts(app))   # 11-29 class 2: what failed, from the engine; the camera keeps every staged element in frame
+	var composed := false
+	if bool(_d.get("lost", false)):   # 11-29 class 2: what failed, from the engine; round 2: the subject is centred in the part the sheet leaves free, every staged element held in it
+		if not (_d.get("panel") as Control).has_meta("rep_glass"):   # the glass sheet is FailStage's own default (on the right); the paper sheet sits where _dock put it
+			var dk := _dock(app, w)
+			FailStage.panel_override = Vector2(w / maxf(1.0, app.vw()), 1.0 if float(dk.left) + w * 0.5 > app.vw() * 0.5 else -1.0)
+		FailStage.focus(l3, FailStage.facts(app), app.get_viewport().get_visible_rect().size)
+		FailStage.panel_override = Vector2.ZERO
+		composed = FailStage.composed
 	elif l3.has_method("report_focus") and l3.report_focus(): pass
 	_hold_now(app)
 	var c3: Camera3D = l3.get("cam")
 	if c3 == null or l3.get("_g_target") == null: return
+	if composed: return   # FailStage placed the subject in the free part itself
 	# shift the goal right by the ground width that half the sheet covers, so the old centre sits mid-way in the free part
 	var vr := app.get_viewport().get_visible_rect().size
 	var aspect := vr.x / maxf(1.0, vr.y)

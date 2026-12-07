@@ -65,11 +65,16 @@ static func clear(pl: Node3D) -> void:
 const KINDS := ["undervolt", "overvolt", "dark", "overload", "trip", "unit_trip"]
 const DIM_UNDERVOLT := 0.4   ## an under-voltage district shows 40 % of its window light (a presentation level: the engine's own energies are not changed)
 
-## What the failed report staged: {kind, id, at (world position), state (a place's own note of the visual it applied)}. Emptied by clear().
+## What the failed report staged: {kind, id, at (world position), ctx (context only: shown, but the camera need not hold it), state (a place's own note
+## of the visual it applied)}. Reset by focus() and clear().
 static var staged: Array = []
+## The one element the frame is about (INF: the centre of the staged elements that are not context). Set by the place.
+static var subject := Vector3.INF
+## True when focus() has placed the subject in the free part of the screen, so the report's old sideways shift is not applied a second time.
+static var composed := false
 
-static func note(kind: String, id: String, at: Vector3, state := {}) -> void:
-	staged.append({"kind": kind, "id": id, "at": at, "state": state})
+static func note(kind: String, id: String, at: Vector3, state := {}, ctx := false) -> void:
+	staged.append({"kind": kind, "id": id, "at": at, "state": state, "ctx": ctx})
 
 static func staged_ids(kind := "") -> Dictionary:
 	var out := {}
@@ -81,42 +86,103 @@ static func label_colour(id: String, base: Color, report_open := ShiftReport.is_
 	if report_open and staged_ids().has(id): return Color("#E5484D")
 	return base
 
-## Is world point `at` inside the free part of the camera frame the place has been told to take (before the report's own sideways shift)? Uses the
-## goal pose (_g_*), so a test needs no frames: in front of the camera, inside +-`free` of the width and +-0.92 of the height.
-static func in_goal_view(pl: Node3D, at: Vector3, free := 0.66) -> bool:
+## The share of the screen width the report sheet covers (the glass sheet: 29 % of the width, 560 to 600 px, and a margin; none on a phone), and
+## the side it sits on: +1 right (the default), -1 left.
+static func panel(vs: Vector2) -> Vector2:
+	if panel_override != Vector2.ZERO: return panel_override
+	var w := clampf(vs.x * 0.29, minf(560.0, vs.x - 32.0), 600.0)   # the glass report: a sheet on the right (ShiftReport.open), 16 px off the edge, and a margin
+	return Vector2((w + 32.0) / vs.x if vs.x >= 1000.0 else 0.0, 1.0)
+
+## Set by the report while it focuses: its real width share and side (the sheet is still sliding in then, so its rectangle is not read).
+static var panel_override := Vector2.ZERO
+
+static func _vs(pl: Node3D, vs: Vector2) -> Vector2:
+	if vs != Vector2.ZERO: return vs
+	return pl.get_viewport().get_visible_rect().size if pl.get_viewport() != null else Vector2(1920, 1080)
+
+## Where world point `at` falls in the goal pose of the camera (_g_*; no frames needed): x and y in -1..1 over the screen, z the depth in front of the eye.
+static func goal_ndc(pl: Node3D, at: Vector3, vs := Vector2.ZERO) -> Vector3:
 	var cam: Camera3D = pl.get("cam")
-	if cam == null or pl.get("_g_target") == null: return false
+	if cam == null or pl.get("_g_target") == null: return Vector3(0, 0, -1)
 	var y: float = pl._g_yaw; var p: float = pl._g_pitch   # every place orbits the same way: the eye stands `dist` from the target at (yaw, pitch)
 	var eye: Vector3 = pl._g_target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * float(pl._g_dist)
 	var xf := Transform3D(Basis(), eye).looking_at(pl._g_target, Vector3.UP)
 	var local := xf.affine_inverse() * at
-	if local.z >= -1.0: return false
-	var vs := pl.get_viewport().get_visible_rect().size if pl.get_viewport() != null else Vector2(1920, 1080)
+	if local.z >= -1.0: return Vector3(0, 0, -1)
+	var v := _vs(pl, vs)
 	var th := tan(deg_to_rad(cam.fov) * 0.5)
-	var nx := local.x / (-local.z * th * (vs.x / maxf(1.0, vs.y)))
-	var ny := local.y / (-local.z * th)
-	return absf(nx) <= free and absf(ny) <= 0.92
+	return Vector3(local.x / (-local.z * th * (v.x / maxf(1.0, v.y))), local.y / (-local.z * th), -local.z)
 
-## The failed report's one entry point for a 3D place: the place stages what failed (fail_focus), or frames its own consequence (report_focus), then the
-## camera is backed off until every element noted in `staged` is in the frame.
-static func focus(pl: Node3D, f: Dictionary) -> bool:
+## Is `at` inside the free part of the screen (the part the report sheet leaves, less a margin) in the goal pose of the camera?
+static func in_goal_view(pl: Node3D, at: Vector3, vs := Vector2.ZERO) -> bool:
+	var n := goal_ndc(pl, at, vs)
+	if n.z <= 0.0: return false
+	var pn := panel(_vs(pl, vs))
+	var lo := -1.0 if pn.y > 0.0 else -1.0 + 2.0 * pn.x
+	var hi := 1.0 - 2.0 * pn.x if pn.y > 0.0 else 1.0
+	var c := (lo + hi) * 0.5; var h := (hi - lo) * 0.5 * 0.92
+	return absf(n.x - c) <= h and absf(n.y) <= 0.92
+
+## Slide the goal so `at` sits in the middle of the free part of the screen (the sheet's half-width off the centre) and a little below the middle of the height.
+static func centre_in_free(pl: Node3D, at: Vector3, vs := Vector2.ZERO) -> void:
+	var cam: Camera3D = pl.get("cam")
+	if cam == null or pl.get("_g_target") == null: return
+	var v := _vs(pl, vs); var pn := panel(v)
+	var want_x := -pn.x * pn.y; var want_y := -0.04
+	var th := tan(deg_to_rad(cam.fov) * 0.5); var asp := v.x / maxf(1.0, v.y)
+	for _i in 4:
+		var n := goal_ndc(pl, at, v)
+		if n.z <= 0.0: return
+		var yw: float = pl._g_yaw
+		var right := Vector3(cos(yw), 0.0, -sin(yw)); var fwd := Vector3(-sin(yw), 0.0, -cos(yw))
+		pl._g_target += right * ((n.x - want_x) * n.z * th * asp)
+		pl._g_target += fwd * ((n.y - want_y) * n.z * th / maxf(0.35, sin(float(pl._g_pitch))))
+		if pl.has_method("_clamp_goal"): pl._clamp_goal()
+
+## Frame a district of radius `r` at `c` so it spans `frac` of the free part of the screen (the camera stands that far back).
+static func fit_radius(pl: Node3D, c: Vector3, r: float, frac: float, pitch_deg: float, min_d := 60.0, max_d := 1.0e9, vs := Vector2.ZERO) -> void:
+	var cam: Camera3D = pl.get("cam")
+	var v := _vs(pl, vs); var pn := panel(v)
+	var th := tan(deg_to_rad(cam.fov if cam != null else 42.0) * 0.5)
+	pl._g_pitch = deg_to_rad(pitch_deg)
+	pl._g_dist = clampf(r / maxf(0.05, frac * (1.0 - pn.x) * th * (v.x / maxf(1.0, v.y))), min_d, max_d)
+	pl._g_target = Vector3(c.x, pl.ground(c.x, c.z) if pl.has_method("ground") else c.y, c.z)
+	if pl.has_method("_clamp_goal"): pl._clamp_goal()
+
+## The point the frame is about: the place's `subject`, else the centre of the elements the camera must hold.
+static func subject_point() -> Vector3:
+	if subject != Vector3.INF: return subject
+	var c := Vector3.ZERO; var n := 0
+	for s in staged: if not bool(s.ctx): c += s.at; n += 1
+	return c / float(n) if n > 0 else Vector3.INF
+
+## The failed report's one entry point for a 3D place: the place stages what failed (fail_focus), or frames its own consequence (report_focus); then the
+## subject is put in the middle of the free part of the screen and the camera is backed off until every staged element (context aside) is in the free part.
+static func focus(pl: Node3D, f: Dictionary, vs := Vector2.ZERO) -> bool:
+	staged = []; subject = Vector3.INF; composed = false
 	var done := false
 	if pl.has_method("fail_focus") and pl.fail_focus(f): done = true
 	elif pl.has_method("report_focus") and pl.report_focus(): done = true
-	ensure_in_view(pl)
+	compose(pl, vs)
+	if OS.has_environment("CB_FAIL_LOG"):
+		var sp := subject_point(); var n := goal_ndc(pl, sp, vs) if sp != Vector3.INF else Vector3.ZERO
+		print("FAILFOCUS vs=%s panel=%s subject=%s ndc=%s dist=%.0f yaw=%.1f pitch=%.1f target=%s composed=%s staged=%d" % [str(_vs(pl, vs)), str(panel(_vs(pl, vs))), str(sp), str(n), float(pl._g_dist), rad_to_deg(pl._g_yaw), rad_to_deg(pl._g_pitch), str(pl._g_target), str(composed), staged.size()])
 	return done
 
-## Back the camera off, a step at a time, until every staged element is in the frame (or the place's own limit is reached). Frames that already hold them are untouched.
-static func ensure_in_view(pl: Node3D) -> void:
-	if staged.is_empty() or pl.get("_g_dist") == null: return
+static func compose(pl: Node3D, vs := Vector2.ZERO) -> void:
+	var sp := subject_point()
+	if sp == Vector3.INF or pl.get("_g_dist") == null: return
+	centre_in_free(pl, sp, vs)
+	composed = true
 	for _i in 10:
 		var all_in := true
-		for s in staged: if not in_goal_view(pl, s.at): all_in = false
+		for s in staged: if not bool(s.ctx) and not in_goal_view(pl, s.at, vs): all_in = false
 		if all_in: return
 		var before: float = pl._g_dist
 		pl._g_dist = before * 1.18
 		if pl.has_method("_clamp_goal"): pl._clamp_goal()
 		if pl._g_dist <= before + 0.01: return
+		centre_in_free(pl, sp, vs)
 
 static func mark(pl: Node3D, at: Vector3, kind: String, size := 1.0) -> Node3D:
 	var m := Mark.new(); m.name = "Fail_" + kind; m.position = at; pl.add_child(m)
