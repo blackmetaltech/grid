@@ -257,9 +257,9 @@ func _tp(label: String) -> void:
 
 func set_model(m: Dictionary) -> void:
 	model = m
-	if not _rep_shed.is_empty():
+	if not (_rep_shed.is_empty() and _rep_dim.is_empty()):
 		if ShiftReport.is_open(): _apply_rep_shed()
-		else: _rep_shed = {}
+		else: _rep_shed = {}; _rep_dim = {}
 	_tp("")
 	var has_t: bool = m.get("terrain") is Dictionary and not (m.terrain as Dictionary).is_empty()
 	var tid: String = str(m.terrain.id) if has_t else "gen:" + str(m.level)
@@ -1858,6 +1858,7 @@ func _update_dynamic() -> void:
 		var on := not tw.is_empty() and float(tw.v) > 0.0 and n > 0.25
 		var bright := clampf(float(tw.get("v", 0.0)), 0.0, 1.1)
 		bright *= bright
+		if _rep_dim.has(id) and ShiftReport.is_open(): bright *= float(_rep_dim[id])
 		for node in _town_lamps[id]:
 			node.visible = on
 			if node is OmniLight3D: node.light_energy = 2.2 * bright * n
@@ -2121,8 +2122,30 @@ func report_focus() -> bool:
 const FREQ_SHED := ["L19", "L20", "L21"]   # frequency jobs: under-frequency relays shed load, and a unit trips
 var _rep_shed := {}   # town id -> energy sectors drawn dark while the report is open (the engine's shed share of the load, see _fail_shed)
 
+var _rep_dim := {}   # town id -> share of its window light kept while the report is open (under-voltage districts, FailStage.DIM_UNDERVOLT)
+
+## The towns the engine left outside the voltage band or without supply, drawn in that state while the report is open: an under-voltage district shows
+## half its window light, a dark one none (the engine's own zero), an over-voltage one keeps its lights and its label turns to the warning colour.
+## Every one is noted in FailStage.staged, so the camera keeps it in the frame. Presentation only: the engine's numbers are not read back.
+func _stage_towns() -> void:
+	_rep_dim = {}
+	for t in model.towns:
+		var id := str(t.id)
+		if not _town_geo.has(id): continue
+		var v := float(t.get("v", 0.0)); var c: Vector2 = _town_geo[id].c
+		var at := Vector3(c.x, ground(c.x, c.y), c.y)
+		if v <= 0.0: FailStage.note("dark", id, at)
+		elif v < 0.95 and not Array(t.get("energies", [])).any(func(e): return float(e) <= 0.0):   # a town with shed sectors shows its lit and dark wedges (WO-17), not a dimmed whole
+			_rep_dim[id] = FailStage.DIM_UNDERVOLT; FailStage.note("undervolt", id, at, {"dim": FailStage.DIM_UNDERVOLT})
+		elif v > 1.05: FailStage.note("overvolt", id, at)
+	if not _rep_dim.is_empty():
+		ShiftReport.set_shed_hold(true)   # dimmed windows read at night, as dark and shed ones do (C05)
+		_apply_rep_shed(); _update_dynamic()
+
 func fail_focus(f: Dictionary) -> bool:
 	if bool(f.get("won", true)): return false
+	FailStage.staged = []
+	_stage_towns()
 	var lv := str(model.get("level", ""))
 	if FREQ_SHED.has(lv): return _fail_freq(f)
 	if lv == "L22": return _fail_share(f)
@@ -2133,6 +2156,7 @@ func fail_focus(f: Dictionary) -> bool:
 			var lp: Array = l.pts
 			var mid := tile_to_world((lp[lp.size() / 2] as Vector2) + Vector2(0.5, 0.5)) if lp.size() > 2 else (tile_to_world((lp[0] as Vector2) + Vector2(0.5, 0.5)) + tile_to_world((lp[lp.size() - 1] as Vector2) + Vector2(0.5, 0.5))) * 0.5
 			FailStage.mark(self, Vector3(mid.x, ground(mid.x, mid.z) + 30.0, mid.z), "hot" if hot else "trip", 10.0)
+			FailStage.note("overload" if hot else "trip", str(l.id), Vector3(mid.x, ground(mid.x, mid.z) + 30.0, mid.z))
 		for t in model.towns: if float(t.get("v", 0.0)) <= 0.0: ShiftReport.set_shed_hold(true)
 		return true
 	if TOWNS_REPORT.has(lv) or SUBJECT_REPORT.has(lv) or LINE_END_FOCUS.has(lv): return false   # these keep their own report frames
@@ -2166,6 +2190,7 @@ func _fail_generic(_f: Dictionary) -> bool:
 		var mid := tile_to_world((lp[lp.size() / 2] as Vector2) + Vector2(0.5, 0.5)) if lp.size() > 2 else (a + b) * 0.5
 		mid.y = ground(mid.x, mid.z)
 		FailStage.mark(self, mid + Vector3(0, 22.0, 0), "hot" if bool(worst.get("in_service", true)) else "trip", 14.0)
+		FailStage.note("overload" if bool(worst.get("in_service", true)) else "trip", str(worst.id), mid + Vector3(0, 22.0, 0))
 		pts.append(a); pts.append(b)
 	var k := 0
 	for t in dead:
@@ -2256,6 +2281,7 @@ func _fail_freq(f: Dictionary) -> bool:
 		_update_dynamic()
 		if OS.has_environment("CB_FAIL_LOG"): print("FAIL shed frac=%.3f total=%d rep=%s" % [frac, total, str(_rep_shed)])
 	FailStage.mark(self, pc + Vector3(0, 27.0 * ps, 0), "vent", 6.0 * ps)   # on the turbine hall roof: the tripped unit blows off steam
+	FailStage.note("unit_trip", str(u.id), pc + Vector3(0, 27.0 * ps, 0))
 	var far := pts[pts.size() - 1] as Vector3
 	var lv := str(model.get("level", ""))
 	if lv == "L20" and not _solar.is_empty():   # 11-29: the duck curve at dusk: the solar farm in front going dark, the coal plant behind that could not ramp
@@ -2301,9 +2327,10 @@ func _fail_share(_f: Dictionary) -> bool:
 func _apply_rep_shed() -> void:
 	for t in model.towns:
 		var id := str(t.id)
-		if not _rep_shed.has(id): continue
+		if not _rep_shed.has(id) and not _rep_dim.has(id): continue
 		var en: PackedFloat32Array = (t.energies as PackedFloat32Array).duplicate()
-		for k in mini(int(_rep_shed[id]), en.size()): en[k] = 0.0
+		for k in mini(int(_rep_shed.get(id, 0)), en.size()): en[k] = 0.0
+		if _rep_dim.has(id): for k in en.size(): en[k] = minf(en[k], float(_rep_dim[id]))
 		t["energies"] = en
 
 const TOWNS_REPORT := ["L28"]   # 11-29 sweep 6 (C31): the finale's report kept the player's camera and cut Eastgate, the town it names, at the bottom edge

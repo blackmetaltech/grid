@@ -149,7 +149,7 @@ static func _frame_for_report(app: CbApp, w: float) -> void:
 	if wv == null: return
 	var l3 = wv.get("look3d")
 	if l3 == null or not is_instance_valid(l3) or not (l3 as Node3D).visible: return
-	if bool(_d.get("lost", false)) and l3.has_method("fail_focus") and l3.fail_focus(FailStage.facts(app)): pass   # 11-29 class 2: what failed, from the engine
+	if bool(_d.get("lost", false)): FailStage.focus(l3, FailStage.facts(app))   # 11-29 class 2: what failed, from the engine; the camera keeps every staged element in frame
 	elif l3.has_method("report_focus") and l3.report_focus(): pass
 	_hold_now(app)
 	var c3: Camera3D = l3.get("cam")

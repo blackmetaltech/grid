@@ -2,6 +2,10 @@
 
 All notable changes to GRID. The release workflow publishes the section whose heading contains `[x.y.z]`.
 
+## [Unreleased]
+### Changed
+- **A failed report shows the failed thing in its failed state, by kind of failure.** In the province places, a district the engine left under 0.95 pu now shows 40 % of its window light and holds the night so the dimming reads (WO-09, WO-14, WO-28). Out-of-band, overloaded and dark elements get the warning colour on their label. The camera backs off until every element the report staged is in the frame. A test (`fail_stage_truth`) checks kind by kind that the element is in its failed state and inside the camera frustum. What is staged per kind, and what is not yet, is in `docs/look2/failure-staging.md`.
+
 ## [1.19.0] - "Night Shift" (LOOK2 phase D; review in docs/CRITIQUE-1.19.md)
 Every job is now played in a 3D place, from the prologue to the finale, and each new idea starts with a short card.
 ### Added

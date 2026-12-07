@@ -39,3 +39,4 @@ night_open_truth 101
 province_lines_truth 68
 camera_flow 534
 retry_quiet_flow 78
+fail_stage_truth 61

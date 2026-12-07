@@ -58,9 +58,69 @@ class Mark extends Node3D:
 
 static func clear(pl: Node3D) -> void:
 	for c in pl.get_children(): if c is Mark: c.queue_free()
+	staged = []
+
+## Failure kinds the failed report shows on the failed element itself (docs/look2/failure-staging.md). Every kind a place stages is noted here, so the camera
+## can be told to keep it in the frame and a test can read what was staged without a screenshot.
+const KINDS := ["undervolt", "overvolt", "dark", "overload", "trip", "unit_trip"]
+const DIM_UNDERVOLT := 0.4   ## an under-voltage district shows 40 % of its window light (a presentation level: the engine's own energies are not changed)
+
+## What the failed report staged: {kind, id, at (world position), state (a place's own note of the visual it applied)}. Emptied by clear().
+static var staged: Array = []
+
+static func note(kind: String, id: String, at: Vector3, state := {}) -> void:
+	staged.append({"kind": kind, "id": id, "at": at, "state": state})
+
+static func staged_ids(kind := "") -> Dictionary:
+	var out := {}
+	for s in staged: if kind == "" or str(s.kind) == kind: out[str(s.id)] = str(s.kind)
+	return out
+
+## The label colour of a failed element: the warning colour while the failed report is open, else `base`.
+static func label_colour(id: String, base: Color, report_open := ShiftReport.is_open()) -> Color:
+	if report_open and staged_ids().has(id): return Color("#E5484D")
+	return base
+
+## Is world point `at` inside the free part of the camera frame the place has been told to take (before the report's own sideways shift)? Uses the
+## goal pose (_g_*), so a test needs no frames: in front of the camera, inside +-`free` of the width and +-0.92 of the height.
+static func in_goal_view(pl: Node3D, at: Vector3, free := 0.66) -> bool:
+	var cam: Camera3D = pl.get("cam")
+	if cam == null or pl.get("_g_target") == null: return false
+	var y: float = pl._g_yaw; var p: float = pl._g_pitch   # every place orbits the same way: the eye stands `dist` from the target at (yaw, pitch)
+	var eye: Vector3 = pl._g_target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * float(pl._g_dist)
+	var xf := Transform3D(Basis(), eye).looking_at(pl._g_target, Vector3.UP)
+	var local := xf.affine_inverse() * at
+	if local.z >= -1.0: return false
+	var vs := pl.get_viewport().get_visible_rect().size if pl.get_viewport() != null else Vector2(1920, 1080)
+	var th := tan(deg_to_rad(cam.fov) * 0.5)
+	var nx := local.x / (-local.z * th * (vs.x / maxf(1.0, vs.y)))
+	var ny := local.y / (-local.z * th)
+	return absf(nx) <= free and absf(ny) <= 0.92
+
+## The failed report's one entry point for a 3D place: the place stages what failed (fail_focus), or frames its own consequence (report_focus), then the
+## camera is backed off until every element noted in `staged` is in the frame.
+static func focus(pl: Node3D, f: Dictionary) -> bool:
+	var done := false
+	if pl.has_method("fail_focus") and pl.fail_focus(f): done = true
+	elif pl.has_method("report_focus") and pl.report_focus(): done = true
+	ensure_in_view(pl)
+	return done
+
+## Back the camera off, a step at a time, until every staged element is in the frame (or the place's own limit is reached). Frames that already hold them are untouched.
+static func ensure_in_view(pl: Node3D) -> void:
+	if staged.is_empty() or pl.get("_g_dist") == null: return
+	for _i in 10:
+		var all_in := true
+		for s in staged: if not in_goal_view(pl, s.at): all_in = false
+		if all_in: return
+		var before: float = pl._g_dist
+		pl._g_dist = before * 1.18
+		if pl.has_method("_clamp_goal"): pl._clamp_goal()
+		if pl._g_dist <= before + 0.01: return
 
 static func mark(pl: Node3D, at: Vector3, kind: String, size := 1.0) -> Node3D:
 	var m := Mark.new(); m.name = "Fail_" + kind; m.position = at; pl.add_child(m)
+	note("mark_" + kind, "", at)
 	var low: bool = str(pl.get("quality")) == "low"
 	match kind:
 		"burn":

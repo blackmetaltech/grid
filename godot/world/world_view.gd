@@ -1612,7 +1612,7 @@ func _draw_labels() -> void:
 			if not site_seen.has(tb): site_seen[tb] = true; _label_free(font, fs, sp2, tb, WorldMath.WHITE, placed)
 			continue
 		var col := WorldMath.GREY if v <= 0.0 else (WorldMath.AMBER if (v < 0.95 or v > 1.05) else WorldMath.WHITE)
-		_label_free(font, fs, sp2, "%s  %s" % [str(t.name), txt2], col, placed)
+		_label_free(font, fs, sp2, "%s  %s" % [str(t.name), txt2], FailStage.label_colour(str(t.id), col), placed)   # a failed element's label is the warning colour while the report is open
 	var yards_quiet: bool = _l3() or model.get("terrain", {}) is Dictionary and not (model.get("terrain", {}) as Dictionary).is_empty() and _scale() < 1.2   # chapter 2 overview: the yards' pu labels crowd the market mascot; zoom in (or tap a yard) to read them
 	var unsolved := not bool(model.get("solved", true))
 	for s in model.subs:
@@ -1632,7 +1632,7 @@ func _draw_labels() -> void:
 			var lp := to_screen(poly[poly.size() / 2]) + Vector2(0, -26)
 			for q in taken:
 				if absf(lp.y - q.y) < fs * 1.8 and absf(lp.x - q.x) < 160.0: lp.y = q.y + fs * 2.0   # drop below the town's name
-			_label(font, fs, lp, tr("WORLD_LOAD_FMT") % int(round(float(l.loading) * 100.0)), l.color)
+			_label(font, fs, lp, tr("WORLD_LOAD_FMT") % int(round(float(l.loading) * 100.0)), FailStage.label_colour(str(l.id), l.color))
 
 ## LOOK2 single-line overlay: every line as a thin screen-space stroke over the 3D conductors (an 11 kV span is sub-pixel at district
 ## scale), in the engine's loading-band colour; grey dashes when out of service. Stronger as the camera rises. The cut gets a red ring.
