@@ -127,7 +127,7 @@ describe('level plumbing', () => {
   });
   it('the ENS verdict prints its limit to one decimal (G9: 131.23751379137684 MWh)', () => {
     const s = sandbox().state as GridState; s.rules = { ...s.rules, maxEnsMWh: 131.23751379137684, horizonBlocks: 10 }; s.metrics.ensMWh = 200;
-    const r = levelResult(s, s.rules, 3) as { params?: { max: number } };
+    const r = levelResult(s, s.rules, 3) as unknown as { params?: { max: number } };
     expect(r.params?.max).toBe(131.2);
   });
   it('free play and levels without rules never end', () => { const e = sandbox(); e.act('tick', [20]); expect(e.state.status).toBe('playing'); });
