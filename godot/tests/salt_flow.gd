@@ -76,7 +76,15 @@ func _initialize() -> void:
 	var wantf: Dictionary = T.b.q("routePreview", ["B3", "B5", "rabbit", "pcc-11", null, 90.0, (rec.request.waypoints as Array).slice(1, (rec.request.waypoints as Array).size() - 1), "pin", "fog1"])
 	T.check(tray.chip_text.begins_with("re-strung") and tray.preview.cost.total == wantf.cost.total, "hovering the coast fog disc previews the re-string: %s" % tray.chip_text.get_slice("\n", 0))
 	tray.hover = -1
+	# G13 / B37 (hand play 12-08): a support card is open on the pin line when the fog disc is chosen
+	var open_id := TagView.route_id(str(rec.branchId), top)
+	T.check(tags.open("support", open_id), "the support card opens on the pin line")
+	var old_branch := str(rec.branchId)
 	var rs := tray.select_kit("coast", "fog1"); sync.call()
+	T.check(str(T.b.g.routes.back().branchId) == old_branch and tags.panel.visible, "the support card is still open on the re-strung line")
+	var card_lines: Array = tags.desc.get("ins_lines", [])
+	T.check(not card_lines.is_empty() and str(card_lines[0]).begins_with("Insulator: fog disc") and not bool(tags.desc.get("short", true)), "G13: the open support card shows the fog disc after the re-string, not the pin (%s)" % str(card_lines))
+	T.check(not tray.chip_text.contains("supports short"), "G13: the old salt note is gone from the chip after the re-string (%s)" % tray.chip_text.get_slice("\n", 0))
 	T.check(rs.get("ok", false) and T.b.g.routes.size() == 2, "re-string ok, still two lines (the district's L05 line and the harbour line)")
 	var r1: Dictionary = T.b.g.routes.back()
 	T.check(str(r1.request.insulatorId) == "pin" and str(r1.request.coastInsulatorId) == "fog1", "the line now records pin inland, fog disc on the coast (%s)" % str(r1.request))

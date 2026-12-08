@@ -95,6 +95,7 @@ func _build_tools() -> void:
 	rtray.sfx = func(cue: String): app.sfx(cue)
 	rtray.slot = tray_rect; rtray.locked = _night_locked; add_child(rtray)
 	rtray.mode_changed.connect(_pad_legend)
+	rtray.restrung.connect(func(): app.game_on_changed())   # G13: a re-strung line is news to the world, the tags and the budget
 	gtray = GridTray.new(); gtray.b = app.b; gtray.world = world; gtray.radio = radio; gtray.instruments = instruments
 	gtray.sfx = func(cue: String): app.sfx(cue)
 	gtray.slot = tray_rect; gtray.locked = _night_locked; add_child(gtray)

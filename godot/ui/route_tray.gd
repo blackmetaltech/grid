@@ -11,6 +11,7 @@ extends Control
 ## 50 m steps, B removes the last waypoint or cancels), keyboard (1-9 cells, S survey, Enter finish at the nearest yard, Backspace, Esc).
 
 signal mode_changed(mode: String)
+signal restrung   ## a laid line was re-strung with another kit: the world, the tags and the budget must show it (G13)
 const H := 96.0
 const PAD := 12.0
 const GAP := 6.0
@@ -433,6 +434,10 @@ func select_kit(what: String, id: String) -> Dictionary:
 	elif what == "span": kit.span = int(id)
 	var r := {"ok": true}
 	if before != kit: r = restring()
+	if int(r.get("restrung", 0)) > 0:   # G13 / B37: the old line's salt note and an open support card must not outlive the line they described
+		chip_text = ""; chip_dot = Color.TRANSPARENT; _note_of = {}
+		if tags != null: tags.refresh()
+		restrung.emit()
 	_cell_hover(); _survey_dirty(); queue_redraw()
 	return r
 
