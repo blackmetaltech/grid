@@ -105,3 +105,16 @@ Severity: high = blocks play, wrong result, crash, data loss. med = visible glit
 | P11 | cards (uncommitted only) | The first dashed polyline could loop for ever on float rounding and filled memory (earlyoom killed headless runs at 100+ GB). | high | flow runs 11-30 | fixed before commit (68c5ef9): guarded walk; never pushed |
 | P12 | cards | Keyboard: no way to step a card with the arrows or reach a demo control without the mouse; pad LB/RB did nothing on the card. | med | brief 11-30 | fixed 11-30 (68c5ef9): primer_keys.gd, tested in primer_flow |
 | C42 | WO-17 town (any place where the target sits in or behind a building) | GPU check 11-30: at pitch 8 a pan put the eye inside an apartment block (black frame): the spring arm pulled in to its 40 m minimum while still blocked. | high | docs/look2/primers/cam/province-L17-pan-pitch8-before.jpg | fixed 11-30 (f2f4eb8): no clear spot down to the minimum keeps the goal distance; after.jpg, pitch held at 8.00 |
+| G1 | finale loading card | Card sat about 110 s on a software renderer with one fixed line. | med | hand play 12-08 | fixed (d51325b): steady slow frame ends the wait, progress line counts seconds; GPU build time of the finale not measured |
+| G2 | report, Look around, Retry | Hint named a lever that is not on screen; Retry looked ignored for seconds. | med | hand play 12-08 | fixed (eba2c7a): hint names the red pin; Retry button says Starting again |
+| G3 | Career step 2 | Named F4.3 but two transformers are listed first. | low | hand play 12-08 | fixed (5ea2f17) in wording; the list order is unchanged |
+| G4 | WO-10 after Retry | House clicks dead: folded charts made the stage refuse the press. | high | hand play 12-08 | fixed (216227a), failed before in stage3d_truth |
+| G5 | WO-29 | Text said Brightwater's yard, pegs say Village yard. | low | hand play 12-08 | fixed (95c62c4) |
+| G6 | WO-26 | Report never compared the price prediction. | med | hand play 12-08 | fixed (ea61b6e) |
+| G7 | WO-17 | 15:00 report drawn at dusk. | low | hand play 12-08 | fixed (5ea2f17) by a line saying the frame is dusk |
+| G8 | Year review | Y2 target shown in Y1 Q4; strike banner while average passes. | low | hand play 12-08 | not done |
+| G9 | finale | ENS limit 14 decimals; long lamp 3 text; "1 times". | low | hand play 12-08 | partly fixed (95c62c4): limit rounded; lamp text and plurals not done |
+| G10 | WO-26 after Retry | Camera no longer shows the plants. | med | hand play 12-08 | not done |
+| G11 | WO-03 | Dragging a cable to the screen edge pans the view. | low | hand play 12-08 | not done |
+| G12 | finale | U4 listed as a shelf part though it is a run-time call. | low | hand play 12-08 | not done |
+| G13 | WO-29 | Stale pole label and "4 supports short" after the Fog disc (B37). | med | hand play 12-08 | fixed (b6bcd69); the 30 vs 33 count was not isolated |
