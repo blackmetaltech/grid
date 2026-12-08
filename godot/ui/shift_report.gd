@@ -267,6 +267,11 @@ static var _last_ms := 0.0
 static func _retry(app: CbApp, lid: String, mode: String) -> void:
 	if lid == "": app.new_game(mode); return
 	var design := design_of(app)
+	if DisplayServer.get_name() != "headless":   # G2 (hand play 12-08): on a slow machine the press looked ignored for seconds; the button says it was taken before the work starts
+		var rb := _button_named(host_node(), "Retry")
+		if rb != null: rb.disabled = true; rb.text = T("REP_RETRYING")
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
 	var bs = app.b.q("benchStatus"); var bench_job: bool = bs is Dictionary and bool(bs.get("active", false))   # chapter 1's bench (hut, reels, breaker) has its own line; every other job gets the plain one
 	WorkOrder.skip_once = true   # Retry never re-reads the docket (a tester met the briefing again and the step counter back at "Press Run"); the pin still opens it
 	var cq = app.b.q("coach"); var coach_at: int = int(cq.get("index", 0)) if cq is Dictionary and bool(cq.get("active", false)) else 0
@@ -287,6 +292,14 @@ static func _retry(app: CbApp, lid: String, mode: String) -> void:
 	if covered: GridLoading.uncover(app, ov)
 	var grid_job: bool = design.any(func(a): return str(a[0]) == "buildRoute")
 	if not design.is_empty() and ch != null: ch.radio.say("TOBI", T("REP_RETRY_PARTIAL") % refused if refused > 0 else T("REP_RETRY_KEPT_GRID" if grid_job else ("REP_RETRY_KEPT" if bench_job else "REP_RETRY_KEPT_BUILD")))
+
+static func _button_named(n: Node, nm: String) -> Button:
+	if n == null: return null
+	if n is Button and n.name == nm: return n
+	for c in n.get_children():
+		var r := _button_named(c, nm)
+		if r != null: return r
+	return null
 
 ## The bench design now on the table as a list of [action, args] (empty on grid levels or before anything is built).
 static func design_of(app: CbApp) -> Array:

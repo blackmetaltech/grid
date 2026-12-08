@@ -108,6 +108,8 @@ static func run(app: CbApp) -> void:
 	if look != null: look.pressed.emit()
 	await _frames(app, 3)
 	var pin_t: String = _texts(app.chrome.pin)
+	var hint := TranslationServer.translate("REP_LOOK_HINT")
+	ck.call(not hint.to_lower().contains("lever") and hint.contains("red pin") and hint.contains(TranslationServer.translate("PIN_INCIDENT").trim_suffix(" ▸")), "paper flow: the hint after Look around names the red pin on screen and no lever (G2): %s" % hint)
 	ck.call(app.modal() == null and pin_t.contains(TranslationServer.translate("PIN_INCIDENT")), "paper flow: after Look around the work-order pin reads Incident · Retry")
 	ck.call(app.chrome.radio.lines.any(func(l): return str(l.text).contains(TranslationServer.translate("REP_LOOK_HINT"))), "paper flow: the radio tells the player how to get back to work")
 	app.chrome.pin_pressed.emit(); await _frames(app, 3)
