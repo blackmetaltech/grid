@@ -174,14 +174,16 @@ static func compose(pl: Node3D, vs := Vector2.ZERO) -> void:
 	if sp == Vector3.INF or pl.get("_g_dist") == null: return
 	centre_in_free(pl, sp, vs)
 	composed = true
-	for _i in 10:
+	for _i in 18:
 		var all_in := true
 		for s in staged: if not bool(s.ctx) and not in_goal_view(pl, s.at, vs): all_in = false
 		if all_in: return
 		var before: float = pl._g_dist
 		pl._g_dist = before * 1.18
 		if pl.has_method("_clamp_goal"): pl._clamp_goal()
-		if pl._g_dist <= before + 0.01: return
+		if pl._g_dist <= before + 0.01:   # the place's own distance limit: a line longer than the frame can hold keeps its middle (the subject) and its ends become context
+			for s in staged: if str(s.kind) == "line_end" and not in_goal_view(pl, s.at, vs): s["ctx"] = true
+			return
 		centre_in_free(pl, sp, vs)
 
 static func mark(pl: Node3D, at: Vector3, kind: String, size := 1.0) -> Node3D:

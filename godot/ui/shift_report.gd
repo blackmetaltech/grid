@@ -151,9 +151,13 @@ static func _frame_for_report(app: CbApp, w: float) -> void:
 	if l3 == null or not is_instance_valid(l3) or not (l3 as Node3D).visible: return
 	var composed := false
 	if bool(_d.get("lost", false)):   # 11-29 class 2: what failed, from the engine; round 2: the subject is centred in the part the sheet leaves free, every staged element held in it
-		if not (_d.get("panel") as Control).has_meta("rep_glass"):   # the glass sheet is FailStage's own default (on the right); the paper sheet sits where _dock put it
+		var pnl := _d.get("panel") as Control
+		if not pnl.has_meta("rep_glass"):   # the glass sheet is FailStage's own default (on the right); the paper sheet sits where _dock put it
 			var dk := _dock(app, w)
 			FailStage.panel_override = Vector2(w / maxf(1.0, app.vw()), 1.0 if float(dk.left) + w * 0.5 > app.vw() * 0.5 else -1.0)
+		else:   # the glass sheet's real width (the P0 sheet is narrower than the 29 % default): its offsets are set before the slide-in
+			var pw := pnl.offset_right - pnl.offset_left
+			if pw > 100.0 and pw < app.vw() * 0.7: FailStage.panel_override = Vector2((pw + 32.0) / maxf(1.0, app.vw()), 1.0)
 		FailStage.focus(l3, FailStage.facts(app), app.get_viewport().get_visible_rect().size)
 		FailStage.panel_override = Vector2.ZERO
 		composed = FailStage.composed

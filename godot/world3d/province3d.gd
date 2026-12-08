@@ -2219,6 +2219,7 @@ func _fail_generic(_f: Dictionary) -> bool:
 		mid.y = ground(mid.x, mid.z)
 		FailStage.mark(self, mid + Vector3(0, 22.0, 0), "hot" if bool(worst.get("in_service", true)) else "trip", 14.0)
 		FailStage.note("overload" if bool(worst.get("in_service", true)) else "trip", str(worst.id), mid + Vector3(0, 22.0, 0))
+		FailStage.note("line_end", str(worst.id) + ":a", a); FailStage.note("line_end", str(worst.id) + ":b", b)   # round 3 (P0): both ends of the failed line stay clear of the sheet, not just its middle
 		pts.append(a); pts.append(b)
 	var k := 0
 	for t in dead:
