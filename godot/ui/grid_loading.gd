@@ -4,11 +4,23 @@ class_name GridLoading
 ## build starts, is modal while it runs, and stays up 0.4 s after, so the presses queued during the build are swallowed.
 
 ## The card alone: drawn (two frames in a real window), modal, focus released. `start` and a long Retry (ShiftReport._retry) both put it up first.
+## Is this frame "quick" for the card to come down? Under 150 ms always; on a slow renderer (software GL runs the 3D at 4 to 5 fps, a steady 200 to 250 ms a
+## frame) under 400 ms once the card has been up 3 s: the build's own frames are the seconds-long ones, so a steady 250 ms frame means the build is over.
+## G1 (hand play 12-08): the finale's card sat 110 s because no frame was ever under 150 ms; the wait ended at its 90 s cap.
+static func is_quick(frame_ms: int, up_ms: int) -> bool:
+	return frame_ms < 150 or (up_ms > 3000 and frame_ms < 400)
+
+## The line under the card while the world builds: the name of the step and the seconds so far, so a long build is seen to be working.
+static func progress_text(up_ms: int) -> String:
+	if up_ms < 2000: return TranslationServer.translate("UI_LOADING")
+	var k := (up_ms / 1000) % 3
+	return TranslationServer.translate("UI_LOADING_BUILD_%d" % k) % (up_ms / 1000)
+
 static func cover(app: CbApp) -> Control:
 	var ov := Control.new(); ov.name = "loading"; ov.set_meta("cb_modal", true); ov.mouse_filter = Control.MOUSE_FILTER_STOP
 	ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new(); dim.color = Color(0.02, 0.03, 0.05, 0.95); dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE; ov.add_child(dim)   # 11-28b (B32): at 0.72 the work order opening under it showed through the loading line
-	var lb := GridTheme.label(TranslationServer.translate("UI_LOADING"), 28, GridTheme.G_TEXT, "semi")
+	var lb := GridTheme.label(TranslationServer.translate("UI_LOADING"), 28, GridTheme.G_TEXT, "semi"); ov.set_meta("lb", lb)
 	lb.set_anchors_and_offsets_preset(Control.PRESET_CENTER); lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.grow_horizontal = Control.GROW_DIRECTION_BOTH; ov.add_child(lb)
 	app.root.add_child(ov)
 	if app.get_viewport().gui_get_focus_owner() != null: app.get_viewport().gui_release_focus()
@@ -38,7 +50,8 @@ static func start(app: CbApp, id: String, force := true) -> void:
 		app.set_meta("cb_input_block_until", Time.get_ticks_msec() + 600000)   # until the loop ends: one build frame can take seconds
 		if is_instance_valid(ov): ov.move_to_front()
 		await app.get_tree().process_frame
-		var now := Time.get_ticks_msec(); quick = quick + 1 if now - last < 150 else 0; last = now
+		var now := Time.get_ticks_msec(); quick = quick + 1 if is_quick(now - last, now - t0) else 0; last = now
+		if is_instance_valid(ov) and ov.has_meta("lb"): (ov.get_meta("lb") as Label).text = progress_text(now - t0)
 	app.set_meta("cb_input_block_until", Time.get_ticks_msec() + 400)
 	if OS.has_environment("CB_PADLOG"): print("LOADING quick t=%d" % Time.get_ticks_msec())
 	if is_instance_valid(ov) and DisplayServer.get_name() != "headless":
