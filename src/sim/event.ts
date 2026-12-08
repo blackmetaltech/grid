@@ -155,7 +155,7 @@ export function levelResult(s: Readonly<GridState>, rules: Readonly<Rules>, tick
   const fv = finaleVerdict(s, rules); if (fv) return lost(fv.key, fv.params);   // L28: Saltmarsh Island went dark
   const c3 = ch3Verdict(s, rules, ticksUsed); if (c3) return lost(c3.key, c3.params);   // chapter 3: cap fuse, THD, breaker failure, power factor at the peak
   if (rules.blackoutLoses && s.block.blackout) return lost('level.lost.blackout');
-  if (rules.maxEnsMWh !== null && m.ensMWh > rules.maxEnsMWh) return lost('level.lost.ens', { ens: Math.round(m.ensMWh * 10) / 10, max: rules.maxEnsMWh });
+  if (rules.maxEnsMWh !== null && m.ensMWh > rules.maxEnsMWh) return lost('level.lost.ens', { ens: Math.round(m.ensMWh * 10) / 10, max: Math.round(rules.maxEnsMWh * 10) / 10 });
   if (rules.maxCost !== null && m.cost > rules.maxCost) return lost('level.lost.cost', { cost: Math.round(m.cost), max: rules.maxCost });
   if (rules.minNadirHz !== null && m.nadirHz < rules.minNadirHz) return lost('level.lost.nadir', { nadir: Math.round(m.nadirHz * 100) / 100, min: rules.minNadirHz });
   if (rules.maxRocofHzS != null && (m.track.maxRocof ?? 0) > rules.maxRocofHzS + 1e-9) return lost('level.lost.rocof', { rocof: Math.round((m.track.maxRocof ?? 0) * 100) / 100, max: rules.maxRocofHzS, nadir: Math.round((m.track.nadirHz ?? 0) * 100) / 100 });
