@@ -297,6 +297,8 @@ static func _retry(app: CbApp, lid: String, mode: String) -> void:
 	var grid_job: bool = design.any(func(a): return str(a[0]) == "buildRoute")
 	if not design.is_empty() and ch != null: ch.radio.say("TOBI", T("REP_RETRY_PARTIAL") % refused if refused > 0 else T("REP_RETRY_KEPT_GRID" if grid_job else ("REP_RETRY_KEPT" if bench_job else "REP_RETRY_KEPT_BUILD")))
 
+const FRAME_AT_DUSK := ["L17"]   ## jobs whose failure falls by day but whose report frame is the dusk one (WO-17: 15:00)
+
 static func _button_named(n: Node, nm: String) -> Button:
 	if n == null: return null
 	if n is Button and n.name == nm: return n
@@ -497,6 +499,7 @@ static func _lost(app: CbApp, col: VBoxContainer, e: Dictionary, li: Dictionary,
 	if str(e.get("reason", "")) != "":   # 11-28b: a report opened before the end has no cause yet; no empty heading
 		col.add_child(PaperKit.lbl(T("REP_CAUSE"), 16, "mono", Color(PaperKit.INK, 0.72)))
 		col.add_child(PaperKit.lbl(str(e.reason), 18 if compact else 23, "semi", PaperKit.RED, true))
+		if str(li.get("id", "")) in FRAME_AT_DUSK: col.add_child(PaperKit.lbl(T("REP_FRAME_DUSK"), 15, "sans", Color(PaperKit.INK, 0.72), true))   # G7: the failure was by day, the frame behind the sheet holds dusk
 	var bs = app.b.q("benchStatus")
 	if bs is Dictionary and bs.get("active", false) and bool(bs.get("powered", false)) and (bs.bench as Dictionary).get("limits", {}).get("vMinV") != null:
 		col.add_child(PaperKit.lbl(T("REP_NUMBERS") % [WorkOrder.num(snappedf(float(bs.vMinV), 0.1)), WorkOrder.num(float(bs.bench.limits.vMinV))], 18, "sans", PaperKit.INK, true))

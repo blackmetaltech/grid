@@ -530,7 +530,7 @@ func _guide_card(sz: int, gq: int, hidden: int) -> void:
 		var w := worst_assets(1)
 		if not (d.projects as Array).is_empty(): body = T("CAR_GUIDE_Q1_DONE")
 		elif w.is_empty(): body = T("CAR_GUIDE_Q1_NONE")
-		else: body = T("CAR_GUIDE_Q1") % [str(w[0].id), str(w[0].capexText)]
+		else: body = T("CAR_GUIDE_Q1") % [str(w[0].id), str(w[0].id), str(w[0].capexText)]
 	elif gq == 2 and str(d.get("charter", "")) == "city": body = T("CAR_GUIDE_Q3_CABLE")   # 1.13: the tree card is hidden in an all-cable district
 	else: body = T("CAR_GUIDE_Q%d" % (gq + 1))
 	var bl := CareerKit.lbl(body, 20 if not compact else 18, GridTheme.TEXT, "sans", true); bl.name = "GuideText"; v.add_child(bl)
