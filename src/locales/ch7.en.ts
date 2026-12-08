@@ -95,6 +95,7 @@ export const EN_CH7: Record<string, string> = {
   'level.L26.place': 'The State · Control centre, 00:00',
   'level.L26.story1': 'TOBI: Coal is cheap and it sits in the north. The city is in the south. In between there is one wire.',
   'level.L26.story2': 'ADA: When the wire is full the south pays a different price from the north. That difference is what the wire is worth.',
+  'level.L26.predLine': 'You predicted {guess}/MWh at 20:00; the load area paid {actual}.',
   'level.L26.lesson': 'At 20:00 an equal-lambda dispatch would push {flow} MW through a corridor rated {cap} MW. Held at {op} MW (a 5 % operating margin), the load area pays λ = {ls}/MWh while the generation area pays {lg}: {diff}/MWh is the price of congestion. Hydro ran where the system price was above its water value of {nu}/MWh.',
   'level.lost.ch7.congestion': 'At {time} the corridor carried {flow} MW against a rating of {limit} MW and tripped. Cheapest-first and equal-lambda dispatch both ignore the wire; {aftermath} ({ens} MWh not served).',
   'level.lost.ch7.congestionDark': 'the load area went dark',

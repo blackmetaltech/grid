@@ -117,6 +117,13 @@ describe.each(['L23', 'L24', 'L25', 'L26', 'L27'])('%s lesson gate', (id) => {
     const li = e.engine.q('levelInfo') as { lesson: string }; expect(li.lesson.length).toBeGreaterThan(40); expect(li.lesson).not.toMatch(/\{/);
   });
 });
+describe('L26 lesson compares the prediction (G6)', () => {
+  it('names the guess and the result', () => {
+    const e = new Env(GAME); e.reset({ seed: 1, level: 'L26' }); for (const a of specOf('L26')!.lesson) e.step(a); e.step(TICK);
+    const t = (e.engine.q('levelInfo') as { lesson: string }).lesson;
+    expect(t).toMatch(/You predicted .*59\.2.*at 20:00; the load area paid /);
+  });
+});
 describe('L23 lesson recomputes', () => {
   it('I_f = ipu x kA/pu', () => {
     const e = new Env(GAME); e.reset({ seed: 1, level: 'L23' }); e.step({ name: 'setBreakerRating', args: [31.5] }); e.step(TICK);

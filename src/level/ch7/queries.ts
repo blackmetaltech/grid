@@ -136,7 +136,9 @@ export function ch7Lesson(s: GridState, lessonKey: string): string {
   }
   if (c.id === 'L26') {
     const d = c.l26!, un = studyL26({ ...d, mode: 'lambda' }), st = studyL26(d), F = SC.l26.corridorMW, ls = st.lam20.s, lg = st.lam20.g;
-    return t(lessonKey, { flow: Math.round(un.lam20.flowMW), cap: F, op: Math.round(F * SC.l26.corridorOpFrac), ls: ls === null ? '-' : pr(s, ls), lg: lg === null ? '-' : pr(s, lg), diff: ls === null || lg === null ? '-' : pr(s, ls - lg), nu: pr(s, hydroSchedule().nu) });
+    const guess = s.metrics.predictions.find((p) => p.id === 'lambda20');   // G6: the report says how the player's 20:00 price compared with the result
+    const cmp = guess && ls !== null ? ' ' + t('level.L26.predLine', { guess: formatMoney(guess.predicted, REGIONS.get(s.region), { decimals: 2 }), actual: pr(s, ls) }) : '';
+    return t(lessonKey, { flow: Math.round(un.lam20.flowMW), cap: F, op: Math.round(F * SC.l26.corridorOpFrac), ls: ls === null ? '-' : pr(s, ls), lg: lg === null ? '-' : pr(s, lg), diff: ls === null || lg === null ? '-' : pr(s, ls - lg), nu: pr(s, hydroSchedule().nu) }) + cmp;
   }
   const st = studyL27({ rating: c.l27!.rating, dispatch: c.l27!.dispatch }), ok = studyOf(s)?.track.predictionsOk ?? 0, a = examAnswers();
   return t(lessonKey, { three: r1(st.boardKA.threePh), slg: r1(st.boardKA.slg), lam: r2(a.ps21.lambda), ok, n: studyOf(s)?.track.predictionsMade ?? 0 });
