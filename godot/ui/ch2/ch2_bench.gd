@@ -184,8 +184,8 @@ func _from_frac(id: String, f: float) -> float:
 func _knob_press(h: Dictionary, p: Vector2) -> void:
 	var parts := _knob_parts(h.rect)
 	var id := str(h.id); var s := _spec(id)
-	if (parts.minus as Rect2).grow(6.0).has_point(p): _nudge(id, -1); drag_id = ""
-	elif (parts.plus as Rect2).grow(6.0).has_point(p): _nudge(id, 1); drag_id = ""
+	if (parts.minus as Rect2).grow(maxf(6.0, (GridMobile.tap(self) - 24.0) * 0.5)).has_point(p): _nudge(id, -1); drag_id = ""
+	elif (parts.plus as Rect2).grow(maxf(6.0, (GridMobile.tap(self) - 24.0) * 0.5)).has_point(p): _nudge(id, 1); drag_id = ""
 	else: _knob_drag(h, p)
 	if s.is_empty(): return
 

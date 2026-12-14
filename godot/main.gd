@@ -167,6 +167,7 @@ func game_build_chrome(r: Control) -> void:
 	chrome = GridChrome.new(); chrome.app = self; r.add_child(chrome); chrome.build()
 	get_window().size_changed.connect(func(): if chrome != null and is_instance_valid(chrome): chrome.call_deferred("refresh"))   # 1128c: a resized window (or one the window manager enlarged) left the cards where the old size put them
 	chrome.pin_pressed.connect(_on_pin)
+	GridMobile.setup(self)   # phones and tablets: Back, the app in the background, 48 dp targets, the 3D preset (ui/grid_mobile.gd)
 	get_tree().node_added.connect(func(n: Node): if n is Label or n is Button or n is LineEdit or n is RichTextLabel: (func(id: int): var c = instance_from_id(id); if c is Control: GridText.floor_control(c)).call_deferred(n.get_instance_id()))   # by id: a node freed before the deferred call ran   # a node freed before the deferred call ran raised "Cannot convert argument 1"   # 1.9: 16 px floor
 	if OS.is_debug_build() and OS.get_environment("CB_SEQ") != "": _qa_seq(OS.get_environment("CB_SEQ"))   # audit captures: timed steps in one window
 	if OS.get_environment("CB_SHOT_DIR") != "" and OS.get_environment("CB_SEQ") == "":   # QA hand play on a GPU window: save the viewport every CB_SHOT_EVERY seconds (default 5) as NNNN.png, no quit
@@ -201,8 +202,19 @@ func game_chrome_visible(v: bool) -> void:
 	if chrome != null: chrome.set_chrome_visible(v)
 func game_relayout() -> void:
 	if chrome != null: chrome.layout()
+	_safe_check()
 	for n in root.get_children():   # dialogs keep their scrim full-bleed behind the notch when the safe area changes
 		if n is PaperHost: PaperKit.bleed(self, n)
+## The shell insets the UI root by the safe area (`inset`: left, top, right, bottom). The kit measures the same area its own way (BM.safe_margins()):
+## when the kit's margin is larger on a side, a debug build says so once per layout, so the first run on a notched phone shows it in logcat.
+var _safe_said := ""
+func _safe_check() -> void:
+	if not OS.is_debug_build() or not GridMobile.is_mobile(): return
+	var m: Dictionary = BM.safe_margins(); var ins: Vector4 = inset
+	var line := "CB_SAFE kit=(%d,%d,%d,%d) shell=(%d,%d,%d,%d)" % [int(m.left), int(m.top), int(m.right), int(m.bottom), int(ins.x), int(ins.y), int(ins.z), int(ins.w)]
+	if m.left > ins.x + 1.0 or m.top > ins.y + 1.0 or m.right > ins.z + 1.0 or m.bottom > ins.w + 1.0: line += " SHORT"
+	if line != _safe_said: _safe_said = line; print(line)
+
 func game_toast(text: String, level: String) -> bool:
 	if chrome == null: return false
 	chrome.toast(text, level); return true
@@ -261,6 +273,7 @@ func _begin() -> void:
 	super()
 	if chrome != null and chrome.rtray != null: chrome.rtray.level = ""   # a restart or retry of the same job must not resume the old survey (review 2026-11-10)
 	WorkOrder.close_now()
+	GridMobile.alt = false   # the ALT switch never carries over into another job
 	PrimerCard.close_now()   # a card left from the job before (a restart, Next job) never stands over this one
 	if WorkOrder.auto:
 		var prs := PrimerCard.due(self)   # a job that introduces an idea: its primer first, once per save, then the work order

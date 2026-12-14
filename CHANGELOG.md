@@ -5,6 +5,7 @@ All notable changes to GRID. The release workflow publishes the section whose he
 ## [Unreleased]
 ### Added
 - **Saves that survive.** The BLACKMETAL kit is in: the launch screen with the studio banner, the launcher's graphics options, and a new "Saves" entry in the pause menu to export all saves to one `.bmsave` file, import it on another computer, or go back to an automatic snapshot. The career and settings files are now written atomically with three rotating backups, and a damaged file is restored from its backup at the next start.
+- **Phones and tablets (not yet run on a device).** What the right mouse button does is reachable by a finger: hold a stage's stepper for the fine step, or switch on ALT under the menu button (fine steps, a tray knob one step down, the survey's last waypoint back). The Career's 3D district zooms with a pinch and turns with two fingers. Buttons and text fields in menus and cards are 48 dp at least, the trays' targets on tablets too. Android's Back closes what is open or opens the pause menu, and never quits. In the background the night stops, the job is saved and the sound is off. A phone or tablet always gets the low 3D tier with a smaller 3D picture (70 % on a phone, 80 % on a tablet) and no more than 2x MSAA. Frame times on a phone are not measured.
 
 ## [1.19.0] - "Night Shift" (LOOK2 phase D; review in docs/CRITIQUE-1.19.md)
 Every job is now played in a 3D place, from the prologue to the finale, and each new idea starts with a short card.

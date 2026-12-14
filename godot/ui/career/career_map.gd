@@ -659,6 +659,31 @@ func _input3(e: InputEvent) -> void:
 		accept_event()
 	elif e is InputEventMagnifyGesture:
 		d3.zoom_at((e as InputEventMagnifyGesture).position + org, (e as InputEventMagnifyGesture).factor); accept_event()
+	elif e is InputEventScreenTouch:   # two fingers, as in every 3D place (WorldView): the pinch zooms, the pair moving together turns the view
+		var st := e as InputEventScreenTouch
+		if st.pressed: _touches[st.index] = st.position
+		else: _touches.erase(st.index)
+		_pinch_d = 0.0
+		if _touches.size() >= 2: _press = Vector2(-1, -1); _orbit_btn = 0; _dragged = true   # the first finger's drag (and its tap) ends here
+		if _touches.size() == 2: _mid = _touch_mid()
+	elif e is InputEventScreenDrag:
+		var sd := e as InputEventScreenDrag
+		_touches[sd.index] = sd.position
+		if _touches.size() == 2:
+			var ks := _touches.keys(); var a: Vector2 = _touches[ks[0]]; var c: Vector2 = _touches[ks[1]]
+			var dist := a.distance_to(c); var mid := (a + c) * 0.5
+			var dd := absf(dist - _pinch_d) if _pinch_d > 0.0 else 0.0; var mv := mid - _mid
+			if _pinch_d > 0.0 and dist > 4.0: d3.zoom_at(mid + org, dist / _pinch_d)
+			if _pinch_d > 0.0 and mv.length() > 2.0 * dd: d3.orbit_px(mv)
+			_pinch_d = dist; _mid = mid
+			accept_event()
+
+var _touches := {}               ## finger index -> position (this control's space)
+var _pinch_d := 0.0
+var _mid := Vector2.ZERO
+func _touch_mid() -> Vector2:
+	var ks := _touches.keys()
+	return ((_touches[ks[0]] as Vector2) + (_touches[ks[1]] as Vector2)) * 0.5
 
 func _process(_dt: float) -> void:
 	if _d3_mode():   # the camera moved (or the control did): the strokes and labels follow the scene

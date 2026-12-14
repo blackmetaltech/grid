@@ -130,7 +130,7 @@ func _init() -> void:
 func tx(key: String) -> String: return TranslationServer.translate(key)
 func active() -> bool: return visible
 func is_locked() -> bool: return locked.is_valid() and bool(locked.call())
-func hit_min() -> float: return maxf(48.0, CbLayout.tap()) if CbLayout.kind == "phone" else 0.0
+func hit_min() -> float: return maxf(maxf(48.0, CbLayout.tap()), GridMobile.tap(self)) if CbLayout.kind == "phone" or GridMobile.is_mobile() else 0.0   # tablets too; 48 dp by the kit's measure
 func _avail_right() -> float: return size.x - PAD - (TAG_W + GAP if _tag_inline else 0.0)
 
 # ---- state from the engine ------------------------------------------------------------------------------------------------------------
@@ -798,7 +798,7 @@ func _gui_input(e: InputEvent) -> void:
 				if i >= 0 and i == _press_idx and not _dragged:
 					hover = i
 					var left := mb.position.x < (items[i].rect as Rect2).get_center().x
-					activate(i, str(items[i].kind) == "knob" and left); accept_event()
+					activate(i, str(items[i].kind) == "knob" and (left or GridMobile.alt)); accept_event()
 				elif i < 0 and not _dragged and _max_scroll > 0.0:
 					if mb.position.x < PAD + 8.0: page(-1)
 					elif _scroll < _max_scroll - 1.0 and GridTray.on_more_tab(mb.position, _avail_right(), PAD): page(1)   # the whole more-parts tab

@@ -64,7 +64,31 @@ func build() -> void:
 	menu_btn = Button.new(); menu_btn.name = "Menu"; menu_btn.text = "☰"; menu_btn.flat = true; menu_btn.focus_mode = CbKit.focus_mode()
 	menu_btn.tooltip_text = TranslationServer.translate("MENU_TIP"); menu_btn.add_theme_font_size_override("font_size", GridTheme.fs(22))
 	menu_btn.pressed.connect(func(): app.open_menu()); add_child(menu_btn)
+	alt_btn = Button.new(); alt_btn.name = "Alt"; alt_btn.text = tr("ALT_BTN"); alt_btn.toggle_mode = true; alt_btn.focus_mode = Control.FOCUS_NONE; alt_btn.visible = false
+	alt_btn.tooltip_text = tr("ALT_TIP"); alt_btn.add_theme_font_override("font", GridTheme.font("semi")); alt_btn.add_theme_font_size_override("font_size", GridTheme.fs(16))
+	alt_btn.toggled.connect(_on_alt); add_child(alt_btn)
 	set_chrome_visible(false)
+
+## The ALT switch (phones and tablets, under the menu button): while it is on a tap counts as a right click, so a finger reaches what the right
+## mouse button does: the fine step of a stage's stepper, a tray knob one step down, the survey's last waypoint taken back. A hold does the same
+## for one tap (ui/ch4/ch4_base.gd, WorldView.long_pressed). Shown only where a right click does something.
+var alt_btn: Button = null
+func _alt_wanted() -> bool:
+	if not _on or not (GridMobile.is_mobile() or CbLayout.touch): return false
+	for h in [ch4, ch7, ch8]:
+		if h != null and h.visible: return true
+	return (rtray != null and rtray.visible) or (gtray != null and gtray.visible)
+
+func _on_alt(on: bool) -> void:
+	GridMobile.alt = on
+	_style_alt()
+	if radio != null: radio.say("SYS", tr("ALT_ON") if on else tr("ALT_OFF"), "sys")
+
+func _style_alt() -> void:
+	var on := GridMobile.alt
+	var sb := GridTheme._sb(Color(GridTheme.SODIUM, 0.92) if on else Color(GridTheme.INK, 0.92), GridTheme.SODIUM if on else Color(GridTheme.SODIUM_DIM, 0.6), 8, 2 if on else 1, 0.0)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]: alt_btn.add_theme_stylebox_override(st, sb)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]: alt_btn.add_theme_color_override(k, GridTheme.NIGHT if on else GridTheme.TEXT)
 
 ## LOOK2 (glass HUD over the 3D landscape): on while the 3D view shows. Read-only on the world; when it flips, restyle what holds a style and redraw the rest.
 func _look2_wanted() -> bool:
@@ -353,7 +377,14 @@ func layout() -> void:
 	if ch8 != null: ch8.layout()
 	if ch2 != null: ch2.layout()
 	if tray != null: tray.layout(); rtray.layout(); gtray.layout()
-	var tap := maxf(CbLayout.tap(), 36.0)
+	var tap := maxf(maxf(CbLayout.tap(), 36.0), GridMobile.tap(self))   # the shell's 7 mm, and never under the kit's 48 dp
+	if alt_btn != null:
+		alt_btn.visible = _alt_wanted()
+		if not alt_btn.visible and GridMobile.alt: GridMobile.alt = false   # the switch left with its screen: no hidden mode stays on
+		if alt_btn.button_pressed != GridMobile.alt: alt_btn.set_pressed_no_signal(GridMobile.alt)
+		_style_alt()
+		var aw := maxf(tap, alt_btn.get_minimum_size().x + 12.0)
+		alt_btn.custom_minimum_size = Vector2(aw, tap); alt_btn.size = Vector2(aw, tap); alt_btn.position = Vector2(w - M - aw, M + tap + 8.0)
 	menu_btn.custom_minimum_size = Vector2(tap, tap); menu_btn.size = Vector2(tap, tap); menu_btn.position = Vector2(w - M - tap, M)
 	# phone: a dark disc behind the ☰ so it reads as a button over a stage's text card, not a glyph inside it (tester, ch8)
 	var disc := GridTheme._sb(Color(GridTheme.INK, 0.92), Color(GridTheme.SODIUM_DIM, 0.6), int(tap / 2.0), 1, 0.0) if CbLayout.kind == "phone" else null

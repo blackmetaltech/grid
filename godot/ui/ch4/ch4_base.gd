@@ -21,6 +21,7 @@ var _sc := 1.0                   ## phone: the panel is laid out 660 wide and dr
 var _p0 := Vector2.ZERO          ## screen top-left of the panel
 var _panning := false
 var _pan_set := false
+var _hold := {}                  ## a finger is down on a hit and has not acted yet: {h, p, t, at}. A tap acts at the release, a hold of GridMobile.HOLD_S as the right button
 const PANEL_VW := 660.0
 const HUD_BOTTOM := 70.0
 
@@ -144,14 +145,22 @@ func _gui_input(e: InputEvent) -> void:
 			if str(h.kind) == "fold": _collapsed = not _collapsed; layout(); queue_redraw(); accept_event(); return
 			if str(h.kind) == "tog": _tog(str(h.id)); layout(); queue_redraw(); app.sfx("click"); accept_event(); return   # a view toggle works while the clock runs
 			if _locked(): app.toast(T("C4_LOCKED"), "warn"); app.sfx("bad"); accept_event(); return
-			h = h.duplicate(); h["right"] = e.button_index == MOUSE_BUTTON_RIGHT or e.shift_pressed
+			h = h.duplicate(); h["right"] = e.button_index == MOUSE_BUTTON_RIGHT or e.shift_pressed or GridMobile.alt   # ALT: the HUD's switch for a finger
 			drag_id = str(h.id) if str(h.kind) == "slider" and on_track(h.rect, _local(h, e.position)) else ""   # a press on − / + or the caption never starts a drag
+			if GridMobile.from_touch(e) and drag_id == "" and not bool(h.right):   # a finger has no right button: wait for the release (a tap) or for the hold (the fine step)
+				_hold = {"h": h, "p": _local(h, e.position), "t": 0.0, "at": e.position}; accept_event(); return
 			_press(h, _local(h, e.position)); accept_event()
-		else: drag_id = ""; _panning = false
+		else:
+			drag_id = ""; _panning = false
+			if not _hold.is_empty():
+				var hd := _hold; _hold = {}
+				if not _locked(): _press(hd.h, hd.p)
+				accept_event()
 	elif e is InputEventMouseMotion:
 		var hv := hit_at(e.position)
 		var hs := "%s/%s" % [str(hv.get("id", "")), str(hv.get("arg", ""))] if not hv.is_empty() else ""
 		if hs != hover: hover = hs; queue_redraw()
+		if not _hold.is_empty() and (e.position as Vector2).distance_to(_hold.at) > GridMobile.tap(self) * 0.5 + 8.0: _hold = {}   # the finger slid off: nothing happens
 		if _panning and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			_pan += (e as InputEventMouseMotion).relative; _clamp_pan(); layout(); queue_redraw(); accept_event(); return
 		if drag_id != "" and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and not _locked():
@@ -183,11 +192,27 @@ func _act(act: String, args: Array) -> bool:
 	return bool(r.get("ok", false))
 
 func _process(dt: float) -> void:
-	if not visible: return
+	if not visible: _hold = {}; return
 	_t += dt
+	_hold_tick(dt)
 	var l3 := _look3()
 	if l3 != _was3: _was3 = l3; layout()   # the 3D place came up (or went) after this level's first layout
 	if not CbSettings.reduced_motion: queue_redraw()
+
+## A finger held on a hit for GridMobile.HOLD_S: the hit acts as under the right mouse button (the fine step of a stepper), with a short buzz.
+func _hold_tick(dt: float) -> void:
+	if _hold.is_empty(): return
+	_hold.t = float(_hold.t) + dt
+	if float(_hold.t) < GridMobile.HOLD_S: return
+	var hd := _hold; _hold = {}
+	if _locked(): return
+	hd.h["right"] = true
+	_press(hd.h, hd.p)
+	if GridMobile.is_mobile() and not quiet: Input.vibrate_handheld(25)
+
+## How far a stepper's − and + reach past their 24 px squares: 6 px for a pointer, half of what a 48 dp finger lacks on a phone or tablet
+## (the stepper's own cell clips it).
+func _fat() -> float: return maxf(6.0, (GridMobile.tap(self) / maxf(_sc, 0.01) - 24.0) * 0.5)
 
 # ---- the 3D place: glass chips hung on its anchors --------------------------------------------------------------------------------
 const TOP := 92.0               ## below the work order pin

@@ -33,6 +33,8 @@ const S := {
 	"PRIMER_TTRIP": "time to trip", "PRIMER_NEAR": "near relay", "PRIMER_UP": "relay above", "PRIMER_NOW": "this fault",
 	"PRIMER_PLANT_hydro": "hydro", "PRIMER_PLANT_coal": "coal", "PRIMER_PLANT_gas": "gas", "PRIMER_PLANT_peaker": "peaker", "PRIMER_DEMANDL": "demand", "PRIMER_PRICEL": "price", "PRIMER_V_LAMP": "voltage at the lamp", "PRIMER_LOST": "heat lost", "PRIMER_PUSH_FLOW": "small push, big flow", "PRIMER_PUSH_FLOW_HI": "big push, small flow", "PRIMER_HOT_CABLE": "hot cable", "PRIMER_COOL_CABLE": "cool cable", "PRIMER_Q_HERE": "Q made here", "PRIMER_MARGIN": "margin",
 	"CODEX_TITLE": "Codex", "CODEX_SUB": "The idea behind each job. Open one to see it again.", "CODEX_CH": "Chapter %s", "CODEX_FIN": "Finale",
+	"ALT_BTN": "ALT", "ALT_TIP": "Alternate tap: what the right mouse button does. A hold does the same for one tap.",
+	"ALT_ON": "ALT is on. A tap now takes the fine step, turns a knob down, or takes the last waypoint back.", "ALT_OFF": "ALT is off. A hold still does it for one tap.",
 	"CAM_HINT": "Left-drag the ground to move the view. Right-drag turns and tilts it. The wheel zooms. Home and End zoom too; 0 resets the view.",
 	"KEY_CAM_WHEEL": "Zoom towards the pointer (the angle stays)", "KEY_CAM_LEFT": "Move the view", "KEY_CAM_RIGHT": "Turn and tilt the view",
 	"KEY_CAM_SHIFT": "Turn and tilt the view (one-button trackpads)", "KEY_CAM_KEYS": "Move, turn, tilt, zoom; 0 resets the view",

@@ -48,8 +48,8 @@ func _set_exc(v: float) -> void: _act("setExcitation", [snappedf(clampf(v, 0.5, 
 func _press(h: Dictionary, p: Vector2) -> void:
 	var pt := stepper_parts(h.rect)
 	# − / + step 0.01 pu of E; right-click or Shift steps 0.001 for the last few thousandths of Q (1.6: + moved 0.001 and "barely moved it")
-	if (pt.minus as Rect2).grow(6.0).has_point(p): _set_exc(_exc() - (0.001 if bool(h.get("right", false)) else 0.01))
-	elif (pt.plus as Rect2).grow(6.0).has_point(p): _set_exc(_exc() + (0.001 if bool(h.get("right", false)) else 0.01))
+	if (pt.minus as Rect2).grow(_fat()).has_point(p): _set_exc(_exc() - (0.001 if bool(h.get("right", false)) else 0.01))
+	elif (pt.plus as Rect2).grow(_fat()).has_point(p): _set_exc(_exc() + (0.001 if bool(h.get("right", false)) else 0.01))
 	elif on_track(h.rect, p): _drag(h, p)
 
 ## Left / Right arrows step the excitation while the pointer is over its slider (Shift: fine steps); elsewhere the arrows keep their usual jobs.

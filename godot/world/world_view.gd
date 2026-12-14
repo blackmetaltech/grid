@@ -657,7 +657,8 @@ func _gui_input(e: InputEvent) -> void:
 				if mb.pressed: _press = true; _press_pos = mb.position; _press_moved = 0.0; _press_t = 0.0; _press_long = false
 				else:
 					if _press and not _press_long and _press_moved < TAP_PX and _touches.size() < 2:
-						tapped.emit(mb.position); _tap_extras(mb.position, MOUSE_BUTTON_LEFT)
+						if GridMobile.alt: _tap_extras(mb.position, MOUSE_BUTTON_RIGHT)   # the HUD's ALT switch: a finger's right click (the route tool takes its last waypoint back)
+						else: tapped.emit(mb.position); _tap_extras(mb.position, MOUSE_BUTTON_LEFT)
 					_press = false
 			elif mb.button_index == MOUSE_BUTTON_RIGHT:   # a right click that did not pan is a tap too (the route tool: finish / undo)
 				if mb.pressed: _rpress = true; _rpress_moved = 0.0

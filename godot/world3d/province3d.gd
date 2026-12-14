@@ -10,7 +10,7 @@ extends Node3D
 const VEX := 1.0                 # vertical scale inside the map: 1 (the clearances on screen are the engine's)
 const PXM := RouteDraw.PX_PER_M  # WorldView's z px per metre
 
-var quality := "high"            # high (Forward+ discrete GPU) | medium | low (Compatibility / Mobile / CI)
+var quality := "high"            # high (Forward+ discrete GPU) | medium | low (Compatibility / integrated GPUs / phones and tablets / CI)
 var field: TerrainField
 var tm := 50.0
 var map_size := Vector2.ZERO     # metres
@@ -87,15 +87,17 @@ var _ft_at := 0.0
 static func pick_quality() -> String:
 	var q := OS.get_environment("CB_QUALITY")
 	if q != "": return q
+	if GridMobile.is_mobile(): return GridMobile.tier("medium")   # phones and tablets: the low tier, whatever the driver says (ui/grid_mobile.gd)
 	var rm := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "forward_plus"))
 	if DisplayServer.get_name() == "headless": return "low"
-	return quality_for(RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type())
+	return quality_for(RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type(), GridMobile.is_mobile())
 	@warning_ignore("unreachable_code")
 	return rm
 
 ## Pure part of pick_quality (tests/town_lights_truth.gd). An integrated GPU gets low even under Forward+: medium measured 118 ms a frame on a Radeon
 ## iGPU at 1280x800 (8 fps), low 12.6 ms (LOOK2 phase B).
-static func quality_for(drv: String, adapter: String, type: int) -> String:
+static func quality_for(drv: String, adapter: String, type: int, mobile := false) -> String:
+	if mobile: return "low"   # a phone or tablet GPU (ui/grid_mobile.gd adds a smaller 3D picture on top)
 	if drv == "gl_compatibility": return "low"
 	if type == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or type == RenderingDevice.DEVICE_TYPE_CPU: return "low"
 	if drv == "mobile": return "medium"

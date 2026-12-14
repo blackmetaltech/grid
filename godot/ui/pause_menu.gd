@@ -35,12 +35,12 @@ static func toggle(app: CbApp) -> bool:
 	for en in entries:
 		var b := PaperKit.btn(T(str(en[0])), bool(en[1]), en[2], 20 if compact else 22)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if compact: b.custom_minimum_size.y = 44.0
+		if compact: b.custom_minimum_size.y = maxf(44.0, GridMobile.tap(app.root))   # 48 dp at least (four rows of it fit the shortest phone)
 		holder.add_child(b)
 		if first == null: first = b
 	vb.add_child(PaperKit.rule())
 	var ct := cute_toggle(app)
-	if compact: ct.custom_minimum_size.y = 40.0
+	if compact: ct.custom_minimum_size.y = maxf(40.0, GridMobile.tap(app.root))
 	vb.add_child(ct)
 	PaperKit.slide_in(d, 40.0)
 	app.audio.play("open")
