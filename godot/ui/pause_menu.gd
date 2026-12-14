@@ -24,6 +24,7 @@ static func toggle(app: CbApp) -> bool:
 	entries.append(["PAUSE_RESTART", false, func(): _restart(app)])
 	if in_level: entries.append(["PAUSE_WO", false, func(): app.menus.close_menu(); WorkOrder.open(app)])
 	entries.append(["PAUSE_SETTINGS", false, func(): app.menus.close_menu(); app.open_settings()])
+	entries.append(["PAUSE_SAVES", false, func(): app.menus.close_menu(); BmSavesPanel.open(app)])   # export / import / snapshots (BLACKMETAL kit)
 	entries.append(["PAUSE_JOBS", false, func(): app.menus.close_menu(); Jobs.open(app)])
 	entries.append(["PAUSE_CODEX", false, func(): app.menus.close_menu(); PrimerCodex.open(app)])
 	entries.append(["PAUSE_TITLE_BTN", false, func(): app.menus.close_menu(); app.to_title()])

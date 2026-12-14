@@ -5,6 +5,9 @@ extends RefCounted
 
 static var path := "user://grid_career.cfg"
 
+## Every write of the career file goes through BmSave (temp file + read-back + rotating backups + atomic rename), never ConfigFile.save.
+static func _write(c: ConfigFile) -> void: BmSave.write_text(path, c.encode_to_text())
+
 static func T(key: String) -> String: return TranslationServer.translate(key)
 
 # ---- the saved code ---------------------------------------------------------------------------------------------------------------
@@ -24,7 +27,7 @@ static func save(app: CbApp) -> void:
 	var c := ConfigFile.new(); c.load(path)   # keep the other sections (the weekly bests)
 	c.set_value("c", "weekly", str(q.get("weekly", "")))
 	c.set_value("c", "code", str(q.code)); c.set_value("c", "year", int(q.year)); c.set_value("c", "quarter", int(q.quarter)); c.set_value("c", "score", score_int(q.score))
-	c.save(path)
+	_write(c)
 
 ## The score as the Career screen shows it (rounded, 11-28b B31: the save truncated, so Continue said 173 where the screen said 174).
 static func score_int(v) -> int: return roundi(float(v))
@@ -34,7 +37,7 @@ static func forget() -> void:   # the running career only: the weekly bests stay
 	if c.load(path) != OK: return
 	if c.has_section("c"): c.erase_section("c")
 	if c.get_sections().is_empty(): DirAccess.remove_absolute(path)
-	else: c.save(path)
+	else: _write(c)
 
 # ---- the weekly board (cobanana-scores) -------------------------------------------------------------------------------------------
 ## The shared leaderboard client, created on first use under /root/Scores. Only with a scores host: GRID ships none (there is no
@@ -143,7 +146,7 @@ static func weekly_record(key: String, score: int) -> int:
 	var best := weekly_best(key)
 	if not CbSettings.persist and path == "user://grid_career.cfg": return maxi(best, score)
 	if score > best:
-		var c := ConfigFile.new(); c.load(path); c.set_value("weekly", key, score); c.save(path)
+		var c := ConfigFile.new(); c.load(path); c.set_value("weekly", key, score); _write(c)
 	return maxi(best, score)
 
 ## The charter chooser: one button per charter, with the pressure it puts on the district.

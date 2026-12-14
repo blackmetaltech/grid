@@ -2,6 +2,10 @@
 
 All notable changes to GRID. The release workflow publishes the section whose heading contains `[x.y.z]`.
 
+## [Unreleased]
+### Added
+- **Saves that survive.** The BLACKMETAL kit is in: the launch screen with the studio banner, the launcher's graphics options, and a new "Saves" entry in the pause menu to export all saves to one `.bmsave` file, import it on another computer, or go back to an automatic snapshot. The career and settings files are now written atomically with three rotating backups, and a damaged file is restored from its backup at the next start.
+
 ## [1.19.0] - "Night Shift" (LOOK2 phase D; review in docs/CRITIQUE-1.19.md)
 Every job is now played in a 3D place, from the prologue to the finale, and each new idea starts with a short card.
 ### Added
