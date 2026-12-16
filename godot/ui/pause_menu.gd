@@ -27,6 +27,7 @@ static func toggle(app: CbApp) -> bool:
 	entries.append(["PAUSE_SAVES", false, func(): app.menus.close_menu(); BmSavesPanel.open(app)])   # export / import / snapshots (BLACKMETAL kit)
 	entries.append(["PAUSE_JOBS", false, func(): app.menus.close_menu(); Jobs.open(app)])
 	entries.append(["PAUSE_CODEX", false, func(): app.menus.close_menu(); PrimerCodex.open(app)])
+	if not compact: entries.append(["PAUSE_HOWTO", false, func(): app.menus.close_menu(); GridOnboard.open(app)])   # (a landscape phone's card holds four rows: there it is on the title)
 	entries.append(["PAUSE_TITLE_BTN", false, func(): app.menus.close_menu(); app.to_title()])
 	if OS.has_feature("pc") and not OS.has_feature("web"): entries.append(["PAUSE_SAVE_QUIT", false, func(): app.quit_game()])   # 11-28b (B30): only Ctrl+Q did it; a new player never found it
 	var holder: Container = vb

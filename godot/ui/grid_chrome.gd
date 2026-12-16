@@ -67,12 +67,30 @@ func build() -> void:
 	alt_btn = Button.new(); alt_btn.name = "Alt"; alt_btn.text = tr("ALT_BTN"); alt_btn.toggle_mode = true; alt_btn.focus_mode = Control.FOCUS_NONE; alt_btn.visible = false
 	alt_btn.tooltip_text = tr("ALT_TIP"); alt_btn.add_theme_font_override("font", GridTheme.font("semi")); alt_btn.add_theme_font_size_override("font_size", GridTheme.fs(16))
 	alt_btn.toggled.connect(_on_alt); add_child(alt_btn)
+	view_btn = Button.new(); view_btn.name = "View"; view_btn.text = tr("VIEW_TOP"); view_btn.focus_mode = Control.FOCUS_NONE; view_btn.visible = false
+	view_btn.tooltip_text = tr("VIEW_TIP"); view_btn.add_theme_font_override("font", GridTheme.font("semi")); view_btn.add_theme_font_size_override("font_size", GridTheme.fs(16))
+	view_btn.pressed.connect(_on_view); add_child(view_btn)
 	set_chrome_visible(false)
 
 ## The ALT switch (phones and tablets, under the menu button): while it is on a tap counts as a right click, so a finger reaches what the right
 ## mouse button does: the fine step of a stage's stepper, a tray knob one step down, the survey's last waypoint taken back. A hold does the same
 ## for one tap (ui/ch4/ch4_base.gd, WorldView.long_pressed). Shown only where a right click does something.
 var alt_btn: Button = null
+## The View key (touch screens, 3D places): a finger has no right-drag to tilt with, so one key gives the two views worth having. "Top" looks
+## straight down (the map to lay a route on); it then reads "Reset" and gives back the view the job opened with, as a double tap on open ground does.
+var view_btn: Button = null
+func _view_wanted() -> bool: return _on and (GridMobile.is_mobile() or CbLayout.touch) and _look2_wanted()
+func _on_view() -> void:
+	var w = app.get("grid_world") if app != null else null
+	if w == null: return
+	if w.view_is_top: w.view_reset()
+	else: w.view_top()
+	view_btn.text = tr("VIEW_RESET") if w.view_is_top else tr("VIEW_TOP")
+## A tool is in hand: taps are the tool's, so two quick taps never reset the view (WorldView.tool_busy).
+func tool_in_hand() -> bool:
+	for t in [tray, rtray, gtray]:
+		if t != null and t.visible and str(t.mode) != "": return true
+	return false
 func _alt_wanted() -> bool:
 	if not _on or not (GridMobile.is_mobile() or CbLayout.touch): return false
 	for h in [ch4, ch7, ch8]:
@@ -125,6 +143,7 @@ func _build_tools() -> void:
 	tags = TagView.new(); tags.b = app.b; tags.world = world; tags.instruments = instruments; tags.slot = tray_rect; add_child(tags)
 	tray.tags = tags; rtray.tags = tags; gtray.tags = tags
 	if world != null:
+		world.tool_busy = tool_in_hand
 		world.tapped.connect(on_world_tap); world.long_pressed.connect(on_world_long); world.hovered.connect(func(p): tray.on_hover(p); rtray.on_hover(p); gtray.on_hover(p))
 		if world.has_signal("route_item_pressed"): world.connect("route_item_pressed", _on_route_item)
 		if world.has_signal("ground_pressed"): world.connect("ground_pressed", func(m, button): rtray.on_ground_pressed(m, int(button)))
@@ -385,6 +404,15 @@ func layout() -> void:
 		_style_alt()
 		var aw := maxf(tap, alt_btn.get_minimum_size().x + 12.0)
 		alt_btn.custom_minimum_size = Vector2(aw, tap); alt_btn.size = Vector2(aw, tap); alt_btn.position = Vector2(w - M - aw, M + tap + 8.0)
+	if view_btn != null:
+		view_btn.visible = _view_wanted()
+		var wv = app.get("grid_world") if app != null else null
+		view_btn.text = tr("VIEW_RESET") if wv != null and wv.view_is_top else tr("VIEW_TOP")
+		var sbv := GridTheme._sb(Color(GridTheme.INK, 0.92), Color(GridTheme.SODIUM_DIM, 0.6), 8, 1, 0.0)
+		for st in ["normal", "hover", "pressed", "focus"]: view_btn.add_theme_stylebox_override(st, sbv)
+		var vw := maxf(tap, view_btn.get_minimum_size().x + 12.0)
+		var vy := M + tap + 8.0 + ((tap + 8.0) if alt_btn != null and alt_btn.visible else 0.0)   # under the menu key, and under ALT where ALT shows
+		view_btn.custom_minimum_size = Vector2(vw, tap); view_btn.size = Vector2(vw, tap); view_btn.position = Vector2(w - M - vw, vy)
 	menu_btn.custom_minimum_size = Vector2(tap, tap); menu_btn.size = Vector2(tap, tap); menu_btn.position = Vector2(w - M - tap, M)
 	# phone: a dark disc behind the ☰ so it reads as a button over a stage's text card, not a glyph inside it (tester, ch8)
 	var disc := GridTheme._sb(Color(GridTheme.INK, 0.92), Color(GridTheme.SODIUM_DIM, 0.6), int(tap / 2.0), 1, 0.0) if CbLayout.kind == "phone" else null
