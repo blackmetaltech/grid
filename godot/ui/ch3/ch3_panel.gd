@@ -16,6 +16,7 @@ const HEAD_H := 34.0
 
 func _gui_input(e: InputEvent) -> void:
 	if CbLayout.kind != "phone": return
+	if GridGesture.emulated(e): return   # a finger arrives twice (its mouse copy, then the touch): read both and the card folds and unfolds in one tap
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.position.y < HEAD_H:
 		collapsed = not collapsed; accept_event(); layout(); phasor.visible = visible and mode == "pf" and not collapsed; queue_redraw()
 	elif e is InputEventScreenTouch and e.pressed and e.position.y < HEAD_H:
