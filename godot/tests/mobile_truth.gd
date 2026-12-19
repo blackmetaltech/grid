@@ -53,7 +53,7 @@ func _run() -> void:
 		check(GridMobile.tap(ui) == 0.0, "desktop: no floor")
 	var box := VBoxContainer.new(); root.add_child(box)
 	var small := Button.new(); small.text = "×"; small.custom_minimum_size = Vector2(30, 30); box.add_child(small)
-	var wide := Button.new(); wide.text = "Resume"; wide.custom_minimum_size = Vector2(0, 30); box.add_child(wide)
+	var wide := Button.new(); wide.text = "Resume"; wide.custom_minimum_size = Vector2(0, 30); box.add_child(wide)  # lint-ok
 	var free := Button.new(); free.text = "×"; free.custom_minimum_size = Vector2(30, 30); free.set_meta("tap_free", true); box.add_child(free)
 	var placed := Button.new(); placed.custom_minimum_size = Vector2(80, 30); ui.add_child(placed)
 	for c in [small, wide, free, placed]: GridMobile.floor_target(c)

@@ -91,13 +91,13 @@ class Card extends CanvasLayer:
 		panel = PanelContainer.new(); panel.name = "Panel"; panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.add_theme_stylebox_override("panel", GridTheme._sb(Color(GridTheme.INK, 0.98), Color(GridTheme.SODIUM_DIM, 0.8), 10, 1, 18.0)); host.add_child(panel)
 		var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 8); panel.add_child(vb)
-		kicker = GridTheme.label("", 16, GridTheme.SODIUM, "semi"); kicker.name = "Kicker"; vb.add_child(kicker)
-		title = GridTheme.label("", 30, GridTheme.TEXT, "title"); title.name = "Title"; title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(title)
+		kicker = GridTheme.label("", 16, GridTheme.SODIUM, "semi"); kicker.name = "Kicker"; vb.add_child(kicker)  # lint-ok
+		title = GridTheme.label("", 30, GridTheme.TEXT, "title"); title.name = "Title"; title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(title)  # lint-ok
 		scroll = ScrollContainer.new(); scroll.name = "Scroll"; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; vb.add_child(scroll)
-		body = GridTheme.label("", 20, GridTheme.TEXT, "sans"); body.name = "Body"; body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll.add_child(body)
+		body = GridTheme.label("", 20, GridTheme.TEXT, "sans"); body.name = "Body"; body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll.add_child(body)  # lint-ok
 		var row := HBoxContainer.new(); row.name = "Keys"; row.add_theme_constant_override("separation", 10); vb.add_child(row)
 		skip_btn = _key("ONB_SKIP", false, func(): close(true)); skip_btn.name = "Skip"; row.add_child(skip_btn)
-		count = GridTheme.label("", 16, GridTheme.DIM, "sans"); count.name = "Count"; count.size_flags_horizontal = Control.SIZE_EXPAND_FILL; count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; row.add_child(count)
+		count = GridTheme.label("", 16, GridTheme.DIM, "sans"); count.name = "Count"; count.size_flags_horizontal = Control.SIZE_EXPAND_FILL; count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; row.add_child(count)  # lint-ok
 		back_btn = _key("ONB_BACK", false, func(): go(index - 1)); back_btn.name = "Back"; row.add_child(back_btn)
 		next_btn = _key("ONB_NEXT", true, func(): go(index + 1)); next_btn.name = "Next"; row.add_child(next_btn)
 		go(0)

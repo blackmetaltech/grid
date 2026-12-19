@@ -42,7 +42,7 @@ const S := {
 	"ONB_KICKER": "Before your first shift", "ONB_SKIP": "Skip", "ONB_BACK": "Back", "ONB_NEXT": "Next", "ONB_GO": "Start", "ONB_PAGE": "%d of %d",
 	"ONB_HOWTO": "How to play", "PAUSE_HOWTO": "How to play",
 	"ONB_1_T": "You keep the lights on",
-	"ONB_1_B": "GRID is a game about electricity as it really behaves. You are the new engineer on the night shift of a small power company. Each job is one real piece of a grid: first a lamp at the end of a long cable, later feeders, transformers, generators and a whole province of towns.",
+	"ONB_1_B": "GRID is a game about electricity as it really behaves. You are the new engineer on the night shift of a small power company. Each job is one piece of a grid: first a lamp at the end of a long cable, later feeders, transformers, generators and a whole province of towns.",
 	"ONB_2_T": "A job, start to finish",
 	"ONB_2_B": "Every job opens with a work order: the place, what is wrong and what counts as done. You build or set the equipment, then run the night and watch what the grid does. The shift report says what worked, what failed and why, and gives up to three lamps. Nothing is lost by failing: you see the reason and try again.",
 	"ONB_3_T": "What your hands do",

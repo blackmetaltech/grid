@@ -3,9 +3,20 @@
 All notable changes to GRID. The release workflow publishes the section whose heading contains `[x.y.z]`.
 
 ## [Unreleased]
+
+## [1.20.0] - "Pocket Grid"
+GRID goes onto phones and tablets as a preview-quality port, and saves become portable. Mobile is debug-signed and has been tried by the owner on one phone only.
 ### Added
-- **Saves that survive.** The BLACKMETAL kit is in: the launch screen with the studio banner, the launcher's graphics options, and a new "Saves" entry in the pause menu to export all saves to one `.bmsave` file, import it on another computer, or go back to an automatic snapshot. The career and settings files are now written atomically with three rotating backups, and a damaged file is restored from its backup at the next start.
-- **Phones and tablets (not yet run on a device).** What the right mouse button does is reachable by a finger: hold a stage's stepper for the fine step, or switch on ALT under the menu button (fine steps, a tray knob one step down, the survey's last waypoint back). The Career's 3D district zooms with a pinch and turns with two fingers. Buttons and text fields in menus and cards are 48 dp at least, the trays' targets on tablets too. Android's Back closes what is open or opens the pause menu, and never quits. In the background the night stops, the job is saved and the sound is off. A phone or tablet always gets the low 3D tier with a smaller 3D picture (70 % on a phone, 80 % on a tablet) and no more than 2x MSAA. Frame times on a phone are not measured.
+- **Saves that survive.** The BLACKMETAL kit is in: the launch screen with the studio banner and splash, the launcher's graphics options, and a new "Saves" entry in the pause menu to export all saves to one `.bmsave` file, import it on another computer, or go back to an automatic snapshot. The career and settings files are now written atomically with three rotating backups, and a damaged file is restored from its backup at the next start.
+- **Phones and tablets (preview).** What the right mouse button does is reachable by a finger: hold a stage's stepper for the fine step, or switch on ALT under the menu button (fine steps, a tray knob one step down, the survey's last waypoint back). Buttons and text fields in menus and cards are 48 dp at least. Android's Back closes what is open or opens the pause menu, and never quits. In the background the night stops, the job is saved and the sound is off. A phone or tablet always gets the low 3D tier with a smaller 3D picture (70 % on a phone, 80 % on a tablet) and no more than 2x MSAA. Frame times on a phone are not measured.
+- **Touch rework.** One gesture reader for all fingers: one finger moves the view like a map, two fingers pinch to zoom and turn, taps and holds are told apart, and the safe area (notch, bars) is respected.
+- **First-run introduction** on a touch device that says what the game is and how to move around before the first job.
+- **A new icon:** a steel transmission tower with amber lamps, with Android adaptive layers.
+- **Android debug build** workflow (`android-preview`, run by hand) that builds a debug-signed APK.
+### Changed
+- The Android package version follows the game version (1.20.0).
+### Known limits
+- The Android build is signed with a throwaway debug key, is arm64 only, and is not a Play Store build. Performance and the bundled engine sidecar are tested on a single phone only.
 
 ## [1.19.0] - "Night Shift" (LOOK2 phase D; review in docs/CRITIQUE-1.19.md)
 Every job is now played in a 3D place, from the prologue to the finale, and each new idea starts with a short card.

@@ -1,9 +1,9 @@
 # Debug-signed Android APK preview, published as a GitHub pre-release. Not part of the desktop release flow.
 name: android-preview
 on:
-  push:
-    branches: [claude/android-apk]
   workflow_dispatch:
+    inputs:
+      tag: { description: 'release tag (e.g. v1.20.0): build that tag and attach the APK to its release; empty = publish an android-preview pre-release', default: '' }
 
 env:
   GODOT_VERSION: 4.7.2
@@ -16,6 +16,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.tag || github.ref }}" }
       - name: Core submodule over SSH (deploy key CORE_SSH_KEY)
         env: { CORE_SSH_KEY: "${{ secrets.CORE_SSH_KEY }}" }
         run: |
@@ -72,7 +73,7 @@ jobs:
       - name: Name and checksum
         id: name
         run: |
-          n="${GAME}-android-preview-${{ github.run_number }}-debug.apk"
+          if [ -n "${{ inputs.tag }}" ]; then v="${{ inputs.tag }}"; v="${v#v}"; n="${GAME}-${v}-android-debug.apk"; else n="${GAME}-android-preview-${{ github.run_number }}-debug.apk"; fi
           cp godot/build/android/GRID.apk "$n"
           sha256sum "$n" > "$n.sha256"
           echo "apk=$n" >> "$GITHUB_OUTPUT"
@@ -85,6 +86,10 @@ jobs:
       - name: Publish pre-release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            gh release upload "${{ inputs.tag }}" "${{ steps.name.outputs.apk }}" "${{ steps.name.outputs.apk }}.sha256" --clobber
+            exit 0
+          fi
           cat > notes.md <<NOTES
           Debug-signed Android preview built by CI from the claude/mobile-port branch at ${GITHUB_SHA::7}. It is for sideloading only (enable installs from unknown sources); it is signed with a throwaway debug key, so it will not update over a different build's signature and is not a Play Store build. The author has not installed or run it on any device: arm64-v8a only (no 32-bit or x86 emulator support), and it is unverified that it installs, launches, that the bundled Node sidecar starts, that touch controls work, and that performance or saves behave on real hardware. Expect rough edges.
           NOTES
