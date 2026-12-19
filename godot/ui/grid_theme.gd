@@ -79,9 +79,12 @@ const G_TICK := Color(0.82, 0.90, 0.97, 0.85)
 static var look2 := false
 static var charts_folded := false   ## 11-28b audit: V (or the chip under the job title) folds every chart and text card away, so the place fills the screen
 
-## Dark glass panel: 1 px hairline, radius 4, no shadow.
+## Dark glass panel: 1 px hairline, radius 4, a soft shadow under it.
 static func glass_sb(alpha := 0.72, r := 4, pad := 12.0) -> StyleBoxFlat:
-	return _sb(Color(GLASS, alpha), HAIR, r, 1, pad)
+	# a soft shadow under the pane lifts it off the place behind it (the hairline alone is lost over a bright scene)
+	var s := _sb(Color(GLASS, alpha), HAIR, r, 1, pad); s.anti_aliasing = true
+	s.shadow_color = Color(0, 0, 0, 0.38); s.shadow_size = 10; s.shadow_offset = Vector2(0, 3)
+	return s
 
 ## A tray cell in glass: fill as the caller chose it, hairline edge, sodium when lit.
 static func glass_cell_sb(fill: Color, lit: bool) -> StyleBoxFlat:
