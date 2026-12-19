@@ -19,6 +19,7 @@ var panel := Rect2()
 var hits: Array = []           ## {rect, id, kind: "knob"|"step"|"chip"|"predict", ...}
 var pending := {}              ## action name -> arg, applied once per frame (a drag sends many)
 var drag_id := ""
+var _grab_dx := 0.0              ## how far from the thumb's centre the press that holds it landed
 var predict_edit: LineEdit
 var predict_btn: Button
 var predict_msg := ""
@@ -184,14 +185,19 @@ func _from_frac(id: String, f: float) -> float:
 func _knob_press(h: Dictionary, p: Vector2) -> void:
 	var parts := _knob_parts(h.rect)
 	var id := str(h.id); var s := _spec(id)
-	if (parts.minus as Rect2).grow(6.0).has_point(p): _nudge(id, -1); drag_id = ""
-	elif (parts.plus as Rect2).grow(6.0).has_point(p): _nudge(id, 1); drag_id = ""
-	else: _knob_drag(h, p)
+	if (parts.minus as Rect2).grow(maxf(6.0, (GridMobile.tap(self) - 24.0) * 0.5)).has_point(p): _nudge(id, -1); drag_id = ""
+	elif (parts.plus as Rect2).grow(maxf(6.0, (GridMobile.tap(self) - 24.0) * 0.5)).has_point(p): _nudge(id, 1); drag_id = ""
+	else:
+		# A press on the thumb takes hold of it where it is (a resting thumb changed the value); a press elsewhere on the track sets it there.
+		var tr: Rect2 = parts.track
+		var tx := tr.position.x + _to_frac(id, _value(id)) * tr.size.x
+		_grab_dx = p.x - tx if absf(p.x - tx) <= maxf(14.0, GridMobile.tap(self) * 0.5) else 0.0
+		if _grab_dx == 0.0: _knob_drag(h, p)
 	if s.is_empty(): return
 
 func _knob_drag(h: Dictionary, p: Vector2) -> void:
 	var tr: Rect2 = _knob_parts(h.rect).track
-	var f := clampf((p.x - tr.position.x) / tr.size.x, 0.0, 1.0)
+	var f := clampf((p.x - _grab_dx - tr.position.x) / tr.size.x, 0.0, 1.0)
 	var id := str(h.id); var v := _from_frac(id, f)
 	if not is_equal_approx(v, _value(id)): _queue(str(_spec(id).act), v if id in ["field", "area"] else int(v))
 

@@ -167,6 +167,7 @@ func game_build_chrome(r: Control) -> void:
 	chrome = GridChrome.new(); chrome.app = self; r.add_child(chrome); chrome.build()
 	get_window().size_changed.connect(func(): if chrome != null and is_instance_valid(chrome): chrome.call_deferred("refresh"))   # 1128c: a resized window (or one the window manager enlarged) left the cards where the old size put them
 	chrome.pin_pressed.connect(_on_pin)
+	GridMobile.setup(self)   # phones and tablets: Back, the app in the background, 48 dp targets, the 3D preset (ui/grid_mobile.gd)
 	get_tree().node_added.connect(func(n: Node): if n is Label or n is Button or n is LineEdit or n is RichTextLabel: (func(id: int): var c = instance_from_id(id); if c is Control: GridText.floor_control(c)).call_deferred(n.get_instance_id()))   # by id: a node freed before the deferred call ran   # a node freed before the deferred call ran raised "Cannot convert argument 1"   # 1.9: 16 px floor
 	if OS.is_debug_build() and OS.get_environment("CB_SEQ") != "": _qa_seq(OS.get_environment("CB_SEQ"))   # audit captures: timed steps in one window
 	if OS.get_environment("CB_SHOT_DIR") != "" and OS.get_environment("CB_SEQ") == "":   # QA hand play on a GPU window: save the viewport every CB_SHOT_EVERY seconds (default 5) as NNNN.png, no quit
@@ -200,9 +201,42 @@ func game_build_chrome(r: Control) -> void:
 func game_chrome_visible(v: bool) -> void:
 	if chrome != null: chrome.set_chrome_visible(v)
 func game_relayout() -> void:
+	if root != null and GridMobile.is_mobile(): GridSafe.fit(self, true)   # the root is on the screen before anything is laid out in it (ui/grid_safe.gd; no-op off a device)
 	if chrome != null: chrome.layout()
+	_safe_check()
 	for n in root.get_children():   # dialogs keep their scrim full-bleed behind the notch when the safe area changes
 		if n is PaperHost: PaperKit.bleed(self, n)
+## The shell insets the UI root by the safe area (`inset`: left, top, right, bottom). The kit measures the same area its own way (BM.safe_margins()):
+## when the kit's margin is larger on a side, a debug build says so once per layout, so the first run on a notched phone shows it in logcat.
+var _safe_said := ""
+func _safe_check() -> void:
+	if not OS.is_debug_build() or not GridMobile.is_mobile(): return
+	var m: Dictionary = BM.safe_margins(); var ins: Vector4 = inset
+	var line := "CB_SAFE kit=(%d,%d,%d,%d) shell=(%d,%d,%d,%d)" % [int(m.left), int(m.top), int(m.right), int(m.bottom), int(ins.x), int(ins.y), int(ins.z), int(ins.w)]
+	if m.left > ins.x + 1.0 or m.top > ins.y + 1.0 or m.right > ins.z + 1.0 or m.bottom > ins.w + 1.0: line += " SHORT"
+	if line != _safe_said: _safe_said = line; print(line)
+
+## A phone answers (0, 0, 0, 0) for its safe area until the window has its insets, the other orientation's rectangle while it turns, and sends
+## no resize when a landscape phone is turned over. A shell that trusts those puts the interface off the screen ("shifted and cut off", the
+## owner's first APK of EQUILIBRIUM). So the answer is read again four times a second: a new one goes to the shell, and GridSafe checks the
+## root the shell made and repairs it (one GRID_SAFE line per change in a debug build's log).
+var _sa_last := Rect2i()
+var _sa_t := 0.0
+var _sa_loops := 0
+func _watch_safe_area(dt: float) -> void:
+	if root == null or not GridMobile.is_mobile(): return
+	_sa_t += dt
+	if _sa_t < 0.25: return
+	_sa_t = 0.0
+	if not bool(GridSafe.device().known): return   # a desktop imitating a phone: the shell's own insets stand
+	var sa := DisplayServer.get_display_safe_area()
+	var moved := sa != _sa_last
+	_sa_last = sa
+	if moved and has_method("_apply_safe_area"): call("_apply_safe_area")
+	if GridSafe.fit(self, true) or moved:
+		if _sa_loops < 4 and has_method("_relayout"): _sa_loops += 1; call("_relayout")   # bounded: never a layout loop with a shell that puts its own insets back
+	else: _sa_loops = 0
+
 func game_toast(text: String, level: String) -> bool:
 	if chrome == null: return false
 	chrome.toast(text, level); return true
@@ -261,6 +295,8 @@ func _begin() -> void:
 	super()
 	if chrome != null and chrome.rtray != null: chrome.rtray.level = ""   # a restart or retry of the same job must not resume the old survey (review 2026-11-10)
 	WorkOrder.close_now()
+	GridMobile.alt = false   # the ALT switch never carries over into another job
+	if grid_world != null: grid_world.view_is_top = false; grid_world.gesture.cancel()
 	PrimerCard.close_now()   # a card left from the job before (a restart, Next job) never stands over this one
 	if WorkOrder.auto:
 		var prs := PrimerCard.due(self)   # a job that introduces an idea: its primer first, once per save, then the work order
@@ -273,7 +309,7 @@ func _cam_hint() -> void:
 	if chrome == null or chrome.radio == null or grid_world == null or grid_world.look3d == null or not grid_world.look3d.visible: return
 	if GridSettings.seen("cam_hint"): return
 	GridSettings.mark_seen("cam_hint")
-	chrome.radio.say("TOBI", tr("CAM_HINT"), "sys")
+	chrome.radio.say("TOBI", tr("CAM_HINT_TOUCH") if GridMobile.is_mobile() else tr("CAM_HINT"), "sys")
 
 ## Core re-applies the drawer cover on every relayout (_cover_of(home) = drawer_w, 68 % of a handheld screen) even though GRID's home drawer is
 ## blank and hidden: the island then fitted into the left third of a 1280x800 screen. Keep the world uncovered whenever no drawer shows.
@@ -355,6 +391,7 @@ func _process(dt: float) -> void:
 		_hitch_last = Performance.get_monitor(Performance.TIME_PROCESS)
 		print("CB_HITCH t=%.2f frame_ms=%.0f process_ms=%.0f level=%s" % [Time.get_ticks_msec() / 1000.0, dt * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, str(b.q("levelInfo").get("id", "-")) if started else "title"])   # frames over CB_HITCH ms, for stall hunts
 	_poll_tick()
+	_watch_safe_area(dt)
 	super(dt)
 	if _bullet_until > 0 and Time.get_ticks_msec() > _bullet_until: _bullet_until = 0; cfg.tick_seconds = TICKS_NORMAL.duplicate()
 	if OS.has_environment("CB_CLEAN") and chrome != null and chrome.visible: chrome.visible = false   # QA captures: the world only

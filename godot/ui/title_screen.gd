@@ -39,6 +39,7 @@ static func build(app: CbApp, root: Control) -> bool:
 	entries.append([T("CAR_TITLE_LINE"), "career", func(): Career.open(app)])
 	# Sandbox stays off the title until it has its own tray and map (DEPTH.md §6.4); an empty board with the old Build drawer was a dead end
 	if OS.has_environment("CB_SANDBOX"): entries.append([T("TITLE_SANDBOX"), "sandbox", func(): app.new_game("sandbox")])
+	entries.append([T("ONB_HOWTO"), "howto", func(): GridOnboard.open(app)])
 	entries.append([T("TITLE_SETTINGS"), "settings", func(): app.open_settings()])
 	if not CbLayout.is_mobile(): entries.append([T("TITLE_QUIT"), "quit", func(): app.quit_game()])
 	for en in entries:
@@ -63,7 +64,7 @@ static func new_night_shift(app: CbApp) -> void:
 	if CbSettings.last_mode == "" or CbSettings.last_mode == "sandbox": CbSettings.last_mode = "learner"
 	var ids: Array = Jobs.list(app).map(func(lv): return str(lv.id))
 	var id := first_job(ids)
-	GridLoading.start(app, id)
+	GridOnboard.gate(app, func(): GridLoading.start(app, id))   # a new save: what the game is and how it is played, once, before the first job (ui/grid_onboard.gd)
 
 ## The job a new night shift opens on: the prologue (11-28b, B21, DECISIONS 30; its report leads to WO-01), else WO-01, else the first listed.
 static func first_job(ids: Array) -> String:

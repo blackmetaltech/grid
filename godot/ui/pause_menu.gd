@@ -24,8 +24,10 @@ static func toggle(app: CbApp) -> bool:
 	entries.append(["PAUSE_RESTART", false, func(): _restart(app)])
 	if in_level: entries.append(["PAUSE_WO", false, func(): app.menus.close_menu(); WorkOrder.open(app)])
 	entries.append(["PAUSE_SETTINGS", false, func(): app.menus.close_menu(); app.open_settings()])
+	entries.append(["PAUSE_SAVES", false, func(): app.menus.close_menu(); BmSavesPanel.open(app)])   # export / import / snapshots (BLACKMETAL kit)
 	entries.append(["PAUSE_JOBS", false, func(): app.menus.close_menu(); Jobs.open(app)])
 	entries.append(["PAUSE_CODEX", false, func(): app.menus.close_menu(); PrimerCodex.open(app)])
+	if not compact: entries.append(["PAUSE_HOWTO", false, func(): app.menus.close_menu(); GridOnboard.open(app)])   # (a landscape phone's card holds four rows: there it is on the title)
 	entries.append(["PAUSE_TITLE_BTN", false, func(): app.menus.close_menu(); app.to_title()])
 	if OS.has_feature("pc") and not OS.has_feature("web"): entries.append(["PAUSE_SAVE_QUIT", false, func(): app.quit_game()])   # 11-28b (B30): only Ctrl+Q did it; a new player never found it
 	var holder: Container = vb
@@ -34,12 +36,12 @@ static func toggle(app: CbApp) -> bool:
 	for en in entries:
 		var b := PaperKit.btn(T(str(en[0])), bool(en[1]), en[2], 20 if compact else 22)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if compact: b.custom_minimum_size.y = 44.0
+		if compact: b.custom_minimum_size.y = maxf(44.0, GridMobile.tap(app.root))   # 48 dp at least (four rows of it fit the shortest phone)
 		holder.add_child(b)
 		if first == null: first = b
 	vb.add_child(PaperKit.rule())
 	var ct := cute_toggle(app)
-	if compact: ct.custom_minimum_size.y = 40.0
+	if compact: ct.custom_minimum_size.y = maxf(40.0, GridMobile.tap(app.root))
 	vb.add_child(ct)
 	PaperKit.slide_in(d, 40.0)
 	app.audio.play("open")

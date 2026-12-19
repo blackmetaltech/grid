@@ -31,7 +31,7 @@ static func save_all() -> void:
 	if not CbSettings.persist: return
 	var c := ConfigFile.new()
 	c.set_value("a", "cute", cute); c.set_value("a", "stars", _stars); c.set_value("a", "passed", _passed); c.set_value("a", "seen", _seen)
-	c.save(path)
+	BmSave.write_text(path, c.encode_to_text())   # atomic, with backups (BLACKMETAL kit)
 
 ## Best lamps (0..3) earned on a job.
 static func stars(level_id: String) -> int:

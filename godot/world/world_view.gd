@@ -61,9 +61,10 @@ var _cam_btn := 0             # the mouse button whose drag moves the camera now
 var _cam_mode := 0            # what that drag does: 1 pan, 2 orbit, 0 nothing (it began on a placeable)
 var _cam_live := false        # past the dead zone (TAP_PX): a click that wobbles never moves the camera
 var _cam_moved := 0.0
-var _mid := Vector2.ZERO      # two-finger touch: the midpoint at the last event
-var _touches := {}
-var _pinch_d := 0.0
+var gesture := GridGesture.new()   # the fingers on the view (ui/grid_gesture.gd): one state machine for every touch; the emulated mouse is not read
+var twist_on := true          # two fingers turning about each other turn a 3D place (a pinch or a two-finger slide never does)
+var tool_busy := Callable()   # -> bool: a tool is in hand, so a double tap is two taps of the tool and never resets the view (set by the chrome)
+var _finger_mode := 1         # what the one-finger drag does: 1 slides the view, 0 nothing (it began on a placeable)
 var _nl := Color.WHITE        # night multiplier for colours
 var _night := 1.0
 var _gain := 1.0
@@ -86,6 +87,7 @@ var _rpress_moved := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	_touch_setup()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resized.connect(_refit)
 	set_process(true)
@@ -637,7 +639,9 @@ func key(e: InputEventKey) -> bool:
 ## and kept to its release: a second button or a modifier mid-drag changes nothing. A drag that starts on a site peg never moves the camera, a
 ## click that wobbles under TAP_PX does not either, and a release lost to a dialog (or outside the window) ends the drag at the next motion.
 func _gui_input(e: InputEvent) -> void:
-	if blocked or (app != null and app.modal() != null): _press = false; _rpress = false; _cam_end(); return
+	if blocked or (app != null and app.modal() != null): _press = false; _rpress = false; _cam_end(); gesture.cancel(); return
+	if GridGesture.emulated(e): return   # the engine's mouse copy of finger 0: the finger itself is read below (reading both moved the view twice)
+	if e is InputEventScreenTouch or e is InputEventScreenDrag: _finger(e); return
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
 		if mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -648,7 +652,7 @@ func _gui_input(e: InputEvent) -> void:
 			else: _zoom_at(mb.position, pow(1.12, notch) if up else pow(1.12, -notch))
 			return
 		if mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
-			if mb.pressed and _cam_btn == 0 and _touches.size() < 2:
+			if mb.pressed and _cam_btn == 0:
 				_cam_btn = mb.button_index; _cam_live = false; _cam_moved = 0.0
 				_cam_mode = 1 if mb.button_index == MOUSE_BUTTON_LEFT and not (mb.shift_pressed or mb.alt_pressed) else 2
 				if mb.button_index == MOUSE_BUTTON_LEFT and _l3() and str(pick(mb.position).get("kind", "")) == "peg": _cam_mode = 0   # a placeable: the press is a placement, never a camera move
@@ -656,8 +660,9 @@ func _gui_input(e: InputEvent) -> void:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				if mb.pressed: _press = true; _press_pos = mb.position; _press_moved = 0.0; _press_t = 0.0; _press_long = false
 				else:
-					if _press and not _press_long and _press_moved < TAP_PX and _touches.size() < 2:
-						tapped.emit(mb.position); _tap_extras(mb.position, MOUSE_BUTTON_LEFT)
+					if _press and not _press_long and _press_moved < TAP_PX:
+						if GridMobile.alt: _tap_extras(mb.position, MOUSE_BUTTON_RIGHT)   # the HUD's ALT switch: a finger's right click (the route tool takes its last waypoint back)
+						else: tapped.emit(mb.position); _tap_extras(mb.position, MOUSE_BUTTON_LEFT)
 					_press = false
 			elif mb.button_index == MOUSE_BUTTON_RIGHT:   # a right click that did not pan is a tap too (the route tool: finish / undo)
 				if mb.pressed: _rpress = true; _rpress_moved = 0.0
@@ -688,36 +693,76 @@ func _gui_input(e: InputEvent) -> void:
 		_zoom_at((e as InputEventMagnifyGesture).position, (e as InputEventMagnifyGesture).factor)
 	elif e is InputEventPanGesture:
 		_pan -= (e as InputEventPanGesture).delta * 12.0; _clamp_pan(); queue_redraw()
-	elif e is InputEventScreenTouch:
-		var st := e as InputEventScreenTouch
-		if st.pressed: _touches[st.index] = st.position
-		else: _touches.erase(st.index)
-		_pinch_d = 0.0
-		if _touches.size() >= 2: _cam_end()
-		if _touches.size() == 2: _mid = _touch_mid()
-	elif e is InputEventScreenDrag:
-		var sd := e as InputEventScreenDrag
-		_touches[sd.index] = sd.position
-		if _touches.size() == 2:   # two fingers: the pinch zooms; the pair moving together (not apart) turns the view
-			var ks := _touches.keys(); var a: Vector2 = _touches[ks[0]]; var c: Vector2 = _touches[ks[1]]
-			var d := a.distance_to(c); var mid := (a + c) * 0.5
-			var dd := absf(d - _pinch_d) if _pinch_d > 0.0 else 0.0; var mv := mid - _mid
-			if _l3():
-				if _pinch_d > 0.0 and d > 4.0: look3d.zoom_at(mid, d / _pinch_d)
-				if _pinch_d > 0.0 and mv.length() > 2.0 * dd: look3d.orbit_px(mv)
-			else:
-				if _pinch_d > 0.0 and d > 4.0: _zoom_at(mid, d / _pinch_d)
-				_pan += mv; _clamp_pan(); queue_redraw()
-			_pinch_d = d; _mid = mid
-		elif _l3() and _touches.size() == 1:
-			look3d.pan_px(sd.relative)
+
+# ---- fingers (docs/TOUCH.md) -------------------------------------------------------------------------------------------------------
+## One finger from open ground slides the view (the ground stays under it); from a site peg it moves nothing. Two fingers mean one thing until one
+## lifts: apart, together or moving together zoom about the point between them and slide with it; turning about each other turns a 3D place (yaw
+## only, `twist_on`). A tap is the left click, with ALT the right one; a rest of LONG_S is the long press; a double tap on open ground with no
+## tool in hand puts the view back (`view_reset`). Nothing eases between a finger and the camera's goal.
+func _touch_setup() -> void:
+	gesture.hold_ms = int(LONG_S * 1000.0)
+	gesture.twist = true
+	gesture.pressed.connect(func(i: int, p: Vector2):
+		_finger_mode = 0 if gesture.count() == 1 and _l3() and str(pick(p).get("kind", "")) == "peg" else 1)
+	gesture.dragged.connect(func(rel: Vector2, _p: Vector2):
+		if _finger_mode == 0: return
+		if _l3(): look3d.pan_px(rel)
+		else: _pan += rel; _clamp_pan(); queue_redraw())
+	gesture.pinched.connect(func(f: float, c: Vector2, pan: Vector2):
+		if _l3():
+			if pan != Vector2.ZERO: look3d.pan_px(pan)
+			if f != 1.0: look3d.zoom_at(c, f)
+		else:
+			_pan += pan
+			if f != 1.0: _zoom_at(c, f)
+			_clamp_pan(); queue_redraw())
+	gesture.twisted.connect(func(a: float, _c: Vector2):
+		if twist_on and _l3(): look3d.orbit_px(Vector2(-a / ORBIT_RAD_PX, 0.0)))   # yaw only: the fingers turn the ground the way they turn
+	gesture.tapped.connect(func(p: Vector2):
+		if GridMobile.alt: _tap_extras(p, MOUSE_BUTTON_RIGHT)   # the HUD's ALT switch: a finger's right click (the route tool takes its last waypoint back)
+		else: tapped.emit(p); _tap_extras(p, MOUSE_BUTTON_LEFT))
+	gesture.double_tapped.connect(func(p: Vector2):
+		if GridMobile.alt or (tool_busy.is_valid() and bool(tool_busy.call())): return
+		if not pick(p).is_empty(): return
+		view_reset())
+	gesture.held.connect(func(p: Vector2): long_pressed.emit(p))
+
+const ORBIT_RAD_PX := 0.006   ## radians of yaw per px of orbit_px (every 3D place: Province3D, Bay3D, Bench3D, Stage3D, District3D)
+
+func _finger(e: InputEvent) -> void:
+	gesture.feed(e)
+
+## A finger that went down on the view stays the view's: its drags and its lift are taken here, before the GUI, and while it is down a second finger
+## joins it wherever it lands, unless it lands on a control that works by touch (a key, a tray, a stage). Without this a pinch whose second finger
+## came down on a panel was a one-finger slide.
+func _input(e: InputEvent) -> void:
+	if gesture.count() == 0: return
+	if not is_visible_in_tree() or blocked or (app != null and app.modal() != null): gesture.cancel(); return
+	if not (e is InputEventScreenTouch or e is InputEventScreenDrag or GridGesture.emulated(e)): return
+	var on_control := false
+	if e is InputEventScreenTouch and e.pressed and not gesture.owns(e.index):
+		var c := GridGesture.control_at(get_viewport(), e.position)
+		on_control = c != null and c != self and not is_ancestor_of(c) and GridGesture.wants_finger(get_viewport(), e.position)
+	if gesture.take(make_input_local(e), on_control): get_viewport().set_input_as_handled()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_VISIBILITY_CHANGED:
+		if what != NOTIFICATION_VISIBILITY_CHANGED or not is_visible_in_tree(): gesture.cancel()   # no finger stays down in a view that is gone
+
+## The view as the job opened it (the HUD's View key, a double tap on open ground, key 0).
+func view_reset() -> void:
+	if _l3(): look3d.reset_camera()
+	else: _zoom = 1.0; _pan = Vector2.ZERO; queue_redraw()
+	view_is_top = false
+
+## A 3D place from straight above (as steep as the place allows), the way it faces now. The slanted view comes back with `view_reset`.
+var view_is_top := false
+func view_top() -> void:
+	if not _l3(): return
+	look3d.orbit_px(Vector2(0.0, 100000.0)); view_is_top = true
 
 func _cam_end() -> void:
 	_cam_btn = 0; _cam_mode = 0; _cam_live = false; _cam_moved = 0.0
-
-func _touch_mid() -> Vector2:
-	var ks := _touches.keys()
-	return ((_touches[ks[0]] as Vector2) + (_touches[ks[1]] as Vector2)) * 0.5
 
 static func _btn_mask(b: int) -> int:
 	match b:
@@ -743,6 +788,7 @@ func _process(dt: float) -> void:
 		_bld_at = Time.get_ticks_msec(); _bld_pending = false
 		if _bld_layer != null: _bld_layer.queue_redraw()
 	if _flash > 0.0: _flash = maxf(0.0, _flash - dt / 1.2); _top_layer.queue_redraw()
+	gesture.poll()
 	if _press and not _press_long and _press_moved < TAP_PX:
 		_press_t += dt
 		if _press_t >= LONG_S: _press_long = true; long_pressed.emit(_press_pos)

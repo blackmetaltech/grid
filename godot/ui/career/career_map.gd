@@ -612,6 +612,7 @@ func point_of(s: Dictionary) -> Vector2:
 
 func _gui_input(e: InputEvent) -> void:
 	if _d3_mode(): _input3(e); return
+	if e is InputEventScreenTouch or e is InputEventScreenDrag: return   # the flat map: the mouse copy of the finger picks (one reading, one pick)
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var s := pick_at(e.position)
 		if not s.is_empty(): picked.emit(s)
@@ -622,6 +623,8 @@ func _gui_input(e: InputEvent) -> void:
 ## the wheel and a pinch zoom only, towards the cursor.
 func _input3(e: InputEvent) -> void:
 	var org := get_global_rect().position
+	if GridGesture.emulated(e): accept_event(); return   # a finger is read as a finger
+	if e is InputEventScreenTouch or e is InputEventScreenDrag: _touch_setup(); gesture.feed(e); accept_event(); return
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -659,6 +662,35 @@ func _input3(e: InputEvent) -> void:
 		accept_event()
 	elif e is InputEventMagnifyGesture:
 		d3.zoom_at((e as InputEventMagnifyGesture).position + org, (e as InputEventMagnifyGesture).factor); accept_event()
+
+# ---- fingers: the same rule as every 3D place (WorldView, docs/TOUCH.md) ---------------------------------------------------------------
+## One finger slides the district, two zoom about the point between them and slide with it, or turn it when they turn about each other; a tap
+## picks; a double tap on nothing puts the view back. The engine's mouse copy of finger 0 is not read (it moved the view a second time).
+var gesture := GridGesture.new()
+var _g_on := false
+func _touch_setup() -> void:
+	if _g_on: return
+	_g_on = true
+	gesture.twist = true
+	gesture.dragged.connect(func(rel: Vector2, _p: Vector2): d3.pan_px(rel))
+	gesture.pinched.connect(func(f: float, c: Vector2, pan: Vector2):
+		if pan != Vector2.ZERO: d3.pan_px(pan)
+		if f != 1.0: d3.zoom_at(c + get_global_rect().position, f))
+	gesture.twisted.connect(func(a: float, _c: Vector2): d3.orbit_px(Vector2(-a / WorldView.ORBIT_RAD_PX, 0.0)))
+	gesture.tapped.connect(func(p: Vector2):
+		var s := pick_at(p)
+		if not s.is_empty(): picked.emit(s))
+	gesture.double_tapped.connect(func(p: Vector2): if pick_at(p).is_empty() and d3.has_method("reset_camera"): d3.reset_camera())
+
+func _input(e: InputEvent) -> void:
+	if gesture.count() == 0: return
+	if not is_visible_in_tree() or not _d3_mode(): gesture.cancel(); return
+	if not (e is InputEventScreenTouch or e is InputEventScreenDrag or GridGesture.emulated(e)): return
+	var on_control := false
+	if e is InputEventScreenTouch and e.pressed and not gesture.owns(e.index):
+		var c := GridGesture.control_at(get_viewport(), e.position)
+		on_control = c != null and c != self and not is_ancestor_of(c) and GridGesture.wants_finger(get_viewport(), e.position)
+	if gesture.take(make_input_local(e), on_control): get_viewport().set_input_as_handled()
 
 func _process(_dt: float) -> void:
 	if _d3_mode():   # the camera moved (or the control did): the strokes and labels follow the scene

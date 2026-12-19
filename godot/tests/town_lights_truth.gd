@@ -10,6 +10,7 @@ func _initialize() -> void:
 	T.check(Province3D.quality_for("forward_plus", "llvmpipe", RenderingDevice.DEVICE_TYPE_CPU) == "low", "a software renderer gets low")
 	T.check(Province3D.quality_for("gl_compatibility", "NVIDIA GeForce RTX 4090", RenderingDevice.DEVICE_TYPE_DISCRETE_GPU) == "low", "Compatibility is always low")
 	T.check(Province3D.quality_for("forward_plus", "NVIDIA GeForce RTX 4090", RenderingDevice.DEVICE_TYPE_DISCRETE_GPU) == "high", "a discrete NVIDIA gets high")
+	T.check(Province3D.quality_for("mobile", "Adreno (TM) 750", RenderingDevice.DEVICE_TYPE_OTHER, true) == "low" and Province3D.quality_for("forward_plus", "NVIDIA GeForce RTX 4090", RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, true) == "low", "a phone or tablet is always low")
 	var pairs: Array = []   # [v, mean energy] over every town seen
 	# 1. grid levels: building energy = V^2 of the bus in overlay('voltage'); a dead bus is dark
 	T.level("P0"); T.b.act("tick", [1]); _grid(T, pairs)
