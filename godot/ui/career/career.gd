@@ -233,9 +233,10 @@ static func jobs_row(app: CbApp, host: Control, compact: bool) -> Button:
 	var hb := HBoxContainer.new(); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE; hb.add_theme_constant_override("separation", 14); hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hb.offset_left = 16; hb.offset_right = -14; hb.offset_top = 6; hb.offset_bottom = -6; b.add_child(hb)
 	var mid := VBoxContainer.new(); mid.mouse_filter = Control.MOUSE_FILTER_IGNORE; mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mid.alignment = BoxContainer.ALIGNMENT_CENTER; mid.add_theme_constant_override("separation", 0); hb.add_child(mid)
-	mid.add_child(PaperKit.lbl(T("CAR_TITLE"), 26, "title", PaperKit.INK))
+	mid.add_child(PaperKit.lbl(T("CAR_TITLE"), 19 if PaperKit.glass else 26, "semi" if PaperKit.glass else "title", PaperKit.INK))
 	var br := PaperKit.lbl(T("CAR_JOBS_SAVED") % [int(sv.year), int(sv.quarter)] if not sv.is_empty() else T("CAR_JOBS_BRIEF"), 15, "sans", Color(_ink(), 0.72), true)
 	br.max_lines_visible = 1 if compact else 2; br.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; mid.add_child(br)
+	if PaperKit.glass: br.label_settings = GridTheme.settings(16, GridTheme.G_DIM, "sans"); br.autowrap_mode = TextServer.AUTOWRAP_OFF; br.clip_text = true; b.tooltip_text = br.text
 	if app.get("district3d") == null or CbLayout.kind == "phone": hb.add_child(Jobs.classic_chip())   # the district is drawn in 3D except on a phone and in the classic look
 	return b
 

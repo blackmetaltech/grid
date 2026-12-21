@@ -130,6 +130,17 @@ static func _fit(app: CbApp, d: Dictionary) -> void:
 	if pn.get_combined_minimum_size().y <= app.vs_h() - 16.0: return
 	close_now(); _force_short = true; instant_next = true; open(app); _force_short = false
 
+## Glass: a fold opened or shut on the open card; the card takes its new height round its middle.
+static func _refit_glass(d: Dictionary) -> void:
+	if not is_open() or _d != d: return
+	var pn: Control = d.panel
+	for i in 2: await pn.get_tree().process_frame
+	if not is_open() or _d != d or not is_instance_valid(pn): return
+	if pn.get_combined_minimum_size().y > (pn.get_parent() as Control).size.y - 16.0: return   # taller than the screen: it keeps its height (the scrolling sheet handles its own)
+	pn.set_anchors_preset(Control.PRESET_CENTER); pn.grow_vertical = Control.GROW_DIRECTION_BOTH; pn.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var w := pn.size.x
+	pn.offset_left = -w * 0.5; pn.offset_right = w * 0.5; pn.offset_top = 0; pn.offset_bottom = 0
+
 static func close_now() -> void:
 	if is_open(): (_d.host as Node).queue_free()
 	_d = {}
@@ -186,7 +197,7 @@ static func open(app: CbApp) -> void:
 static func _story(col: VBoxContainer, li: Dictionary, compact: bool) -> void:
 	var story: Array = li.get("story", [])
 	if story.is_empty(): return
-	col.add_child(PaperKit.lbl(T("WO_RADIO"), 14, "mono", Color(PaperKit.INK, 0.6)))
+	if not PaperKit.glass: col.add_child(PaperKit.lbl(T("WO_RADIO"), 14, "mono", Color(PaperKit.INK, 0.6)))
 	for line in story:
 		var sp := split_line(str(line))
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); col.add_child(row)
@@ -195,11 +206,11 @@ static func _story(col: VBoxContainer, li: Dictionary, compact: bool) -> void:
 		if sp[0] == "NIA" and GridSettings.cute and not compact: row.add_child(PaperKit.Tick.new())
 
 static func _goal(app: CbApp, col: VBoxContainer, li: Dictionary, compact: bool) -> void:
-	col.add_child(PaperKit.lbl(T("WO_GOAL"), 14, "mono", Color(PaperKit.INK, 0.6)))
-	col.add_child(PaperKit.lbl(str(li.brief), 18 if compact else 21, "semi", PaperKit.INK, true))
+	if not PaperKit.glass: col.add_child(PaperKit.lbl(T("WO_GOAL"), 14, "mono", Color(PaperKit.INK, 0.6)))
+	col.add_child(PaperKit.lbl(str(li.brief), (17 if compact else 20) if PaperKit.glass else (18 if compact else 21), "sans" if PaperKit.glass else "semi", PaperKit.INK, true))
 	var conds := conditions(app, li)
 	if not conds.is_empty():
-		col.add_child(PaperKit.lbl(T("WO_PASS"), 14, "mono", Color(PaperKit.INK, 0.6)))
+		col.add_child(GridTheme.label(T("WO_PASS"), 16, GridTheme.G_DIM, "sans") if PaperKit.glass else PaperKit.lbl(T("WO_PASS"), 14, "mono", Color(PaperKit.INK, 0.6)))
 		for c in conds:
 			var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); col.add_child(row)
 			var ck := PaperKit.Check.new(); if compact: ck.custom_minimum_size = Vector2(24, 24)
@@ -221,6 +232,21 @@ static func _content(app: CbApp, col: VBoxContainer, li: Dictionary, short := fa
 	var num_s := str(li.id).trim_prefix("L")
 	var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 12); col.add_child(head)
 	var hv := VBoxContainer.new(); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.add_theme_constant_override("separation", 2); head.add_child(hv)
+	if PaperKit.glass:   # 12-19 interface pass: the job's name at reading weight, its number and place as one dim line. Then the goal and the pass list;
+		# the radio talk and the lamps are behind a tap each, so the card is what to do and one key.
+		hv.add_child(PaperKit.lbl(str(li.title), 24 if compact else 30, "semi", PaperKit.INK, true))
+		var sub := T("JOBS_NUM") % num_s + ((" · " + str(li.place)) if str(li.get("place", "")) != "" else "")
+		var sl := GridTheme.label(sub, 16, GridTheme.G_DIM, "sans"); sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(sl)
+		_goal(app, col, li, compact)
+		var d0 := _d
+		var refit := func(): _refit_glass(d0)
+		var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 6); _story(sv, li, compact)
+		if sv.get_child_count() > 0: var sf := GridTheme.fold(T("WO_RADIO"), sv, refit); sf.name = "StoryFold"; col.add_child(sf)
+		var lv := VBoxContainer.new(); lv.add_theme_constant_override("separation", 2)
+		var lt := lamp_texts(li)
+		for i in lt.size(): lv.add_child(PaperKit.lbl("%d   %s" % [i + 1, str(lt[i])], 16, "sans", PaperKit.INK, true))
+		if not lt.is_empty(): var lf := GridTheme.fold(T("WO_STARS"), lv, refit); lf.name = "LampFold"; col.add_child(lf)
+		return
 	var t := PaperKit.lbl(T("WO_TITLE") % [num_s, str(li.title).to_upper()], (26 if compact else 34) if PaperKit.glass else (36 if compact else 54), "title", PaperKit.INK, true); hv.add_child(t)
 	if str(li.get("place", "")) != "": hv.add_child(PaperKit.lbl(str(li.place), 15 if compact else 18, "semi", Color(PaperKit.INK, 0.75), true))
 	if GridSettings.cute and not compact: head.add_child(PaperKit.Doodle.new())
@@ -245,9 +271,10 @@ static func _footer(app: CbApp, vb: VBoxContainer, li: Dictionary, fresh: bool) 
 			GridLoading.start(app, str(li.id))))
 	var prs := PrimerData.for_job(str(li.id))
 	if not prs.is_empty():   # the job's concept primers again (owner 11-29): the work order steps aside while they show, then comes back
-		var pb := PaperKit.btn(T("PRIMER_WO_BTN"), false, func():
+		var pcb := func():
 			close_now()
-			PrimerCard.open(app, prs, func(): open(app), true), 18)
+			PrimerCard.open(app, prs, func(): open(app), true)
+		var pb := GridTheme.link(T("PRIMER_WO_BTN") + "  ▸", pcb, 17, GridTheme.G_TEXT) if PaperKit.glass else PaperKit.btn(T("PRIMER_WO_BTN"), false, pcb, 18)
 		pb.name = "PrimerReplay"; left.add_child(pb)
 	var go := PaperKit.btn(T("WO_TAKE") if fresh else T("WO_BACK"), true, func(): close(app), 22)
 	go.name = "Take"; go.custom_minimum_size.x = 220; foot.add_child(go)

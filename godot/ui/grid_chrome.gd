@@ -117,7 +117,7 @@ func sync_look2() -> void:
 	var on := _look2_wanted()
 	if on == GridTheme.look2: return
 	GridTheme.look2 = on
-	_style_pin(); radio.restyle()
+	_style_pin(); radio.restyle(); layout.call_deferred()   # the breaker and the radio have another size in glass
 	var redraw: Array = [breaker, tray, rtray, gtray, tags]
 	if instruments != null: redraw.append_array([instruments, instruments.clock, instruments.volt, instruments.dial, instruments.clear, instruments.vil, instruments.bat])
 	for n in redraw: if n != null: (n as Control).queue_redraw()
@@ -387,7 +387,7 @@ func layout() -> void:
 	if nl != radio.visible_lines or nw != radio.width or cap != radio.max_h: radio.visible_lines = nl; radio.width = nw; radio.max_h = cap; radio._rebuild()
 	radio.position = Vector2(left, _radio_y())
 	var bs := 0.80 if kind == "phone" else (1.0 if kind == "desktop" else 0.92)
-	breaker.scale = Vector2(bs, bs); breaker.size = breaker.custom_minimum_size
+	breaker.fit(); breaker.scale = Vector2(bs, bs); breaker.size = breaker.custom_minimum_size
 	var bw := breaker.size.x * bs; var bh := breaker.size.y * bs
 	breaker.position = Vector2(w - M - bw, h - M - bh)
 	# the stages and trays lay out against the radio and the breaker just placed (they used last frame's sizes)

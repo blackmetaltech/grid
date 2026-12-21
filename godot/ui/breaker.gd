@@ -90,10 +90,18 @@ func _process(dt: float) -> void:
 		_pos = move_toward(_pos, goal, dt * (1.0 / 0.18 if not CbSettings.reduced_motion else 100.0)); queue_redraw()
 	elif running() and not CbSettings.reduced_motion: queue_redraw()   # glow breathes
 
+## The control's size: the glass look has no lever to make room for, so it is a third lower (GridChrome.layout sets `size` from this).
+const SIZE_CLASSIC := Vector2(210, 196)
+const SIZE_GLASS := Vector2(210, 140)
+func fit() -> void:
+	var want := SIZE_GLASS if GridTheme.look2 else SIZE_CLASSIC
+	if custom_minimum_size != want: custom_minimum_size = want; queue_redraw()
+
 func _layout_rects() -> void:
 	var w := size.x; var h := size.y
 	_plate = Rect2(Vector2(6, 4), Vector2(w - 12, h - 8))
 	_speed_rect = Rect2(Vector2(14.0, 10.0), Vector2(w - 28.0, 60.0))
+	if GridTheme.look2: _speed_rect = Rect2(Vector2(10.0, 6.0), Vector2(w - 20.0, 50.0))   # glass: a quiet row of three words, still 50 px tall under a finger
 
 ## The speed key under a point (0..2), or -1.
 func _key_at(p: Vector2) -> int:
@@ -121,8 +129,41 @@ func _gui_input(e: InputEvent) -> void:
 
 func _pt(c: Vector2, r: float, deg: float) -> Vector2: return c + Vector2(sin(deg_to_rad(deg)), -cos(deg_to_rad(deg))) * r
 
+## Glass (LOOK2, 12-19 interface pass): one pane, one action. The speed is three plain words, the chosen one sodium with a short rule under it;
+## Run is the screen's one filled key (sodium, dark text). While the job runs it turns into a quiet outline that reads Pause, so the fill always
+## means "this is the next thing to press". No lever, no green field, no boxed keys: same rects, same clicks.
+func _draw_glass() -> void:
+	var on := running(); var w := size.x; var h := size.y
+	var pane := GridTheme.glass_sb(0.72, 4, 0.0)
+	if has_focus(): pane.border_color = GridTheme.SODIUM; pane.set_border_width_all(2)
+	draw_style_box(pane, _plate)
+	var mf := GridTheme.font("mono"); var msz := GridTheme.fs(17)
+	for k in 3:
+		var kr := _key_rect(k); var sel := k == rate - 1
+		var tl: String = RATES[k]; var kw := mf.get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, msz)
+		var base := Vector2(kr.get_center().x - kw.x * 0.5, kr.get_center().y + msz * 0.35)
+		GridText.ds(self, mf, base, tl, HORIZONTAL_ALIGNMENT_LEFT, -1, msz, GridTheme.SODIUM if sel else GridTheme.G_DIM)
+		if sel: draw_line(Vector2(base.x - 2.0, base.y + 7.0), Vector2(base.x + kw.x + 2.0, base.y + 7.0), GridTheme.SODIUM, 2.0)
+	var run_r := Rect2(Vector2(14.0, _speed_rect.end.y + 6.0), Vector2(w - 28.0, h - _speed_rect.end.y - 20.0))
+	var rsb := StyleBoxFlat.new(); rsb.set_corner_radius_all(4); rsb.anti_aliasing = true
+	var primary := not on
+	if primary: rsb.bg_color = GridTheme.SODIUM.lightened(0.12) if _hover else GridTheme.SODIUM
+	else: rsb.bg_color = Color(GridTheme.SODIUM, 0.10 if _hover else 0.04); rsb.border_color = Color(GridTheme.SODIUM, 0.8); rsb.set_border_width_all(1)
+	draw_style_box(rsb, run_r)
+	var ink := GridTheme.NIGHT if primary else GridTheme.SODIUM
+	var f := GridTheme.font("semi"); var fsz := GridTheme.fs(19); var lt := label_text()
+	var lw := f.get_string_size(lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+	while lw > run_r.size.x - 44.0 and fsz > GridTheme.fs(16): fsz -= 1; lw = f.get_string_size(lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+	var gx := run_r.get_center().x - (lw + 22.0) * 0.5; var cy := run_r.get_center().y
+	if CbKit.pad_mode: _pad_glyph(Vector2(gx + 6.0, cy), "X")
+	elif on: draw_rect(Rect2(gx, cy - 7.0, 4.5, 14.0), ink); draw_rect(Rect2(gx + 8.0, cy - 7.0, 4.5, 14.0), ink)
+	elif lost(): draw_arc(Vector2(gx + 6.0, cy), 6.5, deg_to_rad(40.0), deg_to_rad(330.0), 16, ink, 2.2, true)
+	else: draw_colored_polygon(PackedVector2Array([Vector2(gx, cy - 8.0), Vector2(gx + 13.0, cy), Vector2(gx, cy + 8.0)]), ink)
+	GridText.ds(self, f, Vector2(gx + 22.0, cy + fsz * 0.35), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, ink)
+
 func _draw() -> void:
 	_layout_rects()
+	if GridTheme.look2: _draw_glass(); return
 	var on := running(); var w := size.x; var h := size.y; var l2 := GridTheme.look2
 	var breathe := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004) if on else 0.0
 	if on and not l2:

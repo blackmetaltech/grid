@@ -67,7 +67,7 @@ func _apply_skin() -> void:
 	_skin = want; _sig = ""
 	add_theme_stylebox_override("panel", GridTheme.glass_sb(0.78, 4, 10.0) if GridTheme.look2 else GridTheme.paper_sb(4, 10.0))
 	_title.add_theme_color_override("font_color", GridTheme.chit_ink())
-	if _title.label_settings != null: var ls: LabelSettings = _title.label_settings.duplicate(); ls.font_color = GridTheme.chit_ink(); _title.label_settings = ls
+	if _title.label_settings != null: var ls: LabelSettings = _title.label_settings.duplicate(); ls.font_color = GridTheme.chit_ink(); ls.font = GridTheme.font(GridTheme.skin_font("title")); _title.label_settings = ls   # no display face on glass (LOOK2)
 	for k in ["font_color", "font_hover_color"]: _fold.add_theme_color_override(k, GridTheme.chit_ink())
 
 func refresh() -> void:
@@ -111,19 +111,37 @@ func _do(act: String, args: Array) -> bool:
 func _line(text: String, size_px := 14, font := "mono") -> Label:
 	var l := GridTheme.label(text, size_px, GridTheme.chit_ink(), font); l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.custom_minimum_size = Vector2(maxf(160.0, size.x - 28.0 if size.x > 100.0 else W - 28.0), 0); _box.add_child(l); return l
 
+## Glass (12-19 interface pass): an explanation is not always on the card. The card shows the readings; the sentences that explain them are behind
+## one link ("What am I looking at?") at its foot. The classic paper card keeps them in view.
+var _explain := false
+var _glosses := 0
+func _gloss(text: String, size_px := 12) -> void:
+	if GridTheme.look2 and not _explain: _glosses += 1; return
+	var l := _line(text, size_px, "sans")
+	if GridTheme.look2: l.add_theme_color_override("font_color", GridTheme.G_DIM); l.label_settings = GridTheme.settings(size_px, GridTheme.G_DIM, "sans")
+
+func _gloss_link() -> void:
+	if not GridTheme.look2 or (_glosses == 0 and not _explain): return
+	var b := GridTheme.link(tx("C5_EXPLAIN_HIDE") if _explain else tx("C5_EXPLAIN"), func(): _explain = not _explain; _sig = ""; refresh()); b.name = "c5_explain"
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (b.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; _box.add_child(b)
+
 func _button(text: String, nm: String, cb: Callable) -> Button:
+	if GridTheme.look2:   # glass: a toggle of the card is a quiet link, not a second box
+		var lb := GridTheme.link(text, cb, 16, GridTheme.G_TEXT); lb.name = nm; lb.alignment = HORIZONTAL_ALIGNMENT_LEFT; lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		(lb.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; _box.add_child(lb); return lb
 	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(0, 28); b.focus_mode = CbKit.focus_mode(); b.name = nm
 	b.add_theme_font_size_override("font_size", GridTheme.fs(14)); b.pressed.connect(cb); _box.add_child(b); return b
 
 func _rebuild() -> void:
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
+	_glosses = 0
 	var q = app.b.q("ch5Panel")
 	if not (q is Dictionary) or not q.get("active", false): return
 	var g: Dictionary = app.b.g
 	_title.text = tx("C5_TITLE_" + _level)
 	var started: bool = str(g.get("status", "playing")) != "playing" or int(g.tick) > int(g.levelStart)
 	if (q.buses as Array).size() > 0 and not (_level == "L18" and not started):   # L18 before Run: the givens below are the board
-		if _level == "L14": _line(tx("C5_BASES_L14"), 12, "sans")
+		if _level == "L14": _gloss(tx("C5_BASES_L14"))
 		_button(tx("C5_UNIT_KV") if _pu else tx("C5_UNIT_PU"), "c5_unit", func(): _pu = not _pu; _sig = ""; refresh())
 		for b in q.buses: _box.add_child(_bus_row(b, q))
 	var tr: Dictionary = q.track
@@ -132,11 +150,12 @@ func _rebuild() -> void:
 		"L15":
 			var nl = q.get("noLoad")
 			if nl != null: _line(tx("C5_L15_NOLOAD") % [float(nl.v0), float(nl.v0) * 400.0], 13, "sans")
-			_line(tx("C5_L15_GLOSS"), 12, "sans")
+			_gloss(tx("C5_L15_GLOSS"))
 			_line(tx("C5_OPS") % int(tr.get("switchOps", 0)), 13)
 		"L16": _l16(q)
 		"L17": _l17(q)
 		"L18": _l18(q, g)
+	_gloss_link()
 
 func _bus_row(b: Dictionary, q: Dictionary) -> Label:
 	var pu = b.get("pu"); var txt := "%s  " % str(b.name).substr(0, 14).rpad(14)
@@ -163,7 +182,7 @@ func _l16(q: Dictionary) -> void:
 	var tr: Dictionary = q.track
 	if tr.has("peakLoadingN1"): _line(tx("C5_L16_DAYWORST") % [int(round(float(tr.peakLoadingN1) * 100.0)), _hm(int(tr.get("peakLoadingBlock", 0)))], 13, "sans")   # the report's number, with its time, beside the "now" table
 	if tr.has("n1Max"): _line(tx("C5_N1") % int(round(float(tr.n1Max) * 100.0)) + tx("C5_AT") % _hm(int(tr.get("n1MaxBlock", 0))), 13, "sans")
-	_line(tx("C5_L16_GLOSS"), 12, "sans")
+	_gloss(tx("C5_L16_GLOSS"))
 
 static func _hm(b: int) -> String: return "%02d:%02d" % [b / 4, (b % 4) * 15]
 
@@ -174,7 +193,7 @@ func _l17(q: Dictionary) -> void:
 		_line(tx("C5_L17_MARGIN_NONE"), 14, "mono"); _line(tx("C5_L17_WAIT"), 13, "sans"); return
 	_chart = PvChart.new(); _chart.data = pv; _box.add_child(_chart)
 	_line(tx("C5_L17_NOSE") % [float(pv.noseMW), float(pv.loadMW), float(pv.marginPct)], 14, "mono")
-	var h := _line(tx("C5_L17_CAP"), 12, "sans"); h.modulate = Color(1, 1, 1, 0.8)
+	_gloss(tx("C5_L17_CAP"))
 
 func _l18(q: Dictionary, g: Dictionary) -> void:
 	var gs: Dictionary = q.gs

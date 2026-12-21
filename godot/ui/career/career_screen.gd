@@ -34,6 +34,8 @@ var colour := "load"
 var msg := ""
 var msg_good := true
 var compact := false
+var info_open := false     ## glass: the picked section's feeder figures are shown (a tap on "Feeder ..." under its name)
+var _open := {}            ## glass: which board rows are open (a row is one line until it is tapped): "ready", "veg", a project kind
 var map: CareerMap
 var timeline: CareerTimeline
 var bar_saidi: CareerBar
@@ -162,7 +164,8 @@ func _build_strip() -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2 if compact else 6); pc.add_child(v)
 	var r1 := HBoxContainer.new(); r1.add_theme_constant_override("separation", 14); v.add_child(r1)
 	var yv := VBoxContainer.new(); yv.add_theme_constant_override("separation", 0); yv.alignment = BoxContainer.ALIGNMENT_CENTER; r1.add_child(yv)
-	year_lbl = GridTheme.label("", 24 if compact else 32, GridTheme.SODIUM if gl else Color("#8A3A1E"), "title")
+	year_lbl = GridTheme.label("", 24 if compact else 32, Color("#8A3A1E"), "title")
+	if gl: year_lbl = GridTheme.label("", 20 if compact else 24, GridTheme.G_TEXT, "semi")   # 12-19: the year is a heading, not an alarm: plain glass text
 	year_lbl.name = "YearLabel"; year_lbl.custom_minimum_size.x = 190 if compact or app.vw() < 1500.0 else 280; yv.add_child(year_lbl)
 	charter_lbl = GridTheme.label("", 16, Color(ink, 0.75), "semi")
 	charter_lbl.name = "CharterLabel"; yv.add_child(charter_lbl)
@@ -177,24 +180,28 @@ func _build_strip() -> Control:
 	(stats.cash as Label).get_parent().add_child(stats.standing)
 	bar_saidi = CareerBar.new(); bar_saidi.compact = compact; bar_saidi.name = "BarSaidi"; bar_saidi.ink = ink; bar_saidi.size_flags_horizontal = Control.SIZE_EXPAND_FILL; stat_box.add_child(bar_saidi)
 	bar_saifi = CareerBar.new(); bar_saifi.compact = compact; bar_saifi.name = "BarSaifi"; bar_saifi.ink = ink; bar_saifi.size_flags_horizontal = Control.SIZE_EXPAND_FILL; stat_box.add_child(bar_saifi)
+	if gl and not compact: stats.standing.visible = false   # 12-19: the standing costs are a detail: the cash figure's tooltip, as on a phone
 	stats["health"] = _stat(T("CAR_HEALTH"), 120 if narrow else 190)
 	stats["crews"] = _stat(T("CAR_CREWS"), 80 if narrow else 110)
 	stats["met"] = _stat(T("CAR_MET"), 60 if narrow else 90)
 	stats["score"] = _stat(T("CAR_SCORE"), 50 if narrow else 80)
+	if gl:   # 12-19: years met and the score are not this quarter's business: one dim line under the district's name
+		for k in ["met", "score"]: ((stats[k] as Label).get_parent() as Control).visible = false
 	# the pinned note: one line, what to do; the long explanation is its tooltip
 	alarm_note = PanelContainer.new(); alarm_note.name = "AlarmNote"; alarm_note.visible = false; alarm_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var ns := CareerKit.sb(Color("#FFF1A8"), Color("#B03A2E"), 2, 2, 14.0, 6.0); ns.shadow_color = Color(0, 0, 0, 0.35); ns.shadow_size = 3; ns.shadow_offset = Vector2(1, 2)
-	if gl: ns = CareerKit.sb(Color(GridTheme.BAD, 0.14), GridTheme.BAD, 1, 4, 14.0, 6.0)
+	if gl: ns = CareerKit.sb(Color(0, 0, 0, 0), GridTheme.BAD, 0, 0, 12.0, 2.0); ns.border_width_left = 3   # 12-19: a red rule and a sentence, not a red box
 	alarm_note.add_theme_stylebox_override("panel", ns); alarm_note.mouse_filter = Control.MOUSE_FILTER_PASS
-	alarm_lbl = GridTheme.label("", 18 if not compact else 16, GridTheme.G_TEXT if gl else Color("#8A1F12"), "semi")
+	alarm_lbl = GridTheme.label("", (17 if gl else 18) if not compact else 16, GridTheme.G_TEXT if gl else Color("#8A1F12"), "sans" if gl else "semi")
 	alarm_lbl.name = "StrikeAlarm"; alarm_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	alarm_note.add_child(alarm_lbl); v.add_child(alarm_note)
 	return pc
 
 func _stat(cap: String, minw: float, big := false) -> Label:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.custom_minimum_size.x = minw; stat_box.add_child(v)
-	v.add_child(GridTheme.label(cap, 16, Color(_ink(), 0.62), "mono"))
-	var l := GridTheme.label("", (24 if big else 18) if compact else (30 if big else 20), _ink(), "semi"); v.add_child(l)
+	var gl := CareerKit.glass()
+	v.add_child(GridTheme.label((cap.left(1) + cap.substr(1).to_lower()) if gl else cap, 16, GridTheme.G_DIM if gl else Color(_ink(), 0.62), "sans" if gl else "mono"))
+	var l := GridTheme.label("", (24 if big else 18) if compact else ((34 if gl else 30) if big else (18 if gl else 20)), _ink(), "semi"); v.add_child(l)
 	return l
 
 func _build_tools() -> HBoxContainer:
@@ -203,8 +210,8 @@ func _build_tools() -> HBoxContainer:
 	hb.set_meta("chips", HBoxContainer.new())
 	var chips: HBoxContainer = hb.get_meta("chips"); chips.add_theme_constant_override("separation", 4); hb.add_child(chips)
 	var leg := CareerKit.lbl("", 13, Color(GridTheme.TEXT, 0.6), "sans", true); leg.name = "Legend"; leg.clip_text = true; leg.autowrap_mode = TextServer.AUTOWRAP_OFF; leg.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hb.add_child(leg)
-	var cp := CareerKit.btn(T("CAR_COPY_CODE"), false, _copy_code, 14); cp.name = "CopyCode"; hb.add_child(cp)
-	var lv := CareerKit.btn(T("CAR_LEAVE"), false, func(): close(), 14); lv.name = "Leave"; hb.add_child(lv)
+	var cp := CareerKit.link(T("CAR_COPY_CODE"), _copy_code) if CareerKit.glass() else CareerKit.btn(T("CAR_COPY_CODE"), false, _copy_code, 14); cp.name = "CopyCode"; hb.add_child(cp)
+	var lv := CareerKit.link(T("CAR_LEAVE"), func(): close()) if CareerKit.glass() else CareerKit.btn(T("CAR_LEAVE"), false, func(): close(), 14); lv.name = "Leave"; hb.add_child(lv)
 	return hb
 
 func _tools_refresh() -> void:
@@ -217,6 +224,9 @@ func _tools_refresh() -> void:
 	leg.text += "  " + T("CAR_LEG_BADGES")
 	leg.tooltip_text = leg.text; leg.mouse_filter = Control.MOUSE_FILTER_STOP   # 1128c C11: the key clips at narrow widths; the whole text is on hover
 	if compact: leg.visible = false; tool_row.tooltip_text = leg.text   # the phone has no room for the key: it is the row's tooltip
+	elif CareerKit.glass():   # 12-19: the key was a sentence cut off mid-word beside the chips. It is the chips' tooltip; the row keeps the two chips and two links
+		leg.text = ""; tool_row.tooltip_text = leg.tooltip_text
+		for c in chips.get_children(): (c as Control).tooltip_text = leg.tooltip_text
 
 func _copy_code() -> void:
 	DisplayServer.clipboard_set(str(d.get("code", ""))); _say(T("CAR_CODE_COPIED"), true)
@@ -274,8 +284,10 @@ func refresh() -> void:
 	var bq = app.b.q("careerBoard"); board = bq if bq is Dictionary else {}
 	var ended: bool = d.get("ending") != null
 	year_lbl.text = T("CAR_ED_TITLE") if ended else T("CAR_YEAR_Q") % [int(d.year), int(d.quarter)]
+	if CareerKit.glass() and not ended: year_lbl.text = T("CAR_G_YEAR_Q") % [int(d.year), int(d.quarter)]
 	charter_lbl.text = (T("CAR_WEEKLY_TAG") % [str(d.get("charterName", "")), str(d.get("weekly", ""))]) if str(d.get("weekly", "")) != "" else str(d.get("charterName", ""))
 	charter_lbl.tooltip_text = str(d.get("charterText", ""))
+	if CareerKit.glass(): charter_lbl.text = T("CAR_G_SCORELINE") % [charter_lbl.text, CareerKit.num(float(d.score), 0), int(d.yearsMet)]; charter_lbl.label_settings = GridTheme.settings(16, GridTheme.G_DIM, "sans")
 	timeline.set_data(d)
 	var inc := str(d.phase) == "incident"
 	end_btn.text = T("CAR_END_Q_INC") if inc else T("CAR_END_Q"); end_btn.disabled = ended
@@ -284,7 +296,8 @@ func refresh() -> void:
 	if bool(d.get("borrowing", false)): (stats.cash as Label).text = T("CAR_CASH_DEBT") % str(d.cashText)
 	(stats.owed as Label).text = T("CAR_CASH_OWED") % [str(d.get("owedText", "")), str(d.get("cashAfterText", ""))] if str(d.get("owedText", "")) != "" and float(d.get("committedQ", 0.0)) > 0.0 else ""
 	(stats.standing as Label).text = "\n".join([_keep_items(str(d.get("standingText", ""))), str(d.get("ownersDueText", ""))].filter(func(x): return x != "")); (stats.standing as Label).visible = not compact   # a phone has no room for a third line: there it is the cash tooltip
-	if compact and (stats.standing as Label).text != "": (stats.cash as Label).tooltip_text += "\n" + (stats.standing as Label).text
+	if CareerKit.glass(): (stats.standing as Label).visible = false
+	if (compact or CareerKit.glass()) and (stats.standing as Label).text != "": (stats.cash as Label).tooltip_text += "\n" + (stats.standing as Label).text
 	(stats.owed as Label).add_theme_color_override("font_color", Color(_ink(), 0.62) if not str(d.get("cashAfterText", "")).begins_with("-") else _bad())
 	bar_saidi.set_vals(T("CAR_SAIDI"), float(d.ytd.saidi), float(d.targets.saidi), float(d.expected.saidi), 1)
 	var al := str(d.get("alarmDo", "")); alarm_lbl.text = al; alarm_note.visible = al != ""; alarm_note.tooltip_text = str(d.get("alarmText", "")); alarm_lbl.tooltip_text = alarm_note.tooltip_text
@@ -356,9 +369,14 @@ func _build_info_body() -> void:
 		if sec.is_empty() or f.is_empty(): sel = {}; _build_info(); return
 		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 10); info_box.add_child(hb)
 		var tv := VBoxContainer.new(); tv.add_theme_constant_override("separation", 1); tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hb.add_child(tv)
-		tv.add_child(CareerKit.lbl(T("CAR_SEC_TITLE") % str(sec.id), sz + 3, GridTheme.SODIUM, "semi"))
-		tv.add_child(CareerKit.lbl(T("CAR_SEC_INFO_CABLE" if str(f.get("kind", "")) == "cable" else "CAR_SEC_INFO") % [CareerKit.num(float(sec.km), 1), str(sec.conductor), T("CAR_DEV_" + str(sec.device))] + "  " + _asset_line(sec, str(sec.assetId)), sz - 1, GridTheme.TEXT, "sans", true))
-		if not compact: tv.add_child(CareerKit.lbl(_feeder_text(f), sz - 1, Color(GridTheme.TEXT, 0.8), "sans", true))
+		var gl := CareerKit.glass()
+		tv.add_child(CareerKit.lbl(T("CAR_SEC_TITLE") % str(sec.id), sz + 3, GridTheme.G_TEXT if gl else GridTheme.SODIUM, "semi"))
+		tv.add_child(CareerKit.lbl(T("CAR_SEC_INFO_CABLE" if str(f.get("kind", "")) == "cable" else "CAR_SEC_INFO") % [CareerKit.num(float(sec.km), 1), str(sec.conductor), T("CAR_DEV_" + str(sec.device))] + "  " + _asset_line(sec, str(sec.assetId)), sz if gl else sz - 1, GridTheme.G_DIM if gl else GridTheme.TEXT, "sans", true))
+		if gl and not compact:   # 12-19: the feeder's paragraph of figures opens on a tap; closed, the panel is the section's name and one line
+			if info_open: tv.add_child(CareerKit.lbl(_feeder_text(f), sz, GridTheme.G_DIM, "sans", true))
+			var more := CareerKit.link(T("CAR_G_LESS") if info_open else T("CAR_G_FEEDER") % str(f.id), func(): info_open = not info_open; _build_info()); more.name = "FeederMore"
+			more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (more.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; tv.add_child(more)
+		elif not compact: tv.add_child(CareerKit.lbl(_feeder_text(f), sz - 1, Color(GridTheme.TEXT, 0.8), "sans", true))
 		var ib := CareerKit.btn(T("CAR_INSPECT") % str(sec.assetId), false, func(): act("careerInspect", [str(sec.assetId)]), 14); ib.name = "Inspect"; ib.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hb.add_child(ib)
 	elif t == "primary":
 		var p := primary_of(str(sel.id))
@@ -449,8 +467,12 @@ func _asset_pick(id: String) -> Dictionary:
 	return {"type": "primary", "id": id.split("-")[0], "asset": id}
 
 func _worst_card(sz: int) -> void:
+	var gl := CareerKit.glass()
 	var v := CareerKit.card(drawer_body); v.get_parent().name = "WorstCard"
-	v.add_child(CareerKit.lbl(T("CAR_WORST"), sz + 1, GridTheme.SODIUM, "semi", true))
+	if gl:   # 12-19: a list under a dim heading, not cards inside a card
+		(v.get_parent() as PanelContainer).add_theme_stylebox_override("panel", StyleBoxEmpty.new()); v.add_theme_constant_override("separation", 0)
+		var wh := CareerKit.lbl(T("CAR_WORST"), 16, GridTheme.G_DIM, "semi", true); v.add_child(wh)
+	else: v.add_child(CareerKit.lbl(T("CAR_WORST"), sz + 1, GridTheme.SODIUM, "semi", true))
 	# substation plant first: its failure costs an emergency replacement and a primary outage, which expected SAIDI does not show
 	var entries := {}; var fresh: Array = []
 	for r in (d.get("plantRisk", []) as Array).slice(0, 2): entries[str(r.id)] = {"plant": true, "r": r}; fresh.append(str(r.id))
@@ -476,8 +498,9 @@ func _worst_card(sz: int) -> void:
 		var chosen: bool = (str(sel.get("type", "")) == "section" and str(sel.get("id", "")) == id) or (str(sel.get("type", "")) == "primary" and (str(sel.get("asset", "")) == id or (not sel.has("asset") and id.begins_with(str(sel.get("id", "")) + "-"))))
 		var pc := PanelContainer.new(); pc.name = "AssetCard_" + id
 		var stb := CareerKit.sb(Color("#E6DCC2"), GridTheme.SODIUM if chosen else Color(CareerKit.INK_AMBER, 0.35), 3 if chosen else 1, 6, 8.0, 6.0)
-		if CareerKit.glass(): stb = CareerKit.glass_card_sb(chosen, 8.0, 6.0)
+		if gl: stb = CareerKit.glass_card_sb(chosen, 10.0, 7.0)
 		pc.add_theme_stylebox_override("panel", stb); v.add_child(pc)
+		if gl: _worst_row_glass(pc, id, plant, a, r, health, chosen); continue
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); pc.add_child(row)
 		var icon := CareerAssetIcon.new(); icon.col = CareerKit.health_col(health)
 		icon.kind = ("tx" if id.contains("-T") else "switchgear") if plant else ("joint" if str(_feeder_kind(id)) == "cable" else "pole")
@@ -495,6 +518,25 @@ func _worst_card(sz: int) -> void:
 		var right := VBoxContainer.new(); right.add_theme_constant_override("separation", 4); right.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(right)
 		right.add_child(CareerKit.lbl(str(r.get("capexText", "")), sz - 2, GridTheme.TEXT, "mono"))
 		var fix := CareerKit.btn(T("CAR_START"), true, func(): _start_held("fix|" + id, pc, "replaceAssets", id), sz - 1); fix.name = "Fix_" + id; right.add_child(fix)
+
+## Glass (12-19): one asset, one line. The name with its health cells, one dim line (health and what replacing it buys, in a few words), the price
+## and Start at the right. The engine's whole sentence shows once the asset is picked (a tap on the row picks it on the map).
+func _worst_row_glass(pc: PanelContainer, id: String, plant: bool, a: Dictionary, r: Dictionary, health: float, chosen: bool) -> void:
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); pc.add_child(row)
+	var mid := VBoxContainer.new(); mid.add_theme_constant_override("separation", 0); mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(mid)
+	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 10); mid.add_child(top)
+	var cells := CareerHealthGauge.Cells.new(); cells.health = health; cells.custom_minimum_size = Vector2(64, 8); top.add_child(cells)
+	var title := (T("CAR_ASSET_PLANT") % [id, T("CAR_KIND_TX") if id.contains("-T") else T("CAR_KIND_SG")]) if plant else T("CAR_ASSET_LINE") % [id, str(a.get("conductor", "")), T("CAR_WORST_PATCH") if bool(a.get("failed", false)) and float(a.get("outQ", 0.0)) <= 0.0 else ""]
+	var pick := CareerKit.link(title, func(): _on_pick(_asset_pick(id)), 17, GridTheme.G_TEXT); pick.name = ("RiskPick_" if plant else "WorstPick_") + id
+	pick.add_theme_font_override("font", GridTheme.font("semi")); pick.alignment = HORIZONTAL_ALIGNMENT_LEFT; pick.clip_text = true; pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	(pick.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; top.add_child(pick)
+	var words := T("CAR_ASSET_RISK_WORDS") % [CareerKit.num(float(r.pFail), 0), str(r.emergencyText)] if plant else T("CAR_ASSET_GAIN_WORDS") % CareerKit.num(absf(float(r.dSaidi)), 1)
+	var short := (T("CAR_G_RISK") % [CareerKit.num(health, 1), CareerKit.num(float(r.pFail), 0)]) if plant else T("CAR_G_GAIN") % [CareerKit.num(health, 1), CareerKit.num(absf(float(r.dSaidi)), 1)]
+	var dl := _g_dim(words if chosen else short, chosen); dl.tooltip_text = words; dl.mouse_filter = Control.MOUSE_FILTER_PASS; mid.add_child(dl)
+	row.add_child(CareerKit.lbl(str(r.get("capexText", "")), 16, GridTheme.G_TEXT, "mono"))
+	var fix := CareerKit.btn(T("CAR_START"), false, func(): _start_held("fix|" + id, pc, "replaceAssets", id), 16); fix.name = "Fix_" + id; fix.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: fix.add_theme_color_override(k, GridTheme.SODIUM)
+	row.add_child(fix)
 
 func _feeder_kind(section_id: String) -> String:
 	var fi := CareerKit.find_id(d.feeders, section_id.split(".")[0])
@@ -520,7 +562,7 @@ func _guide_card(sz: int, gq: int, hidden: int) -> void:
 	# 1.9: the quarter's job is a pinned work order, the most readable thing on screen (title 26 px, body 20 px; the rest of the board is 16)
 	var pc := PanelContainer.new(); pc.name = "GuideCard"; pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var st := CareerKit.sb(GridTheme.PAPER, CareerKit.INK_AMBER, 3, 3, 18.0, 14.0); st.shadow_color = Color(0, 0, 0, 0.45); st.shadow_size = 6; st.shadow_offset = Vector2(2, 4)
-	if CareerKit.glass(): st = CareerKit.glass_card_sb(true, 18.0, 14.0)
+	if CareerKit.glass(): _guide_glass(pc, gq, hidden); return
 	pc.add_theme_stylebox_override("panel", st); drawer_body.add_child(pc)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); pc.add_child(v)
 	var tape := ColorRect.new(); tape.visible = not CareerKit.glass(); tape.color = Color("#E8D9A8", 0.85); tape.custom_minimum_size = Vector2(90, 14); tape.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; tape.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(tape)
@@ -536,6 +578,47 @@ func _guide_card(sz: int, gq: int, hidden: int) -> void:
 	var bl := CareerKit.lbl(body, 20 if not compact else 18, GridTheme.TEXT, "sans", true); bl.name = "GuideText"; v.add_child(bl)
 	if hidden > 0: v.add_child(CareerKit.lbl(T("CAR_GUIDE_MORE") % hidden, 16, Color(GridTheme.TEXT, 0.55), "sans", true))
 	var all := CareerKit.btn(T("CAR_GUIDE_ALL"), false, func(): guide_all = true; _build_drawer(), 16); all.name = "GuideAll"; all.size_flags_horizontal = Control.SIZE_SHRINK_END; v.add_child(all)
+
+## Glass (12-19): the quarter's job is a heading and its steps at reading size beside a sodium rule: no second box, no display face, and the other tools
+## are one quiet link under it.
+func _guide_glass(pc: PanelContainer, gq: int, hidden: int) -> void:
+	pc.add_theme_stylebox_override("panel", CareerKit.glass_card_sb(true, 14.0, 10.0)); drawer_body.add_child(pc)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); pc.add_child(v)
+	v.add_child(CareerKit.lbl(T("CAR_G_GUIDE_T") % (gq + 1), 16, GridTheme.SODIUM, "semi", true))
+	var body := ""
+	if gq == 0:
+		var w := worst_assets(1)
+		if not (d.projects as Array).is_empty(): body = T("CAR_GUIDE_Q1_DONE")
+		elif w.is_empty(): body = T("CAR_GUIDE_Q1_NONE")
+		else: body = T("CAR_GUIDE_Q1") % [str(w[0].id), str(w[0].capexText)]
+	elif gq == 2 and str(d.get("charter", "")) == "city": body = T("CAR_GUIDE_Q3_CABLE")
+	else: body = T("CAR_GUIDE_Q%d" % (gq + 1))
+	var bl := CareerKit.lbl(body, 17 if not compact else 16, GridTheme.G_TEXT, "sans", true); bl.name = "GuideText"; v.add_child(bl)
+	var all := CareerKit.link((T("CAR_G_MORE") % hidden) if hidden > 0 else T("CAR_GUIDE_ALL"), func(): guide_all = true; _build_drawer()); all.name = "GuideAll"
+	all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (all.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; v.add_child(all)
+
+## Glass (12-19): one board row. A name, one dim line, a figure or a key at the right; a tap on the row opens what is behind it (`key` in `_open`).
+## Returns {pc, v, head, open}: add figures to `head`, the dim line and (when open) the body to `v`.
+func _g_row(node_name: String, key: String, title: String, lit := false, can_open := true, title_col: Color = GridTheme.G_TEXT) -> Dictionary:
+	var pc := PanelContainer.new(); pc.name = node_name; pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", CareerKit.glass_card_sb(lit, 10.0, 7.0)); drawer_body.add_child(pc)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; pc.add_child(v)
+	var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 10); head.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(head)
+	var is_open := bool(_open.get(key, false))
+	var nm := CareerKit.lbl(title, 17 if not compact else 16, title_col, "semi"); nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nm.clip_text = true; head.add_child(nm)
+	if can_open:
+		pc.mouse_filter = Control.MOUSE_FILTER_STOP; pc.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		pc.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _open[key] = not is_open; app.sfx("click"); _build_drawer(); pc.accept_event())
+	return {"pc": pc, "v": v, "head": head, "open": is_open}
+
+## The row's one dim line: a single line while the row is shut (the rest is behind the tap), wrapped in full once it is open.
+func _g_dim(text: String, open: bool, col: Color = GridTheme.G_DIM) -> Label:
+	var l := CareerKit.lbl(text, 16, col, "sans", open)
+	if not open: l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+func _g_section(text: String) -> void:
+	var l := CareerKit.lbl(text, 16, GridTheme.G_DIM, "semi", true); drawer_body.add_child(l)
 
 func _board_tab() -> void:
 	if int(d.t) != _held_t: _held.clear(); _held_t = int(d.t); _rows_prev = []
@@ -562,7 +645,7 @@ func _board_tab() -> void:
 	var head := T("CAR_BOARD_NONE")
 	if t == "section": head = T("CAR_TARGET_IS") % (T("CAR_SEC_TITLE") % str(sel.id))
 	elif t == "primary": head = T("CAR_TARGET_IS") % str(primary_of(str(sel.id)).get("name", sel.id))
-	var hl := CareerKit.lbl(head, sz, GridTheme.SODIUM if t != "" else Color(GridTheme.TEXT, 0.7), "semi", true); hl.name = "TargetLine"; drawer_body.add_child(hl)
+	var hl := CareerKit.lbl(head, 16 if CareerKit.glass() else sz, (GridTheme.G_DIM if CareerKit.glass() else GridTheme.SODIUM) if t != "" else Color(GridTheme.TEXT, 0.7), "semi", true); hl.name = "TargetLine"; drawer_body.add_child(hl)
 	var okey := "%s|%s|%d" % [str(sel.get("type", "")), str(sel.get("id", "")), int(d.t)]
 	var cards: Array = []
 	for k in board.get("kinds", []):
@@ -609,6 +692,7 @@ func _held_placeholder(parent: Control, key: String, label: String) -> bool:
 func _kind_card(c: Dictionary, sz: int) -> void:
 	var k: Dictionary = c.k; var kind := str(k.kind); var tg := str(c.target); var opt: Dictionary = c.opt
 	if _held_placeholder(drawer_body, kind + "|" + tg, "%s, %s" % [str(k.name), tg]): return
+	if CareerKit.glass(): _kind_row_glass(c); return
 	var v := CareerKit.card(drawer_body, GridTheme.SODIUM if not opt.is_empty() else Color(0, 0, 0, 0)); v.get_parent().name = "Card_" + kind
 	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 8); v.add_child(top)
 	var nm := CareerKit.lbl(str(k.name), sz + 3, GridTheme.TEXT if not opt.is_empty() or tg == "" else Color(GridTheme.TEXT, 0.6), "semi"); nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(nm)
@@ -637,8 +721,71 @@ func _kind_card(c: Dictionary, sz: int) -> void:
 	else:
 		var rl := CareerKit.lbl(str(q.get("text", "")) if q is Dictionary else T("CAR_CANT"), sz - 1, Color(GridTheme.WARN, 0.9), "sans", true); rl.name = "Why"; v.add_child(rl)
 
+## Glass (12-19): a project kind is one line: its name, one dim line, its price. A kind that fits what is picked on the map carries Start and the engine's
+## "why this helps" in green; the blurb, the full refusal and the overdraw warning are behind a tap on the row.
+func _kind_row_glass(c: Dictionary) -> void:
+	var k: Dictionary = c.k; var kind := str(k.kind); var tg := str(c.target); var opt: Dictionary = c.opt
+	var ready := not opt.is_empty()
+	var g := _g_row("Card_" + kind, kind, str(k.name), ready, true, GridTheme.G_TEXT if ready or tg == "" else GridTheme.G_DIM)
+	var v: VBoxContainer = g.v; var head: HBoxContainer = g.head; var open: bool = g.open
+	if ready: head.add_child(CareerKit.lbl(T("CAR_COST_LINE") % [str(opt.capexText), int(opt.leadQ), int(opt.crew)], 16, GridTheme.G_TEXT, "mono"))
+	elif tg == "":
+		var best := 0.0; var bt := ""
+		for o in k.options:
+			if best == 0.0 or float(o.capex) < best: best = float(o.capex); bt = str(o.capexText)
+		if bt != "": head.add_child(CareerKit.lbl(T("CAR_FROM") % bt, 16, GridTheme.G_DIM, "mono"))
+	if tg == "":
+		v.add_child(_g_dim(str(k.blurb) if open else T("CAR_NEEDS") % T("CAR_TGT_" + str(KIND_TARGET.get(kind, "section"))), open))
+		if open: v.add_child(_g_dim(T("CAR_NEEDS") % T("CAR_TGT_" + str(KIND_TARGET.get(kind, "section"))), true))
+		return
+	var q = app.b.q("careerQuote", [kind, tg])
+	if ready:
+		var why := str(q.get("why", "")) if q is Dictionary else ""
+		var wl := _g_dim(T("CAR_ON") % tg + ": " + why, true, GridTheme.GOOD); wl.name = "Why"; v.add_child(wl)
+		if open: v.add_child(_g_dim(str(k.blurb), true))
+		var od := str(q.get("overdrawText", "")) if q is Dictionary else ""
+		if od != "":
+			var ol := _g_dim(od, true, GridTheme.BAD); ol.name = "Overdraw"; v.add_child(ol)
+		var card: Control = g.pc
+		var sb := CareerKit.btn(T("CAR_START"), false, func(): _start_held(kind + "|" + tg, card, kind, tg), 16); sb.name = "Start_" + kind; sb.size_flags_horizontal = Control.SIZE_SHRINK_END
+		for fk in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: sb.add_theme_color_override(fk, GridTheme.SODIUM)
+		v.add_child(sb)
+	else:
+		var rl := _g_dim(str(q.get("text", "")) if q is Dictionary else T("CAR_CANT"), open, Color(GridTheme.WARN, 0.9)); rl.name = "Why"; v.add_child(rl)
+		if open: v.add_child(_g_dim(str(k.blurb), true))
+
+## Glass (12-19): storm readiness is one line (the forecast, the level in force); its three levels and the note open on a tap.
+func _ready_row_glass() -> void:
+	var fc := str(d.get("forecast", "")); var lv := int(d.get("readiness", 0))
+	var g := _g_row("ReadyCard", "ready", T("CAR_READY"))
+	var v: VBoxContainer = g.v; var open: bool = g.open
+	(g.head as HBoxContainer).add_child(CareerKit.lbl(T("CAR_G_LEVEL") % lv, 16, GridTheme.SODIUM if lv > 0 else GridTheme.G_DIM, "mono"))
+	var fl := _g_dim(str(d.get("forecastText", "")), open, GridTheme.BAD if fc == "stormy" else (GridTheme.WARN if fc == "unsettled" else GridTheme.G_DIM)); fl.name = "Forecast"; v.add_child(fl)
+	if not open: return
+	for row in d.get("readyLevels", []):
+		var l := int(row.level)
+		var b := CareerKit.btn(str(row.text), false, func(): act("careerReadiness", [l]), 16); b.name = "Ready%d" % l
+		if l == lv: b.add_theme_stylebox_override("normal", CareerKit.sb(Color(GridTheme.SODIUM, 0.10), Color(GridTheme.SODIUM, 0.85), 1, 4, 14.0, 6.0))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(b)
+	v.add_child(_g_dim(T("CAR_READY_NOTE"), true))
+
+## Glass (12-19): tree cutting is one line with its level keys; what each level buys opens on a tap.
+func _veg_row_glass() -> void:
+	var lvl := int(d.vegLevel)
+	var g := _g_row("VegCard", "veg", T("CAR_VEG"))
+	var v: VBoxContainer = g.v; var head: HBoxContainer = g.head; var open: bool = g.open
+	var mi := CareerKit.btn(T("CAR_MINUS"), false, func(): act("careerVegetation", [maxi(0, lvl - 1)]), 18); mi.name = "VegMinus"; mi.disabled = lvl <= 0; mi.custom_minimum_size.x = 40; head.add_child(mi)
+	head.add_child(CareerKit.lbl("%d" % lvl, 18, GridTheme.G_TEXT, "mono"))
+	var pl := CareerKit.btn(T("CAR_PLUS"), false, func(): act("careerVegetation", [mini(3, lvl + 1)]), 18); pl.name = "VegPlus"; pl.disabled = lvl >= 3; pl.custom_minimum_size.x = 40; head.add_child(pl)
+	v.add_child(_g_dim("%s. %s" % [T("CAR_VEG_LVL") % [lvl, T("CAR_VEG_" + str(lvl))], T("CAR_VEG_COST") % str(d.vegCostQText)], open))
+	if not open: return
+	for row in d.get("vegLevels", []):
+		var cur := int(row.level) == lvl
+		var rl := _g_dim("%s: %s" % [T("CAR_VEG_" + str(int(row.level))), str(row.text)], true, GridTheme.G_TEXT if cur else GridTheme.G_DIM); rl.name = "VegLevel%d" % int(row.level); v.add_child(rl)
+
 ## 1.5 storm readiness: the quarter's forecast and three levels (none / pre-switching and standby crews / mutual aid), each with its effect and cost.
 func _ready_card(sz: int) -> void:
+	if CareerKit.glass(): _ready_row_glass(); return
 	var v := CareerKit.card(drawer_body); v.get_parent().name = "ReadyCard"
 	var fc := str(d.get("forecast", ""))
 	v.add_child(CareerKit.lbl(T("CAR_READY"), sz + 1, GridTheme.SODIUM, "semi", true))
@@ -652,6 +799,7 @@ func _ready_card(sz: int) -> void:
 
 func _veg_card() -> void:
 	if str(d.get("charter", "")) == "city": return   # 1.12 all cable: no trees to cut
+	if CareerKit.glass(): _veg_row_glass(); return
 	var sz := 14 if compact else 15
 	var v := CareerKit.card(drawer_body); v.get_parent().name = "VegCard"
 	var lvl := int(d.vegLevel)
