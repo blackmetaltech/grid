@@ -132,9 +132,9 @@ func _do(act: String, args: Array) -> bool:
 
 func _rebuild() -> void:
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
-	_edits.clear()
+	_edits.clear(); _notes_held = 0
 	var g := _g()
-	var head := GridTheme.label(tx("C6_TITLE_" + _level), 18, GridTheme.chit_ink(), "title"); if not _phone(): _box.add_child(head)   # on a phone the collapse header carries the title
+	var head := GridTheme.label(tx("C6_TITLE_" + _level), 18, GridTheme.chit_ink(), GridTheme.skin_font("title")); if not _phone(): _box.add_child(head)   # on a phone the collapse header carries the title
 	_readout = GridTheme.label("", 14, GridTheme.chit_ink(), "mono"); _box.add_child(_readout)
 	var locked: bool = str(g.get("status", "playing")) != "playing" or int(g.tick) > int(g.levelStart)
 	match _level:
@@ -142,13 +142,24 @@ func _rebuild() -> void:
 		"L20": _l20(g, locked)
 		"L21": _l21(g, locked)
 		"L22": _l22(g, locked)
+	_explain_link()
 	for c in _box.get_children(): if c is Button: (c as Button).disabled = locked and not (c.name == "c6_noop")
 
 func _unit(g: Dictionary, id: String):
 	for u in g.units: if u.id == id: return u
 	return null
 
+## Glass (12-19 interface pass): the notes that explain a switch are behind one link at the card's foot; the card shows the reading, the chart and the switches.
+## The exam sheet (L22) keeps its notes: they are the question. The classic paper card keeps every note in view.
+var _explain := false
+var _notes_held := 0
+func _explain_link() -> void:
+	if not GridTheme.look2 or _level == "L22" or (_notes_held == 0 and not _explain): return
+	var b := GridTheme.link(tx("C5_EXPLAIN_HIDE") if _explain else tx("C5_EXPLAIN"), func(): _explain = not _explain; _sig = ""; refresh()); b.name = "c6_noop"
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (b.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; _box.add_child(b)
+
 func _note(t: String) -> void:
+	if GridTheme.look2 and not _explain and _level != "L22": _notes_held += 1; return
 	var l := GridTheme.label(t, 12, Color(GridTheme.chit_ink(), 0.75), "sans"); l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.custom_minimum_size.x = W - 24.0; _box.add_child(l)
 
 func _cost_text(act: String, args: Array) -> String:

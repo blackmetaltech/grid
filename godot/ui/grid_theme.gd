@@ -87,9 +87,12 @@ static func glass_sb(alpha := 0.72, r := 4, pad := 12.0) -> StyleBoxFlat:
 	return s
 
 ## A tray cell in glass: fill as the caller chose it, hairline edge, sodium when lit.
+## 12-19 interface pass: a cell that is not lit has no edge of its own (the pane around it is the one box); it keeps a faint wash so it still reads
+## as something to press. Only the lit cell (chosen, armed or under the pointer) carries the sodium hairline.
 static func glass_cell_sb(fill: Color, lit: bool) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = fill; s.set_corner_radius_all(4)
-	s.border_color = SODIUM if lit else HAIR; s.set_border_width_all(1)
+	if lit: s.border_color = SODIUM; s.set_border_width_all(1)
+	else: s.bg_color = Color(1, 1, 1, 0.045) if fill.a > 0.0 and fill.v < 0.4 else fill
 	return s
 
 ## The glass look of paper chits (pin, budget tag): same call sites, only glass when look2 is on.
@@ -103,6 +106,41 @@ static func chit_tilt() -> float: return 0.0 if look2 else -1.6
 static func chit_ink() -> Color: return G_TEXT if look2 else PAPER_INK
 ## Font kind for small labels in the skin: no Big Shoulders in LOOK2.
 static func skin_font(kind: String) -> String: return ("sans" if kind == "title" or kind == "semi" else kind) if look2 else kind
+
+## A quiet text link on glass (dim words, sodium under the pointer): what is secondary on a screen is words, not another box (12-19 interface pass).
+static func link(text: String, cb: Callable, size := 16, col: Color = G_DIM) -> Button:
+	var b := Button.new(); b.text = text; b.flat = true; b.focus_mode = Control.FOCUS_ALL; b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_override("font", font("sans")); b.add_theme_font_size_override("font_size", fs(size))
+	for k in ["font_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(k, col)
+	b.add_theme_color_override("font_hover_color", SODIUM); b.add_theme_color_override("font_hover_pressed_color", SODIUM)
+	b.add_theme_stylebox_override("focus", focus_sb())
+	var e := StyleBoxEmpty.new(); e.content_margin_left = 6; e.content_margin_right = 6; e.content_margin_top = 4; e.content_margin_bottom = 4
+	for k in ["normal", "hover", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(k, e)
+	b.custom_minimum_size = Vector2(0, maxf(30.0, CbLayout.tap() * 0.8))
+	if cb.is_valid(): b.pressed.connect(cb)
+	return b
+
+## A list row on glass (12-19): not a box. A line with a faint wash under the pointer and the sodium ring on focus; `rule` closes it with a hairline.
+static func flat_row(b: Button, h: float, rule := true) -> void:
+	var n := StyleBoxFlat.new(); n.bg_color = Color(0, 0, 0, 0); n.border_color = Color(HAIR, 0.16); n.border_width_bottom = 1 if rule else 0
+	n.content_margin_left = 8; n.content_margin_right = 8; n.set_corner_radius_all(0 if rule else 4)
+	var hv := n.duplicate() as StyleBoxFlat; hv.bg_color = Color(1, 1, 1, 0.07)
+	for k in ["normal", "disabled"]: b.add_theme_stylebox_override(k, n)
+	for k in ["hover", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(k, hv)
+	b.add_theme_stylebox_override("focus", focus_sb())
+	b.custom_minimum_size.y = maxf(h, CbLayout.tap())
+
+## A folded block (12-19): a link that reads "title ▸"; a press shows `body` under it and the link reads "title ▾". `on_toggle` runs after each press
+## (a sheet re-fits itself there). Returns the column {link, body}.
+static func fold(title: String, body: Control, on_toggle := Callable(), open := false) -> VBoxContainer:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b := link(title + ("  ▾" if open else "  ▸"), Callable()); b.name = "Fold"; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	(b.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0
+	body.visible = open; v.add_child(b); v.add_child(body)
+	b.pressed.connect(func():
+		body.visible = not body.visible; b.text = title + ("  ▾" if body.visible else "  ▸")
+		if on_toggle.is_valid(): on_toggle.call())
+	return v
 
 static func _sb(bg: Color, edge: Color, r: int, bw: int, pad: float) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = bg; s.border_color = edge; s.set_border_width_all(bw); s.set_corner_radius_all(r)

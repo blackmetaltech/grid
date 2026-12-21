@@ -52,9 +52,10 @@ static func open(app: CbApp) -> void:
 	if not glass: var clip := ClipArt.new(); pn.add_child(clip)   # last child = drawn over the sheet
 	var sheet := PanelContainer.new(); sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL; sheet.add_theme_stylebox_override("panel", StyleBoxEmpty.new() if glass else GridTheme.paper_sb(3, 12.0 if compact else 18.0)); vb.add_child(sheet)
 	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 8); sheet.add_child(sv)
-	sv.add_child(PaperKit.lbl(T("JOBS_TITLE").to_upper(), (26 if compact else 32) if glass else (34 if compact else 46), "title", PaperKit.INK))
-	if not compact: sv.add_child(PaperKit.lbl(T("JOBS_SUB"), 16, "sans", Color(PaperKit.INK, 0.7), true))
-	var rows := VBoxContainer.new(); rows.add_theme_constant_override("separation", 6); rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if glass: sv.add_child(PaperKit.lbl(T("JOBS_TITLE"), 22 if compact else 26, "semi", PaperKit.INK))   # 12-19 interface pass: a heading, then the list
+	else: sv.add_child(PaperKit.lbl(T("JOBS_TITLE").to_upper(), (26 if compact else 32) if glass else (34 if compact else 46), "title", PaperKit.INK))
+	if not compact and not glass: sv.add_child(PaperKit.lbl(T("JOBS_SUB"), 16, "sans", Color(PaperKit.INK, 0.7), true))
+	var rows := VBoxContainer.new(); rows.add_theme_constant_override("separation", 0 if glass else 6); rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sv.add_child(PaperKit.scroll_box(rows))
 	var first: Button = null; var ch_shown := ""
 	var fin := PaperKit.btn(T("JOBS_SEE_FINALE"), false, func():   # LOOK2 (Priya, DECISIONS 15): the finale is one click away, open in every mode (11-29: a plain row, no longer a yellow banner over the chapters)
@@ -62,17 +63,22 @@ static func open(app: CbApp) -> void:
 		if app.started: app._autosave()
 		GridLoading.start(app, "L28"), 18)
 	fin.name = "SeeFinale"; fin.tooltip_text = T("JOBS_SEE_FINALE_TIP"); rows.add_child(fin)
-	var car := Career.jobs_row(app, host, compact); rows.add_child(car)   # the Career (DESIGN-1.1 Part C) sits above the chapters
+	var car := Career.jobs_row(app, host, compact); rows.add_child(car)
+	if glass: flat_row(fin, 48.0); fin.alignment = HORIZONTAL_ALIGNMENT_LEFT; flat_row(car, 60.0 if compact else 66.0)   # the Career (DESIGN-1.1 Part C) sits above the chapters
 	for lv in list(app):
 		var id := str(lv.id)
 		var ch := chapter_of(id)
 		if ch != ch_shown:   # a heading per chapter: thirty work orders read as seven chapters and a finale
 			ch_shown = ch
 			var hd := PaperKit.lbl(T("JOBS_CH_" + ch).to_upper(), 15 if compact else 17, "mono", Color(PaperKit.INK, 0.62)); hd.name = "Chapter" + ch
+			if glass:   # a chapter is a dim line with air above it, in sentence case
+				hd.text = T("JOBS_CH_" + ch); hd.label_settings = GridTheme.settings(16, GridTheme.G_DIM, "sans")
+				var sp := Control.new(); sp.custom_minimum_size.y = 14; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; rows.add_child(sp)
 			rows.add_child(hd)
 		var r := _row(app, lv, host, compact); rows.add_child(r)
 		if first == null and not r.disabled: first = r
-	var close := PaperKit.btn(T("JOBS_CLOSE"), false, func(): host.queue_free(), 18); close.name = "Close"
+	var close := PaperKit.btn(T("JOBS_CLOSE"), false, func(): host.queue_free(), 18) if not glass else GridTheme.link(T("JOBS_CLOSE"), func(): host.queue_free(), 17, GridTheme.G_TEXT); close.name = "Close"
+	if glass: close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	sv.add_child(close)
 	ph.closer = func(): host.queue_free()
 	var chain: Array = []   # explicit pad order down the list (1.16 hand play: DOWN from "See the finale" jumped straight to Close)
@@ -87,6 +93,12 @@ static func open(app: CbApp) -> void:
 	ph.primary = first
 	app.focus_dialog()
 
+## Glass (12-19 interface pass): a row of the list is not a box. It is a line closed by a hairline, with a faint wash under the pointer and the sodium ring on focus.
+static func flat_row(b: Button, h: float) -> void:
+	GridTheme.flat_row(b, h)
+	for hb in b.get_children():   # the row's own column starts at the sheet's edge
+		if hb is HBoxContainer: (hb as Control).offset_left = 8; (hb as Control).offset_right = -8; (hb as Control).offset_top = 2; (hb as Control).offset_bottom = -2
+
 static func _row(app: CbApp, lv: Dictionary, host: Control, compact := false) -> Button:
 	var id := str(lv.id)
 	var lock := lock_text(app, id)
@@ -97,19 +109,23 @@ static func _row(app: CbApp, lv: Dictionary, host: Control, compact := false) ->
 	b.name = "Job_" + id; b.custom_minimum_size = Vector2(0, 68 if compact else 92); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.clip_text = true
 	var hb := HBoxContainer.new(); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE; hb.add_theme_constant_override("separation", 14); hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hb.offset_left = 16; hb.offset_right = -14; hb.offset_top = 6; hb.offset_bottom = -6; b.add_child(hb)
+	var gl := PaperKit.glass   # one line per job: its number, its name, one dim line, its lamps
 	var num := PaperKit.lbl(id.trim_prefix("L"), 46, "title", PaperKit.INK); num.custom_minimum_size.x = 66; num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; hb.add_child(num)
+	if gl: num.label_settings = GridTheme.settings(20, GridTheme.G_DIM, "mono"); num.custom_minimum_size.x = 34
 	var mid := VBoxContainer.new(); mid.mouse_filter = Control.MOUSE_FILTER_IGNORE; mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mid.alignment = BoxContainer.ALIGNMENT_CENTER; mid.add_theme_constant_override("separation", 0); hb.add_child(mid)
-	mid.add_child(PaperKit.lbl(str(lv.title), 24, "title", PaperKit.INK))
+	mid.add_child(PaperKit.lbl(str(lv.title), 19 if gl else 24, "semi" if gl else "title", PaperKit.INK))
 	var br := PaperKit.lbl(lock if lock != "" else str(lv.get("brief", "")), 15, "sans", Color(PaperKit.INK, 0.72), true); br.max_lines_visible = 1 if compact else 2; br.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; mid.add_child(br)
+	if gl: br.label_settings = GridTheme.settings(16, GridTheme.G_DIM, "sans"); br.autowrap_mode = TextServer.AUTOWRAP_OFF; br.clip_text = true; br.max_lines_visible = 1; b.tooltip_text = str(lv.get("brief", ""))
 	var earned := GridSettings.stars(id)
 	var lr := HBoxContainer.new(); lr.mouse_filter = Control.MOUSE_FILTER_IGNORE; lr.add_theme_constant_override("separation", 0); lr.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hb.add_child(lr)
 	if is_classic(id): hb.add_child(classic_chip())   # this job still draws in the classic look
 	for i in 3:
-		var lamp := PaperKit.Lamp.new(34.0, i < earned); lamp.tooltip_text = (T("JOBS_STARS") % earned) if earned > 0 else T("JOBS_NO_STARS"); lr.add_child(lamp)
+		var lamp := PaperKit.Lamp.new(26.0 if gl else 34.0, i < earned); lamp.tooltip_text = (T("JOBS_STARS") % earned) if earned > 0 else T("JOBS_NO_STARS"); lr.add_child(lamp)
 	if lock != "":   # locked: the row greys out, a padlock replaces the lamps, and it cannot be started
 		b.disabled = true; hb.modulate = Color(1, 1, 1, 0.55); lr.visible = false
 		var pl := Padlock.new(); pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hb.add_child(pl)
 		b.tooltip_text = lock
+	if gl: flat_row(b, 58.0 if compact else 64.0)
 	return b
 
 ## A job still drawn in the classic 2D look: neither the province or the bay (WorldView.LOOK2_LEVELS) nor the chapter 2 bench (Bench3D.LEVELS) nor chapter 4's places (Stage3D.STAGES) draw it.

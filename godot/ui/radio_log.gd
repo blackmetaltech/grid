@@ -25,7 +25,34 @@ func _init() -> void:
 	visible = false
 
 ## The panel's skin follows GridTheme.look2 (the chrome calls this when the flag flips).
-func restyle() -> void: add_theme_stylebox_override("panel", GridTheme.ink_sb(0.92, 8, 12.0))
+func restyle() -> void:
+	add_theme_stylebox_override("panel", GridTheme.ink_sb(0.92, 8, 12.0))
+	if _box != null: _rebuild()
+
+## Glass (LOOK2, 12-19 interface pass): the panel is the line to act on, in sans at reading size, with the speaker as one dim word. The hour and the
+## older lines are in the full log (the panel opens it); "why?" and "log" are two quiet links on one foot line, so the text keeps the whole width.
+func _glass() -> bool: return GridTheme.look2
+func _speaker_w() -> float:
+	return GridTheme.font("semi").get_string_size("VANCE", HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(16)).x + 6.0
+
+func _glass_row(l: Dictionary, alpha: float) -> Control:
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.modulate.a = alpha
+	var live: bool = l.kind == "coach" and l.step != "" and l.step == _current
+	var tick := ColorRect.new(); tick.custom_minimum_size = Vector2(3, 0); tick.color = GridTheme.SODIUM if live else Color(0, 0, 0, 0); tick.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(tick)
+	var pre := GridTheme.label(str(l.speaker), 16, GridTheme.WARN if l.kind == "warn" else GridTheme.G_DIM, "semi"); pre.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	pre.custom_minimum_size.x = _speaker_w(); row.add_child(pre)
+	var tx := GridTheme.label(str(l.text), 17, GridTheme.WARN if l.kind == "warn" else GridTheme.G_TEXT, "sans")
+	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tx.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	row.add_child(tx)
+	return row
+
+## The live coach line that still has an unasked why (the foot line's "why?" asks it).
+func _why_line() -> Dictionary:
+	for i in range(lines.size() - 1, -1, -1):
+		var l: Dictionary = lines[i]
+		if l.kind == "coach" and l.step != "" and l.step == _current and str(l.why) != "" and not l.get("why_said", false): return l
+	return {}
 
 func clock_text() -> String:
 	if app != null and app.started and app.b != null:
@@ -80,6 +107,7 @@ func _color(l: Dictionary) -> Color:
 
 ## One display row; `full` rows (log dialog) never truncate.
 func make_row(l: Dictionary, alpha := 1.0, full := false) -> Control:
+	if _glass() and not full: return _glass_row(l, alpha)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.modulate.a = alpha
 	var live: bool = l.kind == "coach" and l.step != "" and l.step == _current
 	var tick := ColorRect.new(); tick.custom_minimum_size = Vector2(3, 0); tick.color = GridTheme.SODIUM if live else Color(0, 0, 0, 0); tick.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(tick)
@@ -109,6 +137,10 @@ func narrow() -> bool: return width < 440.0
 
 ## Estimated height of one row at the current width (wrapped in full), so the panel can be capped without waiting for a layout pass.
 func _row_h(l: Dictionary) -> float:
+	if _glass():
+		var gf := GridTheme.font("sans"); var gz := GridTheme.fs(17)
+		var gw := maxf(80.0, width - 24.0 - 3.0 - 16.0 - _speaker_w())
+		return maxf(gf.get_multiline_string_size(str(l.text), HORIZONTAL_ALIGNMENT_LEFT, gw, gz, -1, TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y, gf.get_height(gz)) + 4.0
 	var f := GridTheme.font("mono"); var sz := GridTheme.fs(15)
 	var pw := 0.0 if narrow() else f.get_string_size(_prefix(l), HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 	var tw := maxf(80.0, width - 24.0 - 3.0 - 16.0 - pw - (46.0 if str(l.get("why", "")) != "" and not l.get("why_said", false) else 0.0))
@@ -118,12 +150,13 @@ func _row_h(l: Dictionary) -> float:
 func _rebuild() -> void:
 	if _box == null: return
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
-	var n := lines.size(); var first := maxi(0, n - visible_lines)
+	var n := lines.size(); var first := maxi(0, n - (mini(visible_lines, 2) if _glass() else visible_lines))   # glass: the line to act on and the one before it
 	var foot := 24.0 + 12.0 * 2.0 + 4.0
 	while n - first > 1 and foot + _rows_h(first, n) > max_h: first += 1   # over the cap: the oldest row fades out
 	for i in range(first, n):
 		var age := n - 1 - i
-		_box.add_child(make_row(lines[i], FADE[mini(age, FADE.size() - 1)]))
+		var ln: Dictionary = lines[i]; var live_ln: bool = ln.kind == "coach" and ln.step != "" and ln.step == _current
+		_box.add_child(make_row(ln, (1.0 if live_ln else (0.8 if age == 0 else 0.5)) if _glass() else FADE[mini(age, FADE.size() - 1)]))   # glass: the step to act on is the bright one
 	_box.add_child(_log_link())
 	custom_minimum_size.x = width
 	size = Vector2(width, 0)   # height follows content
@@ -147,7 +180,15 @@ func _log_link() -> Control:
 	var hb := HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_END; hb.mouse_filter = Control.MOUSE_FILTER_IGNORE; hb.name = "LogRow"
 	var b := Button.new(); b.name = "Log"; b.text = TranslationServer.translate("RADIO_LOG_LINK"); b.flat = true; b.focus_mode = CbKit.focus_mode()
 	b.add_theme_color_override("font_color", GridTheme.SODIUM_DIM); b.add_theme_color_override("font_hover_color", GridTheme.SODIUM); b.add_theme_font_size_override("font_size", GridTheme.fs(13))
-	b.custom_minimum_size = Vector2(0, 24); b.pressed.connect(open_full); hb.add_child(b)
+	b.custom_minimum_size = Vector2(0, 24); b.pressed.connect(open_full)
+	if _glass():
+		hb.add_theme_constant_override("separation", 18); b.add_theme_font_size_override("font_size", GridTheme.fs(16)); b.add_theme_color_override("font_color", GridTheme.G_DIM)
+		var wl := _why_line()
+		if not wl.is_empty():
+			var wb := Button.new(); wb.text = TranslationServer.translate("RADIO_WHY"); wb.flat = true; wb.focus_mode = CbKit.focus_mode(); wb.name = "Why"
+			wb.add_theme_color_override("font_color", GridTheme.SODIUM); wb.add_theme_font_size_override("font_size", GridTheme.fs(16)); wb.custom_minimum_size = Vector2(0, 24)
+			wb.pressed.connect(func(): ask_why(wl)); hb.add_child(wb)
+	hb.add_child(b)
 	return hb
 
 func _gui_input(e: InputEvent) -> void:

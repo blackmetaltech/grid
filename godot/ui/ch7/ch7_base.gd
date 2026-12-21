@@ -212,7 +212,7 @@ func _draw_price_tag(pn: Rect2) -> void:
 	var g3 := _look3()
 	draw_set_transform(_scr(org + Vector2(w, h) * 0.5), 0.0 if g3 else deg_to_rad(-1.4), Vector2(_sc, _sc))   # phone: the panel is drawn scaled into the tray slot, so is its tag
 	var rect := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
-	draw_style_box(GridTheme.glass_sb(0.8, 4, 0.0) if g3 else GridTheme.paper_sb(3, 0.0), rect)
+	if not g3: draw_style_box(GridTheme.paper_sb(3, 0.0), rect)   # 12-19: in glass the tag is a caption and a figure in the panel's corner, not a box inside the panel
 	if not g3: draw_circle(Vector2(-w * 0.5 + 11.0, -h * 0.5 + 11.0), 3.5, GridTheme.INK)
 	var fsz := GridTheme.fs(13); var tw2 := mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	while tw2 > w - 16.0 and fsz > 9: fsz -= 1; tw2 = mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x

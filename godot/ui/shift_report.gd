@@ -10,6 +10,7 @@ const STAMP_DELAY := 0.42
 const CHAPTER_END := {"L03": "L04", "L30": "L07", "L09": "L10", "L13": "L14", "L18": "L19", "L22": "L23", "L27": "L28"}   ## last job of a chapter -> the first job of the next one (opens the chapter-end card, not the work order). L30 closes chapter 2; L07 opens chapter 3 (src/level/chapters/ch3.ts)
 const HIST_MIN_N := 10                ## fewer designs than this and the histogram says so instead of drawing a lonely bar
 static var _d: Dictionary = {}
+static var _hist_fold: Control = null   ## glass: the folded histogram of the report being built (added under the sentence that places the design)
 static var _force_short := false   ## a report taller than the screen (L16's long lesson and next-lamp note at 1080 p) reopens in the scrolling layout
 
 static func T(key: String) -> String: return TranslationServer.translate(key)
@@ -97,15 +98,18 @@ static func open(app: CbApp) -> bool:
 	vb.add_child(PaperKit.rule())
 	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 12); row.add_theme_constant_override("v_separation", 8); vb.add_child(row)
 	var primary: Button = null
-	var retry := PaperKit.btn(T("REP_RETRY"), not won, func(): _retry(app, lid, str(e.mode)), 20); retry.name = "Retry"; row.add_child(retry)
+	var gl := PaperKit.glass   # 12-19: on glass the sheet has one filled key (Next job, or Retry after a failure); the rest are words
+	if gl: row.add_theme_constant_override("h_separation", 6)
+	var retry := PaperKit.btn(T("REP_RETRY"), not won, func(): _retry(app, lid, str(e.mode)), 20) if not (gl and won) else GridTheme.link(T("REP_RETRY"), func(): _retry(app, lid, str(e.mode)), 17, GridTheme.G_TEXT); retry.name = "Retry"; row.add_child(retry)
 	if won:
 		if str(e.next_level) != "" or lid == "L28":   # the finale has no next job: its Next opens the game-end card
 			var nx := PaperKit.btn(T("REP_NEXT"), true, func(): _next(app, lid, str(e.next_level)), 20); nx.name = "Next"; row.add_child(nx); primary = nx
-		var cp := PaperKit.btn(T("REP_COPY"), false, func(): pass, 20); cp.name = "Copy"
+			if gl: row.move_child(nx, 0)   # the one action comes first
+		var cp := PaperKit.btn(T("REP_COPY"), false, func(): pass, 20) if not gl else GridTheme.link(T("REP_COPY"), Callable(), 17); cp.name = "Copy"
 		cp.pressed.connect(func(): _copy_code(app, cp)); row.add_child(cp)
 		if primary == null: primary = retry
 	else:
-		var lk := PaperKit.btn(T("REP_LOOK"), false, func(): _look(app, won), 20); lk.name = "Look"; row.add_child(lk); primary = retry
+		var lk := PaperKit.btn(T("REP_LOOK"), false, func(): _look(app, won), 20) if not gl else GridTheme.link(T("REP_LOOK"), func(): _look(app, won), 17, GridTheme.G_TEXT); lk.name = "Look"; row.add_child(lk); primary = retry
 	if not short and pn.get_combined_minimum_size().y > app.vs_h() - 24.0:   # too tall to fit: build it again in the scrolling layout, before anything is submitted
 		host.queue_free(); _d = {}; app.end_ui = null
 		_force_short = true; var r := open(app); _force_short = false
@@ -371,6 +375,9 @@ static func _copy_code(app: CbApp, btn: Button) -> void:
 static func _head(col: VBoxContainer, title: String, sub: String, ink: Color, compact := false) -> void:
 	var head := HBoxContainer.new(); col.add_child(head)
 	var hv := VBoxContainer.new(); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.add_theme_constant_override("separation", 0); head.add_child(hv)
+	if PaperKit.glass:   # 12-19: a heading in sentence case at reading weight; the job's name is the dim line under it
+		hv.add_child(PaperKit.lbl(title, 22 if compact else 26, "semi", ink, true))
+		hv.add_child(GridTheme.label(sub, 16, GridTheme.G_DIM, "sans")); return
 	hv.add_child(PaperKit.lbl(title.to_upper(), (26 if compact else 34) if PaperKit.glass else (38 if compact else 60), "title", ink, true))
 	hv.add_child(PaperKit.lbl(sub, 15 if compact else 18, "semi", Color(PaperKit.INK, 0.75), true))
 
@@ -383,7 +390,15 @@ static func _won(app: CbApp, col: VBoxContainer, e: Dictionary, li: Dictionary, 
 	if bool(li.get("stars", false)) and lid != "P0":   # the first line: the lamps earned and what the next one asks (a tester never saw the lamp count)
 		var ll := PaperKit.lbl((T("REP_LAMPS_NEXT") % [stars, str(texts[stars])]) if stars < 3 and stars < texts.size() else (T("REP_LAMPS") % stars), 16 if compact else 20, "semi", PaperKit.INK, true); ll.name = "LampLine"; col.add_child(ll)
 	var lr := HBoxContainer.new(); lr.add_theme_constant_override("separation", 10); col.add_child(lr)
-	for i in 3:
+	if PaperKit.glass:   # 12-19: the three lamps in a row; what each one asks is behind a tap (the line above already names the next one)
+		lr.add_theme_constant_override("separation", 14)
+		for i in 3:
+			var lamp := PaperKit.Lamp.new(40.0 if compact else 56.0, i < stars); lr.add_child(lamp); lamps.append(lamp)
+		if not texts.is_empty() and bool(li.get("stars", false)):
+			var caps := VBoxContainer.new(); caps.add_theme_constant_override("separation", 2)
+			for i in mini(3, texts.size()): caps.add_child(PaperKit.lbl("%d   %s" % [i + 1, str(texts[i])], 16, "sans", PaperKit.INK if i < stars else Color(PaperKit.INK, 0.6), true))
+			var cf := GridTheme.fold(T("REP_G_LAMPS"), caps, _refit_glass); cf.name = "LampCaps"; col.add_child(cf)
+	for i in (0 if PaperKit.glass else 3):
 		var cell := VBoxContainer.new(); cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cell.add_theme_constant_override("separation", 0); lr.add_child(cell)
 		var lamp := PaperKit.Lamp.new(44.0 if compact else 86.0, i < stars); lamp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cell.add_child(lamp); lamps.append(lamp)
 		if i < texts.size():
@@ -412,7 +427,7 @@ static func _won(app: CbApp, col: VBoxContainer, e: Dictionary, li: Dictionary, 
 	var mr := HBoxContainer.new(); mr.add_theme_constant_override("separation", 20); col.add_child(mr)
 	for it in m:
 		var cell := VBoxContainer.new(); cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cell.add_theme_constant_override("separation", 0); mr.add_child(cell)
-		cell.add_child(PaperKit.lbl(str(it[0]), 14, "mono", Color(PaperKit.INK, 0.6)))
+		cell.add_child(GridTheme.label(str(it[0]), 16, GridTheme.G_DIM, "sans") if PaperKit.glass else PaperKit.lbl(str(it[0]), 14, "mono", Color(PaperKit.INK, 0.6)))
 		cell.add_child(PaperKit.lbl(str(it[1]), 26 if compact else 34, "title", PaperKit.INK))
 	# histogram in print ink (only ever on a win)
 	var rc = app.b.q("resultCard")
@@ -420,19 +435,42 @@ static func _won(app: CbApp, col: VBoxContainer, e: Dictionary, li: Dictionary, 
 		if int(rc.get("n", 0)) < HIST_MIN_N:   # a histogram of a handful of designs is noise: say so instead
 			var few := PaperKit.lbl(T("REP_FEW"), 15, "sans", Color(PaperKit.INK, 0.65), true); few.name = "FewDesigns"; col.add_child(few)
 		else:
-			col.add_child(PaperKit.lbl(str(rc.metric), 14, "mono", Color(PaperKit.INK, 0.6)))
-			var h := PaperKit.PaperHist.new(); h.name = "PaperHist"; h.custom_minimum_size = Vector2(240, 70 if compact else 120); h.set_data(rc); col.add_child(h)
-			if str(rc.get("source", "")) == "bot": col.add_child(PaperKit.lbl(str(rc.label), 14, "sans", Color(PaperKit.INK, 0.6), true))
+			var hcol: VBoxContainer = col   # 12-19: on glass the sentence that places your design stays; the histogram behind it opens on a tap
+			if PaperKit.glass: hcol = VBoxContainer.new(); hcol.add_theme_constant_override("separation", 4)
+			hcol.add_child(PaperKit.lbl(str(rc.metric), 14, "mono", Color(PaperKit.INK, 0.6)))
+			var h := PaperKit.PaperHist.new(); h.name = "PaperHist"; h.custom_minimum_size = Vector2(240, 70 if compact else 120); h.set_data(rc); hcol.add_child(h)
+			if str(rc.get("source", "")) == "bot": hcol.add_child(PaperKit.lbl(str(rc.label), 14, "sans", Color(PaperKit.INK, 0.6), true))
+			if PaperKit.glass: _hist_fold = GridTheme.fold(T("REP_G_HIST"), hcol, _refit_glass); _hist_fold.name = "HistFold"
 			if rc.get("mine") != null and rc.get("percentile") != null:
 				col.add_child(PaperKit.lbl(T("RESULT_MINE_FMT") % [str(rc.get("mineText", CbKit.num(float(rc.mine), 1))), int(round(float(rc.percentile) * 100.0)), int(rc.n)] if int(round(float(rc.percentile) * 100.0)) > 0 else T("C4_MATCHED_BEST") % [str(rc.get("mineText", CbKit.num(float(rc.mine), 1))), int(rc.n)], 15, "sans", PaperKit.INK, true))
+	if _hist_fold != null: col.add_child(_hist_fold); _hist_fold = null
 	var lesson := str(li.get("lesson", ""))
 	if lesson != "": col.add_child(_note(lesson, PaperKit.BLUE, "", compact))
 	if stars < 3 and GridStrings.S.has("NEXT_LAMP_" + lid):   # what the next lamp wants (testers passed L02, L05, L12, L16 and never learnt what the third lamp asked)
-		var nl := _note(T("NEXT_LAMP_" + lid), PaperKit.INK, T("REP_NEXT_LAMP"), compact); nl.name = "NextLamp"; col.add_child(nl)
+		var nl := _note(T("NEXT_LAMP_" + lid), PaperKit.INK, T("REP_G_NEXT_LAMP") if PaperKit.glass else T("REP_NEXT_LAMP"), compact, true); nl.name = "NextLamp"; col.add_child(nl)
 	return lamps
 
+## Glass: a fold opened or shut inside the open report, so the sheet takes its new height (the scrolling layout re-fits itself when its column resizes).
+static func _refit_glass() -> void:
+	if not is_open(): return
+	var pn: Control = _d.panel
+	for i in 2: await pn.get_tree().process_frame
+	if not is_open() or not is_instance_valid(pn) or pn.has_meta("rep_short"): return
+	var room := (pn.get_parent() as Control).size.y
+	var h := minf(pn.get_combined_minimum_size().y, room - 24.0)
+	var top := clampf(pn.position.y, 12.0, maxf(12.0, room - 12.0 - h))
+	pn.anchor_top = 0.0; pn.anchor_bottom = 0.0; pn.grow_vertical = Control.GROW_DIRECTION_END; pn.offset_top = top; pn.offset_bottom = top + h
+
 ## ADA's handwritten-ish note: a sticky slip, slightly crooked, in pen blue.
-static func _note(text: String, ink: Color, title := "", compact := false) -> Control:
+static func _note(text: String, ink: Color, title := "", compact := false, folded := false) -> Control:
+	if PaperKit.glass:   # 12-19: no slip inside the sheet. A dim caption and the text; a `folded` note is one link until it is pressed
+		var body := GridTheme.label(text, 16 if compact else 17, GridTheme.G_TEXT, "sans"); body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap := title if title != "" else T("REP_G_ADA")
+		if folded:
+			var f := GridTheme.fold(cap, body, _refit_glass); f.name = "Note"; return f
+		var gv := VBoxContainer.new(); gv.add_theme_constant_override("separation", 2); gv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gv.name = "Note"
+		gv.add_child(GridTheme.label(cap, 16, GridTheme.G_DIM, "sans")); gv.add_child(body)
+		return gv
 	var pc := PanelContainer.new()
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(1, 1, 1, 0.06) if PaperKit.glass else Color("#FBF1B6"); sb.set_corner_radius_all(3); sb.border_color = GridTheme.HAIR if PaperKit.glass else Color(PaperKit.INK, 0.2); sb.set_border_width_all(1)
 	sb.content_margin_left = 14 if compact else 18; sb.content_margin_right = 14 if compact else 18; sb.content_margin_top = 8 if compact else 12; sb.content_margin_bottom = 10 if compact else 14; sb.shadow_color = Color(0, 0, 0, 0.18); sb.shadow_size = 4; sb.shadow_offset = Vector2(1, 2)
@@ -450,24 +488,30 @@ static func _lost(app: CbApp, col: VBoxContainer, e: Dictionary, li: Dictionary,
 	var lid := str(e.level_id)
 	var head := HBoxContainer.new(); col.add_child(head)
 	var hv := VBoxContainer.new(); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.add_theme_constant_override("separation", 0); head.add_child(hv)
-	hv.add_child(PaperKit.lbl(T("REP_LOST").to_upper(), (26 if compact else 34) if PaperKit.glass else (38 if compact else 60), "title", PaperKit.RED, true))
-	hv.add_child(PaperKit.lbl(T("REP_SUB") % [lid.trim_prefix("L"), str(e.title)] if lid != "" else str(e.title), 15 if compact else 18, "semi", Color(PaperKit.INK, 0.75), true))
+	if PaperKit.glass:   # 12-19: red is the heading alone; the cause under it is plain text at reading size
+		hv.add_child(PaperKit.lbl(T("REP_LOST"), 22 if compact else 26, "semi", PaperKit.RED, true))
+		hv.add_child(GridTheme.label(T("REP_SUB") % [lid.trim_prefix("L"), str(e.title)] if lid != "" else str(e.title), 16, GridTheme.G_DIM, "sans"))
+	else:
+		hv.add_child(PaperKit.lbl(T("REP_LOST").to_upper(), (26 if compact else 34) if PaperKit.glass else (38 if compact else 60), "title", PaperKit.RED, true))
+		hv.add_child(PaperKit.lbl(T("REP_SUB") % [lid.trim_prefix("L"), str(e.title)] if lid != "" else str(e.title), 15 if compact else 18, "semi", Color(PaperKit.INK, 0.75), true))
 	var bud = app.b.g.get("budget", {})
 	var over_budget: bool = bud is Dictionary and float(bud.get("capexLimit", 0.0)) > 0.0 and float(bud.get("spent", 0.0)) > float(bud.get("capexLimit", 0.0)) + 1e-6
 	if not compact and not PaperKit.glass: head.add_child(Stamp.new(T("REP_STAMP_COST" if over_budget else "REP_STAMP_LOST")))   # an over-budget line may well light the market: the stamp must not say it did not
 	col.add_child(PaperKit.rule())
 	if str(e.get("reason", "")) != "":   # 11-28b: a report opened before the end has no cause yet; no empty heading
-		col.add_child(PaperKit.lbl(T("REP_CAUSE"), 16, "mono", Color(PaperKit.INK, 0.72)))
-		col.add_child(PaperKit.lbl(str(e.reason), 18 if compact else 23, "semi", PaperKit.RED, true))
+		if not PaperKit.glass: col.add_child(PaperKit.lbl(T("REP_CAUSE"), 16, "mono", Color(PaperKit.INK, 0.72)))
+		col.add_child(PaperKit.lbl(str(e.reason), (17 if compact else 19) if PaperKit.glass else (18 if compact else 23), "sans" if PaperKit.glass else "semi", PaperKit.INK if PaperKit.glass else PaperKit.RED, true))
 	var bs = app.b.q("benchStatus")
 	if bs is Dictionary and bs.get("active", false) and bool(bs.get("powered", false)) and (bs.bench as Dictionary).get("limits", {}).get("vMinV") != null:
 		col.add_child(PaperKit.lbl(T("REP_NUMBERS") % [WorkOrder.num(snappedf(float(bs.vMinV), 0.1)), WorkOrder.num(float(bs.bench.limits.vMinV))], 18, "sans", PaperKit.INK, true))
 	var lesson := str(li.get("lesson", ""))
-	if lesson != "": col.add_child(_note(lesson, PaperKit.BLUE, "", compact))
+	var tip_at := col.get_child_count()
+	if lesson != "": col.add_child(_note(lesson, PaperKit.BLUE, T("REP_G_WHY") if PaperKit.glass else "", compact, true))
 	var co = app.b.q("coach"); var tip := T("REP_TRY_FALLBACK")
 	if co is Dictionary and co.get("active", false) and not co.get("done", true) and str(co.get("text", "")) != "": tip = str(co.text)
 	if str(li.get("tryHint", "")) != "": tip = str(li.tryHint)   # the engine's advice for this loss (e.g. the span that flashed over and what lifts it)
-	col.add_child(_note(tip, PaperKit.INK, T("REP_TRY"), compact))
+	var tn := _note(tip, PaperKit.INK, T("REP_TRY"), compact); col.add_child(tn)
+	if PaperKit.glass: col.move_child(tn, tip_at)   # what to do next comes before the long why
 
 ## A rubber stamp, tilted, in red ink.
 class Stamp extends Control:

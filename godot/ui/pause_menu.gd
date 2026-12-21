@@ -16,8 +16,11 @@ static func toggle(app: CbApp) -> bool:
 	var d := PaperKit.sheet(app, "menu", 640.0 if compact else 440.0, 0.0, 0.6, 16.0 if compact else 28.0)
 	app.menu_ui = d.host
 	var vb: VBoxContainer = d.vb; vb.add_theme_constant_override("separation", 6 if compact else 10)
-	vb.add_child(PaperKit.lbl(T("PAUSE_TITLE").to_upper(), 36 if compact else 52, "title", PaperKit.INK))
-	vb.add_child(PaperKit.rule())
+	var gl := PaperKit.glass   # 12-19 interface pass: one filled key (Resume); everything else is a plain row of the list, in three short groups
+	if gl: vb.add_theme_constant_override("separation", 2 if compact else 4); vb.add_child(PaperKit.lbl(T("PAUSE_TITLE"), 20 if compact else 24, "semi", Color(PaperKit.INK, 0.75)))
+	else:
+		vb.add_child(PaperKit.lbl(T("PAUSE_TITLE").to_upper(), 36 if compact else 52, "title", PaperKit.INK))
+		vb.add_child(PaperKit.rule())
 	var in_level: bool = app.started and app.b.q("levelInfo") is Dictionary and bool((app.b.q("levelInfo") as Dictionary).get("active", false))
 	var first: Button = null
 	var entries: Array = [["PAUSE_RESUME", true, func(): app.menus.close_menu()]]
@@ -37,11 +40,21 @@ static func toggle(app: CbApp) -> bool:
 		var b := PaperKit.btn(T(str(en[0])), bool(en[1]), en[2], 20 if compact else 22)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if compact: b.custom_minimum_size.y = maxf(44.0, GridMobile.tap(app.root))   # 48 dp at least (four rows of it fit the shortest phone)
+		if gl and not bool(en[1]):
+			GridTheme.flat_row(b, 44.0 if compact else 42.0, false); b.add_theme_font_override("font", GridTheme.font("sans")); b.add_theme_font_size_override("font_size", GridTheme.fs(19 if compact else 20))
+			if not compact and str(en[0]) in ["PAUSE_SETTINGS", "PAUSE_TITLE_BTN"]:   # a little air before the second and third group
+				var sp := Control.new(); sp.custom_minimum_size.y = 10; sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; holder.add_child(sp)
+		elif gl and not compact:
+			holder.add_child(b); var sp0 := Control.new(); sp0.custom_minimum_size.y = 6; sp0.mouse_filter = Control.MOUSE_FILTER_IGNORE; holder.add_child(sp0); if first == null: first = b
+			continue
 		holder.add_child(b)
 		if first == null: first = b
 	vb.add_child(PaperKit.rule())
 	var ct := cute_toggle(app)
 	if compact: ct.custom_minimum_size.y = maxf(40.0, GridMobile.tap(app.root))
+	if gl:
+		GridTheme.flat_row(ct, 36.0, false); ct.add_theme_font_override("font", GridTheme.font("sans")); ct.add_theme_font_size_override("font_size", GridTheme.fs(16))
+		for k in ["font_color", "font_pressed_color", "font_focus_color"]: ct.add_theme_color_override(k, GridTheme.G_DIM)
 	vb.add_child(ct)
 	PaperKit.slide_in(d, 40.0)
 	app.audio.play("open")

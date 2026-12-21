@@ -346,10 +346,14 @@ func _stepper(r: Rect2, cap: String, vtxt: String, frac: float, id: String) -> v
 	var lock := _locked()
 	draw_style_box(_cell_sb(Color(GridTheme.NIGHT, 0.55), drag_id == id), r)
 	_text(_semi(), 11, r.position + Vector2(8, 15), cap, Color(GridTheme.TEXT, 0.7))
+	if _look3():   # 12-19: the two keys are plain signs on a faint wash, not boxes in a box
+		var pg: Dictionary = stepper_parts(r)
+		for k in ["minus", "plus"]: draw_style_box(GridTheme.glass_cell_sb(Color(GridTheme.NIGHT, 0.55), false), pg[k])
 	_text(_mono(), 16, Vector2(r.position.x, r.position.y + 33.0), vtxt, GridTheme.SODIUM if not lock else GridTheme.DIM, r.size.x - 8.0, 2)
 	var pt := stepper_parts(r)
 	for k in ["minus", "plus"]:
-		var br: Rect2 = pt[k]; draw_rect(br, Color(GridTheme.INK)); draw_rect(br, Color(GridTheme.SODIUM_DIM, 0.5), false, 1.0)
+		var br: Rect2 = pt[k]
+		if not _look3(): draw_rect(br, Color(GridTheme.INK)); draw_rect(br, Color(GridTheme.SODIUM_DIM, 0.5), false, 1.0)
 		_text(_semi(), 16, br.position + Vector2(0, 18), "−" if k == "minus" else "+", GridTheme.TEXT, br.size.x, 1)
 	var tr: Rect2 = pt.track
 	draw_rect(Rect2(tr.position + Vector2(0, 6), Vector2(tr.size.x, 4)), Color(GridTheme.SODIUM_DIM, 0.35))
@@ -410,7 +414,7 @@ func _panel_sb(r: int) -> StyleBoxFlat:
 
 func _draw_panel() -> void:
 	draw_style_box(_panel_sb(10), panel)
-	draw_line(panel.position + Vector2(10, 2), panel.position + Vector2(panel.size.x - 10, 2), Color(GridTheme.SODIUM_DIM, 0.35), 1.0)
+	if not _look3(): draw_line(panel.position + Vector2(10, 2), panel.position + Vector2(panel.size.x - 10, 2), Color(GridTheme.SODIUM_DIM, 0.35), 1.0)
 	_draw_panel_body()
 	_draw_price_tag(panel)
 
@@ -427,7 +431,7 @@ func _draw_price_tag(pn: Rect2) -> void:
 	var g3 := _look3()
 	draw_set_transform(_scr(org + Vector2(w, h) * 0.5), 0.0 if g3 else deg_to_rad(-1.4), Vector2(_sc, _sc))
 	var rect := Rect2(Vector2(-w * 0.5, -h * 0.5), Vector2(w, h))
-	draw_style_box(GridTheme.glass_sb(0.8, 4, 0.0) if g3 else GridTheme.paper_sb(3, 0.0), rect)
+	if not g3: draw_style_box(GridTheme.paper_sb(3, 0.0), rect)   # 12-19: in glass the tag is a caption and a figure in the panel's corner, not a box inside the panel
 	if not g3: draw_circle(Vector2(-w * 0.5 + 11.0, -h * 0.5 + 11.0), 3.5, GridTheme.INK)
 	var fsz := GridTheme.fs(13); var tw2 := mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	while tw2 > w - 16.0 and fsz > 9: fsz -= 1; tw2 = mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x

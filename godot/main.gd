@@ -88,6 +88,14 @@ func game_camera(spec: String) -> void:
 				else: args.append(a)
 			b.act(f[0], args)
 		elif part.begins_with("ff="): b.act("tick", [int(part.substr(3))])
+		elif part.begins_with("level="):   # QA (12-19): start another job in the same window ("level=L05"), so one run walks every job's interface
+			PaperKit.qa(self, "close"); new_game(_mode_pref()); start_level(part.substr(6), true); return
+		elif part == "careerall":   # QA (12-19): the Career's whole board (as "Show every tool now" does), for the interface shots
+			CareerScreen.guide_all = true
+			var cs = root.get_node_or_null("career")
+			if cs != null: cs.refresh()
+			return
+		elif part == "no3d": get_viewport().disable_3d = true; return   # QA (12-19): interface shots on a machine with no GPU (the 3D pass costs seconds a frame there)
 		elif part.begins_with("paper="): game_on_changed(); PaperKit.qa(self, part.substr(6))   # QA: open a paper screen (menu, jobs, workorder, report)
 		elif part.begins_with("ui="): game_on_changed(); chrome.qa_ui(part.substr(3))   # QA: tray / tag state, see GridChrome.qa_ui
 		elif part.begins_with("upan=") or part.begins_with("uorbit=") or part.begins_with("uzoom="):   # QA (11-30): the player's own gestures (CamRig path), dx/dy px or a zoom factor

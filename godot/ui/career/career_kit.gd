@@ -86,14 +86,26 @@ static func _glass_btn(text: String, primary: bool, cb: Callable, size: int) -> 
 static func chip(text: String, on: bool, cb: Callable, size := 15) -> Button:
 	var b := btn(text, on, cb, size)
 	b.set_meta("selected", on)
+	if glass():   # 12-19: the sodium fill is kept for the screen's one action; a chosen chip is sodium words in a hairline, the others plain dim words
+		for k in ["font_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(k, GridTheme.SODIUM if on else GridTheme.G_DIM)
+		b.add_theme_color_override("font_hover_color", GridTheme.SODIUM if on else GridTheme.G_TEXT)
+		var on_sb := sb(Color(GridTheme.SODIUM, 0.10), Color(GridTheme.SODIUM, 0.85), 1, 4, 12.0, 3.0)
+		b.add_theme_stylebox_override("normal", on_sb if on else sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 1, 4, 12.0, 3.0))
+		b.add_theme_stylebox_override("hover", on_sb if on else sb(Color(1, 1, 1, 0.07), Color(0, 0, 0, 0), 1, 4, 12.0, 3.0))
+		b.add_theme_stylebox_override("pressed", sb(Color(GridTheme.SODIUM, 0.18), Color(GridTheme.SODIUM, 0.85), 1, 4, 12.0, 3.0))
+		b.custom_minimum_size.y = maxf(32.0, CbLayout.tap() * 0.8)
+		return b
 	b.add_theme_stylebox_override("normal", sb(GridTheme.SODIUM if on else Color(1, 1, 1, 0.04), GridTheme.SODIUM if on else (GridTheme.HAIR if glass() else Color(GridTheme.SODIUM_DIM, 0.6)), 1, 15, 14.0, 3.0))
 	b.custom_minimum_size.y = maxf(32.0, CbLayout.tap() * 0.8)
 	return b
 
 ## A card on glass: a faint fill, hairline edge, sodium when it is the live one.
+## 12-19: a card inside the drawer is not a second box. It is a row closed by a hairline; the live one carries a sodium rule at its left and a faint wash.
 static func glass_card_sb(lit: bool, padx := 12.0, pady := 8.0) -> StyleBoxFlat:
-	var s := GridTheme.glass_cell_sb(Color(1, 1, 1, 0.05), lit)
-	if lit: s.set_border_width_all(2)   # the live one reads at a glance
+	var s := StyleBoxFlat.new(); s.bg_color = Color(GridTheme.SODIUM, 0.06) if lit else Color(0, 0, 0, 0)
+	s.border_color = GridTheme.SODIUM if lit else Color(GridTheme.HAIR, 0.16)
+	if lit: s.border_width_left = 3
+	else: s.border_width_bottom = 1
 	s.content_margin_left = padx; s.content_margin_right = padx; s.content_margin_top = pady; s.content_margin_bottom = pady
 	return s
 
@@ -107,6 +119,9 @@ static func card(parent: Control, edge := Color(0, 0, 0, 0)) -> VBoxContainer:
 	return v
 
 ## Loading of a feeder, percent of rating: green under 70, amber to 100, red above.
+## A quiet text link on glass (GridTheme.link): for what is secondary on a screen.
+static func link(text: String, cb: Callable, size := 16, col: Color = GridTheme.G_DIM) -> Button: return GridTheme.link(text, cb, size, col)
+
 static func load_col(pct: float) -> Color:
 	if pct <= 70.0: return GridTheme.GOOD.lerp(Color("#C8E36A"), clampf(pct / 70.0, 0.0, 1.0) * 0.5)
 	if pct <= 100.0: return Color("#C8E36A").lerp(GridTheme.WARN, clampf((pct - 70.0) / 30.0, 0.0, 1.0))
