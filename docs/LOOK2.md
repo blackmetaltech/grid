@@ -126,3 +126,32 @@ Asset gaps: none blocking. CC0 textures cover the ground. Lattice towers, plants
 Trade: VRAM compression is now the default for any new texture in the project, including 2D. UI art that needs to stay crisp must say so in its own `.import`.
 
 **Decision: CI perf budgets.** Wall-clock budgets run locally only (`pnpm perf`). The manager decided this (factory DECISIONS 8), and it can be reversed.
+
+## Interface pass (2026-12-19 to 12-21)
+
+**Why.** The owner's verdict on a sibling game was that restyling does not lower the load on the eye; structure does. The 2D interface was rated about 7.2 of 10. This pass changes structure in the glass look only. The classic paper look (`CB_LOOK=1`) and every headless test keep their layout, because each change is gated on `GridTheme.look2`, `PaperKit.glass` or `CareerKit.glass()`.
+
+**Rules applied.**
+- One line per item (a name, one dim line, one figure, one status word). The rest opens on a tap.
+- One filled sodium key per screen. Everything secondary is a hairline ghost or a plain text link (`GridTheme.link`).
+- Colour only where it carries meaning: red for a failure's heading, green for the engine's "why this helps", sodium for the chosen thing.
+- No box inside a box. A cell that is not lit has no edge (`GridTheme.glass_cell_sb`); a card inside a drawer is a row closed by a hairline (`CareerKit.glass_card_sb`, `GridTheme.flat_row`).
+- Explanations fold away (`GridTheme.fold`).
+
+**What changed.**
+| Screen | Change |
+|---|---|
+| Run lever (every job) | No lever, no green field, no boxed keys: three plain speeds and one filled Run key; while running it is an outline that reads Pause. The control is 140 px high, was 196. |
+| Radio (every job) | The step to act on in sans at 17 px with the speaker as one dim word; two lines at most; the hour and older lines are in the log; "why?" and "log" share the foot line. |
+| Tray cells, stage chips and steppers (all trays, chapters 2, 4, 7, 8) | Unlit cells lose their edge; price tags in a stage panel are a caption and a figure, not a box. |
+| Incident report | Heading in red, the cause in plain text, "What to try" next, Ada's numbers behind a tap. Retry is the one key; Look around is a link. |
+| Shift report | Three lamps in a row; what each lamp asks, the histogram and the next-lamp hint behind a tap each. Next job is the one key. |
+| Work order | Job name, the goal, the pass list. The radio talk and the lamps open on a tap. |
+| Jobs list | Rows closed by hairlines: number, name, one dim line, lamps. |
+| Pause menu | Resume is the one key; the rest are plain rows in three groups. |
+| Career | Top strip: cash is the big figure; score and years met are one dim line; the alarm is a red rule and a sentence. Board: assets and projects are one line each that opens; readiness and tree cutting are one line each. The picked section shows its name and one line; the feeder's figures open on a tap. |
+| Chapter 5 and 6 cards | The explaining sentences are behind "What am I looking at?"; the readings, the chart and the switches stay. |
+
+**Not done.** The charts and stage panels of chapters 3, 4, 7 and 8 keep their layout (only their cells and tags changed). The finale card, the primer cards, the codex, Settings and the tag views were not touched.
+
+**QA hooks added (debug builds).** `CB_SEQ` steps `level=L05` (start another job in the same window), `careerall` (the Career's whole board) and `no3d` (skip the 3D pass on a machine with no GPU).
