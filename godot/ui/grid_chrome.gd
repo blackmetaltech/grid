@@ -409,6 +409,7 @@ func layout() -> void:
 		var wv = app.get("grid_world") if app != null else null
 		view_btn.text = tr("VIEW_RESET") if wv != null and wv.view_is_top else tr("VIEW_TOP")
 		var sbv := GridTheme._sb(Color(GridTheme.INK, 0.92), Color(GridTheme.SODIUM_DIM, 0.6), 8, 1, 0.0)
+		if GridTheme.look2: sbv = GridTheme.glass_sb(0.72, 4, 0.0)
 		for st in ["normal", "hover", "pressed", "focus"]: view_btn.add_theme_stylebox_override(st, sbv)
 		var vw := maxf(tap, view_btn.get_minimum_size().x + 12.0)
 		var vy := M + tap + 8.0 + ((tap + 8.0) if alt_btn != null and alt_btn.visible else 0.0)   # under the menu key, and under ALT where ALT shows
@@ -416,6 +417,7 @@ func layout() -> void:
 	menu_btn.custom_minimum_size = Vector2(tap, tap); menu_btn.size = Vector2(tap, tap); menu_btn.position = Vector2(w - M - tap, M)
 	# phone: a dark disc behind the ☰ so it reads as a button over a stage's text card, not a glyph inside it (tester, ch8)
 	var disc := GridTheme._sb(Color(GridTheme.INK, 0.92), Color(GridTheme.SODIUM_DIM, 0.6), int(tap / 2.0), 1, 0.0) if CbLayout.kind == "phone" else null
+	if disc != null and GridTheme.look2: disc.bg_color = Color(GridTheme.GLASS, 0.72); disc.border_color = GridTheme.HAIR
 	menu_btn.flat = disc == null   # a flat button draws no stylebox
 	for st in ["normal", "hover", "pressed", "focus"]:
 		if disc != null: menu_btn.add_theme_stylebox_override(st, disc)
@@ -424,6 +426,12 @@ func layout() -> void:
 	if fold_btn != null:
 		fold_btn.visible = _has_charts()
 		fold_btn.text = (tr("FOLD_SHOW") if GridTheme.charts_folded else tr("FOLD_HIDE")) + "   V"
+		if GridTheme.look2 and not fold_btn.has_meta("glass"):   # 12-19: the chip is glass with a hairline like the pin beside it, not the shell's ink key
+			fold_btn.set_meta("glass", true)
+			var fg := GridTheme.glass_sb(0.72, 4, 12.0); var fh := GridTheme.glass_sb(0.72, 4, 12.0); fh.border_color = GridTheme.SODIUM
+			for st in ["normal", "pressed", "focus"]: fold_btn.add_theme_stylebox_override(st, fg)
+			fold_btn.add_theme_stylebox_override("hover", fh)
+			fold_btn.add_theme_font_override("font", GridTheme.font("sans")); fold_btn.add_theme_color_override("font_color", GridTheme.G_DIM)
 		fold_btn.reset_size(); fold_btn.position = Vector2(M + pin.get_combined_minimum_size().x + 8.0, M + 4.0)   # beside the job title: the top-left charts start under it
 
 var _pad_seen := false
