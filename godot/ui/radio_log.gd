@@ -48,8 +48,9 @@ func _glass_row(l: Dictionary, alpha: float) -> Control:
 	return row
 
 ## The live coach line that still has an unasked why (the foot line's "why?" asks it).
+var _shown_from := 0   ## index of the oldest line on the panel
 func _why_line() -> Dictionary:
-	for i in range(lines.size() - 1, -1, -1):
+	for i in range(lines.size() - 1, _shown_from - 1, -1):   # only a line that is on the panel: "why?" never asks about a line the player cannot see
 		var l: Dictionary = lines[i]
 		if l.kind == "coach" and l.step != "" and l.step == _current and str(l.why) != "" and not l.get("why_said", false): return l
 	return {}
@@ -157,6 +158,7 @@ func _rebuild() -> void:
 		var age := n - 1 - i
 		var ln: Dictionary = lines[i]; var live_ln: bool = ln.kind == "coach" and ln.step != "" and ln.step == _current
 		_box.add_child(make_row(ln, (1.0 if live_ln else (0.8 if age == 0 else 0.5)) if _glass() else FADE[mini(age, FADE.size() - 1)]))   # glass: the step to act on is the bright one
+	_shown_from = first
 	_box.add_child(_log_link())
 	custom_minimum_size.x = width
 	size = Vector2(width, 0)   # height follows content
