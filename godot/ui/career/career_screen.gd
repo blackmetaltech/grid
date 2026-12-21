@@ -525,14 +525,15 @@ func _worst_row_glass(pc: PanelContainer, id: String, plant: bool, a: Dictionary
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); pc.add_child(row)
 	var mid := VBoxContainer.new(); mid.add_theme_constant_override("separation", 0); mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(mid)
 	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 10); mid.add_child(top)
-	var cells := CareerHealthGauge.Cells.new(); cells.health = health; cells.custom_minimum_size = Vector2(64, 8); top.add_child(cells)
 	var title := (T("CAR_ASSET_PLANT") % [id, T("CAR_KIND_TX") if id.contains("-T") else T("CAR_KIND_SG")]) if plant else T("CAR_ASSET_LINE") % [id, str(a.get("conductor", "")), T("CAR_WORST_PATCH") if bool(a.get("failed", false)) and float(a.get("outQ", 0.0)) <= 0.0 else ""]
 	var pick := CareerKit.link(title, func(): _on_pick(_asset_pick(id)), 17, GridTheme.G_TEXT); pick.name = ("RiskPick_" if plant else "WorstPick_") + id
 	pick.add_theme_font_override("font", GridTheme.font("semi")); pick.alignment = HORIZONTAL_ALIGNMENT_LEFT; pick.clip_text = true; pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	(pick.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; top.add_child(pick)
 	var words := T("CAR_ASSET_RISK_WORDS") % [CareerKit.num(float(r.pFail), 0), str(r.emergencyText)] if plant else T("CAR_ASSET_GAIN_WORDS") % CareerKit.num(absf(float(r.dSaidi)), 1)
 	var short := (T("CAR_G_RISK") % [CareerKit.num(health, 1), CareerKit.num(float(r.pFail), 0)]) if plant else T("CAR_G_GAIN") % [CareerKit.num(health, 1), CareerKit.num(absf(float(r.dSaidi)), 1)]
-	var dl := _g_dim(words if chosen else short, chosen); dl.tooltip_text = words; dl.mouse_filter = Control.MOUSE_FILTER_PASS; mid.add_child(dl)
+	var dr := HBoxContainer.new(); dr.add_theme_constant_override("separation", 10); mid.add_child(dr)   # the health cells lead the dim line, so the name keeps the row's width
+	var cells := CareerHealthGauge.Cells.new(); cells.health = health; cells.custom_minimum_size = Vector2(56, 8); cells.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if chosen else Control.SIZE_SHRINK_CENTER; dr.add_child(cells)
+	var dl := _g_dim(words if chosen else short, chosen); dl.tooltip_text = words; dl.mouse_filter = Control.MOUSE_FILTER_PASS; dr.add_child(dl)
 	row.add_child(CareerKit.lbl(str(r.get("capexText", "")), 16, GridTheme.G_TEXT, "mono"))
 	var fix := CareerKit.btn(T("CAR_START"), false, func(): _start_held("fix|" + id, pc, "replaceAssets", id), 16); fix.name = "Fix_" + id; fix.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: fix.add_theme_color_override(k, GridTheme.SODIUM)
