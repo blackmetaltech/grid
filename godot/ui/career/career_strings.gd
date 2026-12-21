@@ -9,7 +9,7 @@ const S := {
 	"CAR_JOBS_BRIEF": "Ten years, forty quarters, one network. Projects, storms, connections and the regulator's review every year.", "CAR_JOBS_SAVED": "Saved: year %d, quarter %d",
 	# glass (12-19 interface pass): the short forms of a board row; the engine's whole sentence stays behind a tap
 	"CAR_G_YEAR_Q": "Year %d, quarter %d", "CAR_G_SCORELINE": "%s · score %s · targets met in %d years", "CAR_G_GUIDE_T": "This quarter (%d of 4 in year one)", "CAR_G_MORE": "Show every tool now (%d more)",
-	"CAR_G_FEEDER": "Feeder %s ▸", "CAR_G_LESS": "Less ▴", "CAR_G_RISK": "health %s of 10 · %s %% chance it fails this year", "CAR_G_GAIN": "health %s of 10 · saves about %s min a customer a year", "CAR_G_LEVEL": "level %d",
+	"CAR_G_FEEDER": "Feeder %s ▸", "CAR_G_LESS": "Less ▴", "CAR_G_RISK": "%s of 10 · %s %% failure risk", "CAR_G_GAIN": "%s of 10 · saves %s min", "CAR_G_LEVEL": "level %d",
 	"CAR_ERR_LOAD": "The saved career could not be loaded.",
 	# top strip
 	"CAR_YEAR_Q": "YEAR %d  QUARTER %d", "CAR_CASH_DEBT": "%s BORROWING", "CAR_CASH_OWED": "builds owe %s; then %s", "CAR_CASH": "CASH", "CAR_CASH_LIM": "credit limit %s", "CAR_SAIDI": "Minutes off per customer (SAIDI) / target", "CAR_SAIFI": "Power cuts per customer (SAIFI) / target", "CAR_TARGET": "target %s", "CAR_EXPECTED": "expected %s", "CAR_SOFAR": "so far %s",

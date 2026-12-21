@@ -19,7 +19,7 @@ func set_vals(cap: String, y: float, tg: float, ex: float, decimals: int) -> voi
 	queue_redraw()
 
 func _draw() -> void:
-	var f := GridTheme.font("mono"); var fb := GridTheme.font("semi")
+	var f := GridTheme.font("sans" if CareerKit.glass() else "mono"); var fb := GridTheme.font("semi")   # glass: the caption is a plain dim sentence
 	var fz := GridTheme.fs(13); var fz2 := GridTheme.fs(15 if not compact else 14)
 	# 1.10: the caption is in plain words now ("Minutes off per customer (SAIDI) / target"): it wraps by words to the bar's width, and the
 	# value sits at the right of the last caption line when it fits, else on a line of its own
