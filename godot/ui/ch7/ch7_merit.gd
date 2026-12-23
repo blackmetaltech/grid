@@ -23,7 +23,23 @@ func _layout_panel() -> void:
 		_add_chip(Rect2(Vector2(x, inner.position.y + 84.0), Vector2(112, 46)), "win", str(p.id)); x += 118.0
 	var e: LineEdit = edits["lambda20"]; e.size = Vector2(84, 30); _home = Vector2(inner.position.x + 520.0, inner.position.y + 24.0) if not _phone() else Vector2(inner.position.x + 480.0, inner.position.y + 24.0); e.position = _home
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var m := str(q.design.mode)
+	var out: Array = [{"n": T("R_PRED_L"), "e": ["lambda20"], "u": "$/MWh"}, {"n": T("R_RULE"), "v": T("C7_MODE_" + m), "o": ["merit", "lambda", "corridor"].map(func(x): return _o(T("C7_MODE_" + x), "mode", x, m == x))}]
+	for i in q.plants.size():
+		var p: Dictionary = q.plants[i]; var w: Array = p.window; var o: Array = []
+		for x in kit.plants[i].windows: o.append(_o(_win(x), "winset", "%s:%d:%d" % [str(p.id), int(x[0]), int(x[1])], int(x[0]) == int(w[0]) and int(x[1]) == int(w[1])))
+		out.append({"n": T("R_HOURS") % T("C7_PLANT_" + str(p.id)), "v": _win(w), "t": T("R_PER") % WorkOrder.num(float(p.b)), "o": o})
+	return out
+func _win(w: Array) -> String: return T("C7_OFF") if int(w[0]) == int(w[1]) else (T("R_ALLDAY") if int(w[0]) == 0 and int(w[1]) == 24 else "%d to %d" % [int(w[0]), int(w[1])])
+func _checks() -> Array:
+	if not _revealed(): return []
+	var ok := str(q.get("kind", "")) == "" or q.get("kind") == null
+	return [[(T("C7_TRIP") % str(q.trip.time)) if q.get("trip") != null else T("C7_COST") % str(q.costText), ok]]
+
 func _press(h: Dictionary, _p: Vector2) -> void:
+	if str(h.id) == "winset": var ws := str(h.arg).split(":"); _act("setCommitment", [ws[0], int(ws[1]), int(ws[2])]); return
 	if str(h.id) == "fold": folded = not folded; layout(); queue_redraw(); return
 	if str(h.id) == "mode": _act("setDispatchMode", [str(h.arg)]); return
 	for p in q.plants:
@@ -55,7 +71,8 @@ func _draw_stage() -> void:
 	var l3 := _look3()
 	var w := _right() if l3 else size.x; var top := _stage_top(); var bh := _stage_h(240.0)
 	if l3: bh = 300.0   # 11-28 (Sigrid): the chart covered the three plants; it is short now and ends before the clock
-	var r := Rect2(Vector2(30.0, top), Vector2(maxf(w * 0.62, 420.0) if not l3 else minf(minf(w * 0.46, 760.0), w * 0.5 - 130.0), bh))
+	var r := _crect(Rect2(Vector2(30.0, top), Vector2(maxf(w * 0.62, 420.0) if not l3 else minf(minf(w * 0.46, 760.0), w * 0.5 - 130.0), bh)))
+	if not _chart_on(): r = Rect2(-9000.0, 0.0, 700.0, 300.0)   # the numbers have its place
 	_frame(r, 0.0, 24.0, 0.0, 1600.0, false, false, "h", T("C7_STACK"))
 	var pr: Rect2 = plot.r; var bw := pr.size.x / 24.0
 	var rev := _revealed()
@@ -71,31 +88,33 @@ func _draw_stage() -> void:
 			if v <= 0.0: continue
 			var a := _pt(float(h), y0); var b := _pt(float(h), y0 + v)
 			draw_rect(Rect2(Vector2(pr.position.x + bw * h + 1.0, b.y), Vector2(bw - 2.0, a.y - b.y)), Color(PCOL[k], 0.9)); y0 += v
-	if not rev: _text(_mono(), 11, Vector2(pr.position.x + 12.0, pr.end.y - 14.0), T("C7_PREVIEW_NONE"), Color(GridTheme.TEXT, 0.6))
+	if not rev and not _ph3(): _text(_mono(), 11, Vector2(pr.position.x + 12.0, pr.end.y - 14.0), T("C7_PREVIEW_NONE"), Color(GridTheme.TEXT, 0.6))
 	var lgx: float = pr.position.x + 10.0
-	for k in ORDER:
+	for k in ([] if _ph3() else ORDER):
 		var nm := T("C7_HYDRO") if k == "hydro" else T("C7_SOLAR") if k == "solar" else T("C7_PLANT_" + k)
 		draw_rect(Rect2(Vector2(lgx, pr.position.y + 6.0), Vector2(12, 12)), PCOL[k]); _text(_mono(), 10, Vector2(lgx + 16.0, pr.position.y + 16.0), nm, GridTheme.TEXT); lgx += 36.0 + 8.0 * nm.length()
-	draw_line(Vector2(lgx + 6.0, pr.position.y + 12.0), Vector2(lgx + 26.0, pr.position.y + 12.0), GridTheme.TEXT, 2.0); _text(_mono(), 10, Vector2(lgx + 30.0, pr.position.y + 16.0), T("C7_DEMAND"), GridTheme.TEXT)
+	if not _ph3(): draw_line(Vector2(lgx + 6.0, pr.position.y + 12.0), Vector2(lgx + 26.0, pr.position.y + 12.0), GridTheme.TEXT, 2.0)
+	if not _ph3(): _text(_mono(), 10, Vector2(lgx + 30.0, pr.position.y + 16.0), T("C7_DEMAND"), GridTheme.TEXT)
 	var dem := []
 	for h in 24: dem.append([float(h) + 0.5, float(rev if false else q.demandMW[h])])
 	_poly(dem, GridTheme.TEXT, 2.0)
 	# right: the corridor and the prices
 	var sr := Rect2(Vector2(r.end.x + 16.0, top if not l3 else 156.0), Vector2(maxf(w - r.end.x - 46.0, 300.0) if not l3 else minf(w - r.end.x - 46.0, 520.0), bh))
 	if l3:
-		_pins.append(r); var ed: LineEdit = edits["lambda20"]; var kl: Array = []
+		_pins.append(r); var kl: Array = []
+		if _ph3():   # the chart's colours, in words
+			for k in ORDER: kl.append(["■ " + (T("C7_HYDRO") if k == "hydro" else T("C7_SOLAR") if k == "solar" else T("C7_PLANT_" + k)), PCOL[k]])
 		if rev:
 			var l20: Dictionary = q.lambda20
 			kl.append([T("C7_COST") % str(q.costText), GridTheme.G_TEXT]); kl.append(["%s %s, %s %s" % [T("C7_LAM_G"), str(l20.g), T("C7_LAM_S"), str(l20.s)], GridTheme.G_TEXT])
 			if q.get("trip") != null: kl.append([T("C7_TRIP") % str(q.trip.time), GridTheme.BAD])
-		else: kl = [[T("C7_G26_LAMBDA"), GridTheme.G_DIM], [T("C7_G26_CORR"), GridTheme.G_DIM]]
+		else: kl = [[T("C7_G26_LAMBDA"), GridTheme.G_DIM], [T("C7_G26_CORR"), GridTheme.G_DIM]] + kl
 		var okj: bool = str(q.get("kind", "")) == "" or q.get("kind") == null
-		var kc := _key(T("K_L26") if rev else T("K_L26") + ", " + T("K_L26_ASK"), (T("C7_MWH") % str(q.lambda20.s)) if rev else "", T("K_L26_OF") % int(q.corridorMW), okj if rev else null, kl)
-		ed.position = _home if rev else Vector2(kc.position.x + 14.0, kc.position.y + 34.0)
+		var kc := _key(T("K_L26"), (T("C7_MWH") % str(q.lambda20.s)) if rev else T("K_UNKNOWN"), T("K_L26_OF") % int(q.corridorMW), okj if rev else null, kl)
 		sr = Rect2(Vector2(kc.position.x, kc.end.y + 10.0), Vector2(kc.size.x, 0.0)); bh = minf(320.0, panel.position.y - 12.0 - sr.position.y); sr.size.y = bh
-	if l3 and (not rev or not _rest or bh < 220.0): pass
+	if l3 and (_ph3() or not rev or not _rest or bh < 220.0): pass
 	elif rev:
-		(edits["lambda20"] as LineEdit).position = _scr(_home) if _phone() else _home   # phone: the panel is drawn scaled into the slot
+		if not l3: (edits["lambda20"] as LineEdit).position = _scr(_home) if _phone() else _home   # phone: the panel is drawn scaled into the slot
 		_frame(Rect2(sr.position, Vector2(sr.size.x, bh * 0.5 - 6.0)), 0.0, 24.0, -500.0, 600.0, false, false, "", T("C7_FLOW"))
 		var fl := []
 		for h in 24: fl.append([float(h) + 0.5, q.hourly.flow[h]])
@@ -128,10 +147,11 @@ func _draw_stage() -> void:
 				GridText.dm(self, _mono(), sr.position + Vector2(14, bh * 0.5 + 92.0), T("C7_G26_CORR"), HORIZONTAL_ALIGNMENT_LEFT, sr.size.x - 28.0, GridTheme.fs(11), -1, Color(GridTheme.TEXT, 0.75))
 				_text(_semi(), 11, sr.position + Vector2(14, bh * 0.5 + 138.0), T("C7_PREDICT_LAM"), GridTheme.SODIUM)
 				(edits["lambda20"] as LineEdit).position = sr.position + Vector2(14, bh * 0.5 + 146.0)
-	if l3: _top_y = r.end.y + 8.0; _pins3()
+	if l3: _top_y = PH_TOP if _ph3() else r.end.y + 8.0; _pins3()
 
 ## The 3D dispatch: a chip on the control room (the rule), on each plant (its output this hour once run) and on the corridor.
 func _pins3() -> void:
+	if not (app.get("grid_world") != null and app.grid_world.look3d is Stage3D): return
 	var l3 = app.get("grid_world").look3d
 	var h: int = int(l3.d7.get("h", 0)); var rev := _revealed()
 	var sg := GridTheme.G_TEXT; var dim := GridTheme.G_DIM

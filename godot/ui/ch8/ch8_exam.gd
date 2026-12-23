@@ -37,6 +37,18 @@ func _build_panel(ip: Rect2) -> void:
 	var ch: Array = q.why.choices
 	for k in ch.size(): _c(ip, 0, 72.0 + _wy() + 36.0 * k, _why_w(ip), 32, "", "why", str(ch[k].id), str(q.why.chosen) == str(ch[k].id))
 
+func _has_rows() -> bool: return _ph3()   # a desk has room for the three answers as they are
+func _settings() -> Array:
+	var cur := T("C4_UNSET"); var o: Array = []
+	for c in q.why.choices:
+		var on := str(q.why.chosen) == str(c.id); if on: cur = str(c.text)
+		o.append(_o(str(c.text), "why", str(c.id), on))
+	return [{"n": T("R_WHY"), "v": cur, "o": o}]
+func _checks() -> Array: return [] if not _revealed() else [[T("C8_WHY_RIGHT") if bool(q.get("whyOk", false)) else T("C8_WHY_WRONG"), bool(q.get("whyOk", false))]]
+func _layout_rows() -> void:
+	super._layout_rows(); _add_chip(_givens_rect(), "givens", ""); cw.clear(); caps.clear()
+	cw.append({"r": _givens_rect(), "label": "", "sub": "", "on": false, "id": "givens", "arg": ""})
+
 func _pressed(h: Dictionary, _p: Vector2) -> void:
 	if str(h.id) == "why": _act("answerWhy", [str(h.arg)])
 	if str(h.id) == "givens": _givens = not _givens; _gs = 0.0; layout(); queue_redraw()

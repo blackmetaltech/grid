@@ -51,16 +51,32 @@ func _frame(r: Rect2, xlo: float, xhi: float, ylo: float, yhi: float, logx: bool
 	plot = {"r": r, "xlo": xlo, "xhi": xhi, "ylo": ylo, "yhi": yhi, "lx": logx, "ly": logy}
 	draw_style_box(_box_sb(0.82), r)
 	var inner := r.grow(-10.0); plot["r"] = Rect2(inner.position + Vector2(34, 22), inner.size - Vector2(42, 44)); var pr: Rect2 = plot.r
+	var ph := _ph3()
+	if ph:   # a phone's card: one caption line says both axes, the plot takes the rest
+		plot["r"] = Rect2(r.position + Vector2(46.0, 26.0), r.size - Vector2(62.0, 26.0 + 22.0)); pr = plot.r
+		if xcap.length() > 2 and ycap != "" and not "against" in ycap: ycap += ", by " + xcap
+		xcap = ""
 	draw_rect(pr, _bg(Color(GridTheme.NIGHT, 0.6))); draw_rect(pr, Color(GridTheme.SODIUM_DIM, 0.35), false, 1.0)
 	var xs: Array = _ticks(xlo, xhi, logx); var ys: Array = _ticks(ylo, yhi, logy)
+	var lastx := -99.0; var lasty := 1e9
 	for v in xs:
 		var p := _pt(float(v), ylo); draw_line(Vector2(p.x, pr.position.y), Vector2(p.x, pr.end.y), Color(GridTheme.TEXT, 0.08), 1.0)
-		_text(_mono(), 9, Vector2(p.x - 18.0, pr.end.y + 12.0), WorkOrder.num(float(v)), Color(GridTheme.TEXT, 0.6), 36.0, 1)
+		if ph and p.x - lastx < 40.0: continue   # ticks a finger's screen cannot hold
+		lastx = p.x
+		_text(_mono(), 9, Vector2(p.x - 18.0, pr.end.y + (18.0 if ph else 12.0)), WorkOrder.num(float(v)), Color(GridTheme.TEXT, 0.6), 36.0, 1)
 	for v in ys:
 		var p := _pt(xlo, float(v)); draw_line(Vector2(pr.position.x, p.y), Vector2(pr.end.x, p.y), Color(GridTheme.TEXT, 0.08), 1.0)
-		_text(_mono(), 9, Vector2(r.position.x + 4.0, p.y + 3.0), WorkOrder.num(float(v)), Color(GridTheme.TEXT, 0.6), 34.0, 2)
+		if ph and absf(lasty - p.y) < 19.0: continue
+		lasty = p.y
+		_text(_mono(), 9, Vector2(r.position.x + 4.0, p.y + (6.0 if ph else 3.0)), WorkOrder.num(float(v)), Color(GridTheme.TEXT, 0.6), 34.0, 2)
 	if xcap != "": _text(_mono(), 10, Vector2(pr.position.x, r.end.y - 6.0), xcap, Color(GridTheme.TEXT, 0.55), pr.size.x, 2)
 	if ycap != "": _text(_semi(), 10, Vector2(r.position.x + 14.0, r.position.y + 15.0), ycap, Color(GridTheme.TEXT, 0.7))
+
+## A phone: the curves' names in their colours on the caption line, what the axes are at its end.
+func _leg3(r: Rect2, items: Array, tail: String) -> void:
+	var x := r.position.x + 14.0
+	for it in items: GridText.ds(self, _semi(), Vector2(x, r.position.y + 15.0), str(it[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, _sfz(), it[1]); x += _tw3(_semi(), str(it[0])) + 16.0
+	GridText.ds(self, GridTheme.font("sans"), Vector2(r.position.x, r.position.y + 15.0), tail, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 14.0, _sfz(), GridTheme.G_DIM)
 
 func _ticks(lo: float, hi: float, lg: bool) -> Array:
 	var out := []
@@ -112,7 +128,6 @@ var folded := false    ## phone only: the panel collapsed to its title row so th
 var scroll := 0.0      ## phone: vertical drag-scroll offset of the stage's text cards
 var scroll_max := 0.0
 
-func _phone() -> bool: return CbLayout.kind == "phone"
 func _stage_top() -> float: return 128.0 if _phone() else (TOP if _look3() else 150.0)
 func _stage_h(minh: float) -> float: return maxf(panel.position.y - _stage_top() - 10.0, 150.0 if _phone() else minh)
 
@@ -132,6 +147,8 @@ var _gs_max := 0.0
 func _sheet_rect() -> Rect2:
 	var sw := 440.0 if size.x >= 1500.0 else 380.0; var top := TOP - 18.0
 	var ch := _sheet_closed_h()
+	if _ph3():   # a phone: the sheet stands at the left, between the job's title and the radio
+		var kr := _key_rect(); return Rect2(kr.position, Vector2(minf(430.0, size.x * 0.4), kr.size.y if ch <= 0.0 else minf(ch, kr.size.y)))
 	return Rect2(Vector2(_right() - sw - M, top), Vector2(sw, maxf(panel.position.y - top - 12.0, 260.0) if ch <= 0.0 else ch))
 ## 12-23: an exam sheet opens on its questions; the givens and the formulas unfold above them on a tap. The height of the shut sheet, 0 when it is open.
 func _sheet_closed_h() -> float: return 0.0
@@ -153,6 +170,8 @@ func _gui_input(e: InputEvent) -> void:
 	if visible and not _phone() and _exam_sheet() and _look3() and e is InputEventMouseButton and (e.button_index == MOUSE_BUTTON_WHEEL_DOWN or e.button_index == MOUSE_BUTTON_WHEEL_UP) and _sheet_rect().has_point(e.position):
 		if e.pressed: _gs = clampf(_gs + (30.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -30.0), 0.0, _gs_max); queue_redraw()
 		accept_event(); return   # the wheel over the sheet never zooms the world
+	if visible and _ph3() and _exam_sheet() and e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and drag_id == "" and _gs_max > 0.0 and _sheet_rect().has_point(e.position):
+		_gs = clampf(_gs - e.relative.y, 0.0, _gs_max); queue_redraw(); accept_event(); return   # a finger drags the givens
 	if visible and _phone():
 		if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and drag_id == "" and hit_at(e.position).is_empty() and scroll_max > 0.0:
 			scroll = clampf(scroll - e.relative.y, 0.0, scroll_max); queue_redraw(); accept_event(); return
@@ -200,6 +219,7 @@ func _draw_panel() -> void:
 		draw_style_box(GridTheme.ink_sb(0.94, 10, 0.0), panel); _text(_semi(), 12, panel.position + Vector2(12.0, 22.0), T("C7_PANEL") + "  (%s)" % scenario, Color(GridTheme.TEXT, 0.85)); _text(_semi(), 14, panel.position + Vector2(panel.size.x - 40.0, 23.0), "▸", GridTheme.SODIUM)
 		return
 	super._draw_panel()
+	if _rows3(): return
 	if _phone(): _text(_semi(), 14, panel.position + Vector2(panel.size.x - 40.0, 23.0), "▾", GridTheme.SODIUM)
 	for c in rows: _chip(c.r, c.label, "", c.on, c.id, c.arg)
 

@@ -24,6 +24,19 @@ func _layout_panel() -> void:
 	_chip_row(x, y, 46.0, 40.0, 5.0, ["10", "14"], "uk", [10.0, 14.0], q.design.uk)
 	var e: LineEdit = edits["faultKA"]; e.position = Vector2(inner.position.x + 300.0, inner.position.y + 84.0); e.size = Vector2(84, 30)
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var d: Dictionary = q.design; var op := str(d.coupler) == "open"
+	return [{"n": T("R_PRED_KA"), "e": ["faultKA"], "u": "kA"},
+		{"n": T("R_BREAKER"), "v": "%s kA" % WorkOrder.num(float(q.get("ratingKA", 25.0))), "o": kit.get("ratings", []).map(func(r): return _o("%s kA" % WorkOrder.num(float(r.kA)), "rating", float(r.kA), is_equal_approx(float(r.kA), float(q.get("ratingKA", 25.0)))))},
+		{"n": T("R_COUPLER"), "v": T("C7_OPEN") if op else T("C7_CLOSED"), "o": [_o(T("C7_CLOSED"), "coupler", "closed", not op), _o(T("C7_OPEN"), "coupler", "open", op)]},
+		{"n": T("R_REACTOR"), "v": WorkOrder.num(float(d.reactor)) if float(d.reactor) > 0.0 else T("R_NONE"), "o": [0.0, 0.1, 0.2].map(func(v): return _o(WorkOrder.num(v) if v > 0.0 else T("R_NONE"), "reactor", v, is_equal_approx(v, float(d.reactor))))},
+		{"n": T("R_XFMR"), "v": "%s %%" % WorkOrder.num(float(d.uk)), "o": [10.0, 14.0].map(func(v): return _o("%s %%" % WorkOrder.num(v), "uk", v, is_equal_approx(v, float(d.uk))))}]
+func _has_chart() -> bool: return false   # the board is the place itself
+func _checks() -> Array:
+	var n1: Dictionary = q.n1; var sec := bool(n1.secure) and float(n1.vPu) >= 0.94
+	return ([[T("C7_FAULT_KA") % [WorkOrder.num(float(q.faultKA)), str(q.faultMVA)], bool(q.get("ok", false)), true]] if _revealed() else []) + [[(T("C7_N1_OK") % WorkOrder.num(float(n1.vPu))) if sec else T("C7_N1_BAD"), sec]]
+
 func _press(h: Dictionary, _p: Vector2) -> void:
 	if str(h.id) == "fold": folded = not folded; layout(); queue_redraw(); return
 	match str(h.id):

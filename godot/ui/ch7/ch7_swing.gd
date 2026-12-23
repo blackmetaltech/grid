@@ -24,6 +24,19 @@ func _layout_panel() -> void:
 	_chip_row(inner.position.x + 190.0, y + 8.0, 62.0, (36.0 if not _phone() else 30.0), 5.0, [T("C7_OFF"), "on"], "reclose", [false, true], q.design.reclose)
 	var e: LineEdit = edits["deltaCrDeg"]; e.position = Vector2(inner.position.x + 440.0, y + 6.0); e.size = Vector2(84, 30)
 
+func _has_rows() -> bool: return true
+func _rlab(i: String) -> String: return i.replace("idmt-", "").replace("dist-", "").replace("si-", "SI ").replace("ei-", "EI ").replace("z1", "zone 1").replace("z2", "zone 2")
+func _settings() -> Array:
+	var d: Dictionary = q.design; var rc := bool(d.reclose)
+	return [{"n": T("R_PRED_D"), "e": ["deltaCrDeg"], "u": "°"},
+		{"n": T("R_RELAY"), "v": _rlab(str(d.relay)), "t": "%d ms" % int(q.relayMs), "o": _relay_ids().map(func(i): return _o(_rlab(i), "relay", i, str(d.relay) == i))},
+		{"n": T("R_BRK"), "v": T("R_CYC") % int(d.cycles), "t": "%d ms" % int(q.breakerMs), "o": [2.0, 3.0, 5.0].map(func(c): return _o(T("R_CYC") % int(c), "cycles", c, int(d.cycles) == int(c)))},
+		{"n": T("R_RECLOSE"), "v": T("C8_ON") if rc else T("C8_OFF"), "o": [_o(T("C8_OFF"), "reclose", false, not rc), _o(T("C8_ON"), "reclose", true, rc)]}]
+func _checks() -> Array:
+	var out: Array = [[T("C7_VS") % [int(q.clearMs), int(q.tCrMs)], int(q.clearMs) <= int(q.tCrMs), true]]
+	if _revealed(): out.append([T("C7_STABLE") if bool(q.stable) else T("C7_SLIPS"), bool(q.stable)])
+	return out
+
 func _press(h: Dictionary, _p: Vector2) -> void:
 	if str(h.id) == "fold": folded = not folded; layout(); queue_redraw(); return
 	match str(h.id):
@@ -47,7 +60,8 @@ func _draw_stage() -> void:
 	var l3 := _look3()
 	var w := _right() if l3 else size.x; var top := _stage_top(); var bh := _stage_h(220.0)
 	if l3: bh = clampf(_stage_bottom() - top - 12.0, 220.0, 330.0)
-	var pw := minf(w * 0.55, 640.0) if not l3 else minf(w * 0.4, 520.0); var r := Rect2(Vector2(30.0, top), Vector2(pw, bh))
+	var pw := minf(w * 0.55, 640.0) if not l3 else minf(w * 0.4, 520.0); var r := _crect(Rect2(Vector2(30.0, top), Vector2(pw, bh)))
+	if not _chart_on(): r = Rect2(-9000.0, 0.0, 520.0, 300.0)   # the numbers have its place
 	_frame(r, 0.0, 180.0, 0.0, 2.0, false, false, "delta, deg", T("C7_PDELTA"))
 	var c: Dictionary = q.curves
 	var pre := []; var dur := []; var post := []
@@ -81,7 +95,7 @@ func _draw_stage() -> void:
 		else: for g in ["C7_G25_Z1", "C7_G25_Z2", "C7_G25_IDMT", "C7_GLOSS_PM"]: kl.append([T(g), GridTheme.G_DIM])
 		var kc := _key(T("K_L25"), "%d ms" % int(q.clearMs), T("K_L25_OF") % int(q.tCrMs), int(q.clearMs) <= int(q.tCrMs), kl)
 		sr = Rect2(Vector2(kc.position.x, kc.end.y + 10.0), Vector2(kc.size.x, 230.0))
-	if l3 and (not _rest or not _revealed() or sr.end.y > panel.position.y - 8.0): pass
+	if l3 and (_ph3() or not _rest or not _revealed() or sr.end.y > panel.position.y - 8.0): pass
 	elif _revealed() and not (q.trace.t as Array).is_empty():   # the query's trace can be empty: then only the verdict shows
 		var tr: Dictionary = q.trace; var tmax := float(tr.t[tr.t.size() - 1]); tmax = maxf(tmax, 1.0)
 		_frame(sr, 0.0, tmax, 0.0, 200.0, false, false, "t, s", T("C7_SWING"))
@@ -97,7 +111,7 @@ func _draw_stage() -> void:
 		var cl := [[T("C7_G25_TARGET") % int(q.tCrMs), GridTheme.SODIUM]]
 		for g in ["C7_G25_Z1", "C7_G25_Z2", "C7_G25_IDMT", "C7_GLOSS_PM"]: cl.append([T(g), Color(GridTheme.TEXT, 0.75)])
 		_card_text(sr, cl, 11, 8.0, 40.0)
-	if l3: _top_y = top + bh + 8.0; _pins3()
+	if l3: _top_y = PH_TOP if _ph3() else top + bh + 8.0; _pins3()
 
 ## The 3D unit: a chip on the generator, the breaker bay (with the clearing time) and the fault on the line.
 func _pins3() -> void:

@@ -116,6 +116,9 @@ func game_camera(spec: String) -> void:
 				"review": CareerSheets.review(cs4, (cs4.d.reviews as Array).size() - 1, Callable())
 				"ending": CareerSheets.ending(cs4)
 			return
+		elif part.begins_with("row="):   # QA (12-24): open the n-th setting of the chapter 4, 7 or 8 job on the screen (-1 shuts it)
+			for n in root.find_children("*", "Control", true, false):
+				if n is Ch4Base and n.visible: n._open = int(part.substr(4)); n.layout(); n.queue_redraw()
 		elif part == "finale": ChfEnd.open(self); return
 		elif part == "no3d": get_viewport().disable_3d = true; return   # QA (12-19): interface shots on a machine with no GPU (the 3D pass costs seconds a frame there)
 		elif part.begins_with("paper="): game_on_changed(); PaperKit.qa(self, part.substr(6))   # QA: open a paper screen (menu, jobs, workorder, report)

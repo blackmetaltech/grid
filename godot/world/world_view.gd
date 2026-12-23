@@ -115,7 +115,7 @@ func set_model(m: Dictionary) -> void:
 	if career3d: return
 	var bay_on: bool = bay3d != null and str(m.kind) == "bench" and Bay3D.LEVELS.has(str(m.level)) and OS.get_environment("CB_LOOK") != "1"
 	var bench_on: bool = bench3d != null and str(m.kind) == "bench" and Bench3D.LEVELS.has(str(m.level)) and not title_mode and OS.get_environment("CB_LOOK") != "1"
-	var stage_on: bool = stage3d != null and Stage3D.STAGES.has(str(m.level)) and not title_mode and OS.get_environment("CB_LOOK") != "1" and CbLayout.kind != "phone"   # chapter 4 (a phone keeps the classic stage)
+	var stage_on: bool = stage3d != null and Stage3D.STAGES.has(str(m.level)) and not title_mode and OS.get_environment("CB_LOOK") != "1"   # chapters 4, 7 and 8, on a phone too since 12-24 (it kept the classic flat stage, whose cards ran under the radio and the tray)
 	if bench_on or stage_on:   # the bench draws its own place: none of the island objects WorldModel lays out for other benches get a chip, a peg or a tap
 		m.towns = []; m.units = []; m.lines = []; m.subs = []; m.shunts = []
 	if bay3d != null:   # the bay answers for bench levels, the province for grid levels

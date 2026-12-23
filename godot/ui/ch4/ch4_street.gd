@@ -31,6 +31,23 @@ func _layout_panel() -> void:
 	for k in ns.size():
 		_add_chip(Rect2(Vector2(x + (cw + 6.0) * k, inner.position.y + 22.0), Vector2(cw, 46.0)), "neutral", float(ns[k].mm2))
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var o: Array = []; var cur: Dictionary = {}
+	for n in kit.get("l10", {}).get("neutrals", []):
+		var on := is_equal_approx(float(q.neutral.mm2), float(n.mm2)); if on: cur = n
+		o.append(_o("%s mm²" % WorkOrder.num(float(n.mm2)), "neutral", float(n.mm2), on, "%d A, %s" % [int(n.ampacityA), str(n.upgrade)]))
+	return [{"n": T("R_NEUTRAL"), "v": "%s mm²" % WorkOrder.num(float(q.neutral.mm2)), "t": T("R_RATED") % int(q.neutral.ampacityA), "o": o},
+		{"n": T("R_MOVED"), "v": str(int(q.moved)), "t": T("R_EACH") % str(kit.get("l10", {}).get("moveHouse", ""))},
+		{"n": T("R_SPREAD"), "v": "a %s   b %s   c %s" % [_f(float(q.kvaPh.a), 1), _f(float(q.kvaPh.b), 1), _f(float(q.kvaPh.c), 1)]}]
+func _checks() -> Array:
+	return [[T("R_CK_NP") % _f(float(q.iNpct), 0), bool(q.pass.neutral), true], [T("R_CK_VOLT"), bool(q.pass.volts)], [T("R_CK_N") % [_f(float(q.iN), 0), int(q.neutral.ampacityA)], bool(q.pass.rating)]]
+func _layout_rows() -> void:
+	_g = _geo(); super._layout_rows()
+	var hs: Array = []
+	for i in 18: hs.append({"rect": Rect2(), "kind": "item", "id": "house", "arg": i, "stage": true})
+	hits = hs + hits   # the panel's own hits come first
+
 func _press(h: Dictionary, _p: Vector2) -> void:
 	if str(h.kind) == "chip" and str(h.id) == "neutral": _act("setNeutral", [float(h.arg)])
 	elif str(h.kind) == "item":
@@ -106,8 +123,9 @@ func _draw_chain3(r: Rect2) -> void:
 
 func _draw_stage3() -> void:
 	_g = _geo()
-	var rb := Rect2(Vector2(M, TOP), Vector2(372.0, 236.0)); _draw_bars3(rb)
-	if _rest: _draw_chain3(Rect2(Vector2(M, rb.end.y + 10.0), Vector2(372.0, 220.0)))
+	var rb := _crect(Rect2(Vector2(M, TOP), Vector2(372.0, 236.0)))
+	if _chart_on(): _draw_bars3(rb)
+	if _rest and not _ph3(): _draw_chain3(Rect2(Vector2(M, rb.end.y + 10.0), Vector2(372.0, 220.0)))
 	var ln: Array = [[T("K_L10_RATED") % int(q.neutral.ampacityA), _good(bool(q.pass.rating))]]
 	for p in PH: ln.append([T("K_L10_FAR") % [p, _f(float(q.vFar[p]), 1)], _good(float(q.vFar[p]) >= float(q.loV) and float(q.vFar[p]) <= float(q.hiV))])
 	ln.append([T("C4_BAND") % [int(q.loV), int(q.hiV)], GridTheme.G_DIM]); ln.append([T("C4_LOSS") % _f(float(q.lossPct), 2), GridTheme.G_DIM])

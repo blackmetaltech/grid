@@ -39,6 +39,29 @@ func _all_same(d: Dictionary, v) -> bool:
 	for k in d: if d[k] != v: return false
 	return true
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var ids := _node_ids(); var co := {}; var tp := {}
+	for n in q.tree: co[str(n.id)] = str(n.conductor); tp[str(n.id)] = float(n.tap)
+	var one: String = sel_node if sel_node != "all" else ids[0]
+	var same: bool = sel_node != "all" or _all_same(co, co[one]); var samet: bool = sel_node != "all" or _all_same(tp, tp[one])
+	var se: Array = ids.map(func(i): return _o(i, "sect", i, sel_node == i)); se.append(_o(T("R_ALL"), "sect", "all", sel_node == "all"))
+	var wo: Array = []; var wp := ""
+	for c in kit.get("conductors", []):
+		var on: bool = same and co[one] == str(c.id); if on: wp = T("R_KM") % str(c.perKm)
+		wo.append(_o(str(c.id), "wire", str(c.id), on, str(c.perKm)))
+	var sg := func(v: float) -> String: return ("+" if v > 0.0 else "") + WorkOrder.num(v) + " %"
+	var to: Array = kit.get("taps", []).map(func(v): return _o(sg.call(float(v)), "tap", float(v), samet and is_equal_approx(float(tp[one]), float(v))))
+	var rg = q.get("regulator"); var ro: Array = [_o(T("R_NONE"), "regoff", "", rg == null)]
+	for s in (kit.get("parts", {}) as Dictionary).get("placeRegulator", ["N2", "N3"]).slice(0, 2): ro.append(_o(str(s), "regat", str(s), rg != null and str(rg.nodeId) == str(s), str(kit.get("regulator", {}).get("price", ""))))
+	var vc := float(rg.vSetPu) if rg != null else vset
+	return [{"n": T("R_SECT"), "v": T("R_ALL") if sel_node == "all" else sel_node, "o": se}, {"n": T("R_WIRE"), "v": co[one] if same else "…", "t": wp, "o": wo}, {"n": T("R_TAP"), "v": sg.call(float(tp[one])) if samet else "…", "o": to},
+		{"n": T("R_REG"), "v": T("R_NONE") if rg == null else str(rg.nodeId), "t": "" if rg == null else str(kit.get("regulator", {}).get("price", "")), "o": ro},
+		{"n": T("R_REGV"), "v": "%s pu" % WorkOrder.num(vc), "o": kit.get("regulator", {}).get("vSetOptions", []).map(func(v): return _o(WorkOrder.num(float(v)), "vset", float(v), is_equal_approx(vc, float(v))))}]
+func _checks() -> Array:
+	var v: Dictionary = q.voltage; var ok := bool(v.ok)
+	return [[T("C8_L31_OK") if ok else T("C8_L31_LOW") % [WorkOrder.num(float(v.minV)), str(v.minNode), WorkOrder.num(float(q.band.loV))], ok, not ok]]
+
 func _pressed(h: Dictionary, _p: Vector2) -> void:
 	match str(h.id):
 		"sect": sel_node = str(h.arg); layout(); queue_redraw()
@@ -86,7 +109,7 @@ func _draw_stage3() -> void:
 	var bh := _cards3_h(); var cs: Array = [_chart3(640.0, bh)]
 	var tree: Array = q.tree; var va := []; var vb := []
 	for n in tree: va.append(float(n.vPeakV)); vb.append(float(n.vMinLoadV))
-	_profile(cs[0], tree, _cum_km(tree), [{"name": T("C8_PEAK_NAME"), "vals": va, "col": GridTheme.SODIUM}, {"name": T("C8_LIGHT_NAME") % int(q.minLoadPct), "vals": vb, "col": GridTheme.LIVE}])
+	if _chart_on(): _profile(_crect(cs[0]), tree, _cum_km(tree), [{"name": T("C8_PEAK_NAME"), "vals": va, "col": GridTheme.SODIUM}, {"name": T("C8_LIGHT_NAME") % int(q.minLoadPct), "vals": vb, "col": GridTheme.LIVE}])
 	_key(T("K_L31"), "%s V" % WorkOrder.num(float(q.voltage.minV)), T("K_L31_OF") % [str(q.voltage.minNode), WorkOrder.num(float(q.band.loV))], float(q.voltage.marginLoV) >= 0.0, _read_lines())
 	var lo := float(q.band.loV); var total := 0.0
 	for n in tree: total += float(n.km)

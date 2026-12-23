@@ -25,6 +25,25 @@ func _layout_panel() -> void:
 	_add_chip(Rect2(Vector2(inner.position.x, inner.position.y + 76.0), Vector2(140, 46)), "third", 1)
 	for k in 4: _add_chip(Rect2(Vector2(inner.position.x + 150.0 + 82.0 * k, inner.position.y + 76.0), Vector2(76, 46)), "redispatch", REDUCE[k])
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var b: Dictionary = q.build; var l12: Dictionary = kit.get("l12", {}); var sr: Array = []; var rd: Array = []; var sp := ""; var rp := ""
+	for v in SERIES:
+		var pr := ""; for s in l12.get("series", []): if int(s.pct) == v and v > 0: pr = _short(str(s.price))
+		if int(b.seriesPct) == v: sp = pr
+		sr.append(_o(("%d %%" % v) if v > 0 else T("R_NONE"), "series", v, int(b.seriesPct) == v, pr))
+	for v in REDUCE:
+		var pr := ""; for s in l12.get("redispatch", []): if int(s.mw) == v and v > 0: pr = _short(str(s.price))
+		if int(b.reduceMW) == v: rp = pr
+		rd.append(_o((T("R_LESS") % v) if v > 0 else T("C8_NO"), "redispatch", v, int(b.reduceMW) == v, pr))
+	return [{"n": T("R_AVR"), "v": _f(float(b.vref), 2), "t": T("C4_EMF_NOW") % _f(float(q.E), 3), "o": VREFS.map(func(v): return _o(_f(v, 2), "vref", v, is_equal_approx(float(b.vref), v)))},
+		{"n": T("R_SERIES"), "v": ("%d %%" % int(b.seriesPct)) if int(b.seriesPct) > 0 else T("R_NONE"), "t": sp, "o": sr},
+		_onoff(T("R_THIRD"), "third", 1, bool(b.third), _short(str(l12.get("circuitPrice", "")))),
+		{"n": T("R_REDUCE"), "v": (T("R_LESS") % int(b.reduceMW)) if int(b.reduceMW) > 0 else T("C8_NO"), "t": rp, "o": rd}]
+func _checks() -> Array:
+	var sw: Dictionary = q.swing; var ok := bool(sw.stable); var pk := float(sw.peak)
+	return [[T("R_CK_SYNC"), ok], [T("C4_CHK_70"), bool(q.ok) and ok and pk <= 70.0], [T("C4_CHK_60"), bool(q.ok) and ok and pk <= 60.0]]
+
 func _press(h: Dictionary, _p: Vector2) -> void:
 	match str(h.id):
 		"vref": _act("setAvrRef", [float(h.arg)])
@@ -64,17 +83,18 @@ func _l12_rects() -> Dictionary:
 
 func _has_key() -> bool: return true
 func _tog(id: String) -> void:
-	if id == "more" or id == "rest": _more = not _more; _rest = _more
+	if id == "more" or id == "rest": _more = not _more; _rest = _more; _kscroll = 0.0
 
 func _draw_stage3() -> void:
 	var rc := _l12_rects(); var sw: Dictionary = q.swing; var bh := 200.0
-	_draw_pdelta(rc.pdelta); _pins.append(rc.pdelta)
-	if rc.has("rotor"): _draw_rotor(rc.rotor); _pins.append(rc.rotor)
+	if _ph3(): rc.pdelta = _crect(rc.pdelta)
+	if _chart_on(): _draw_pdelta(rc.pdelta); _pins.append(rc.pdelta)
+	if rc.has("rotor") and not _ph3(): _draw_rotor(rc.rotor); _pins.append(rc.rotor)
 	var ln: Array = []
 	for l in _number_lines(): ln.append([str(l[0]), GridTheme.G_TEXT if (l[1] as Color) == Color.WHITE else l[1]])
 	_key(T("K_L12"), ("%s°" % _f(float(sw.peak), 0)) if not bool(sw.noEquilibrium) else "—", (T("K_L12_OF") % _f(float(sw.deltaU), 0)) if float(sw.deltaU) > 0.0 else T("K_L12_NONE"), bool(sw.stable), ln)
-	if _more and (rc.swing as Rect2).end.y <= panel.position.y - 8.0: _draw_swing(rc.swing); _pins.append(rc.swing)
-	_top_y = TOP + bh + 10.0
+	if _more and not _ph3() and (rc.swing as Rect2).end.y <= panel.position.y - 8.0: _draw_swing(rc.swing); _pins.append(rc.swing)
+	if not _ph3(): _top_y = TOP + bh + 10.0
 	var n := int(q.circuits); var sg := GridTheme.G_TEXT
 	_pin("plant", [T("C4_KESTREL")], [sg], 20.0)
 	_pin("line", [T("C4_LINE") % [n, _f(float(q.pm) * 100.0, 0)]], [sg], 20.0)
@@ -141,7 +161,7 @@ func _draw_rotor(r: Rect2) -> void:
 
 func _draw_pdelta(r: Rect2) -> void:
 	draw_style_box(_box_sb(0.82), r)
-	_text(_semi(), 11, r.position + Vector2(12.0, 17.0), T("C4_PDELTA"), Color(GridTheme.TEXT, 0.7))
+	_text(_semi(), 11, r.position + Vector2(12.0, 17.0), T("C4_PDELTA3" if _ph3() else "C4_PDELTA"), Color(GridTheme.TEXT, 0.7))
 	var plot := Rect2(r.position + Vector2(38.0, 30.0), r.size - Vector2(54.0, 58.0)); var pmaxy := 4.4
 	var X := func(d: float) -> float: return plot.position.x + plot.size.x * d / 180.0
 	var Y := func(p: float) -> float: return plot.end.y - plot.size.y * clampf(p, 0.0, pmaxy) / pmaxy

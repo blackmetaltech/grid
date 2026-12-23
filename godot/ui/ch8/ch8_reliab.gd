@@ -21,8 +21,25 @@ func _build_panel(ip: Rect2) -> void:
 	for k in SPURS.size(): _c(ip, 296.0 + 50.0 * k, 74, 46, 38, SPURS[k], "fuse", SPURS[k], bool(d.fuse[SPURS[k]]))
 	_c(ip, 296, 16, 142, 38, T("C8_TIE"), "tie", "", bool(d.tie), str(kit.get("tie", {}).get("price", "")))
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var d: Dictionary = q.design; var out: Array = []; var mp := str(kit.get("manual", {}).get("price", "")); var rp := str(kit.get("remote", {}).get("price", ""))
+	for s in SITES:
+		var k := str(d.sect[s])
+		out.append({"n": T("R_SW") % s, "v": T("C8_NONE") if k == "none" else (T("C8_MANUAL") if k == "manual" else T("C8_REMOTE")), "t": mp if k == "manual" else (rp if k == "remote" else ""),
+			"o": [_o(T("C8_NONE"), "sw3", s + ":none", k == "none"), _o(T("C8_MANUAL"), "sw3", s + ":manual", k == "manual", mp), _o(T("C8_REMOTE"), "sw3", s + ":remote", k == "remote", rp)]})
+	var on: Array = SPURS.filter(func(p): return bool(d.fuse[p])); var fp := str(kit.get("fuse", ""))
+	out.append({"n": T("R_FUSES"), "v": ", ".join(on) if not on.is_empty() else T("C8_NONE"), "t": T("R_EACH") % fp, "multi": true, "o": SPURS.map(func(p): return _o(("✓ " if bool(d.fuse[p]) else "") + p, "fuse", p, bool(d.fuse[p]), fp))})
+	out.append(_onoff(T("R_TIE"), "tie", "", bool(d.tie), str(kit.get("tie", {}).get("price", ""))))
+	return out
+func _checks() -> Array:
+	var ix: Dictionary = q.indices; var tg: Dictionary = q.targets
+	return [[T("R_CK_SAIDI") % [WorkOrder.num(float(ix.saidi)), WorkOrder.num(float(tg.saidiMax))], float(ix.saidi) <= float(tg.saidiMax), true], [T("R_CK_SAIFI") % [WorkOrder.num(float(ix.saifi)), WorkOrder.num(float(tg.saifiMax))], float(ix.saifi) <= float(tg.saifiMax)],
+		[T("R_CK_ENS") % [WorkOrder.num(float(ix.ensMWh)), WorkOrder.num(float(tg.ensStar))], float(ix.ensMWh) <= float(tg.ensStar)], [T("R_CK_USED") % [int(q.used), int(q.maxSectionalisers)], null]]
+
 func _pressed(h: Dictionary, _p: Vector2) -> void:
 	match str(h.id):
+		"sw3": var sp := str(h.arg).split(":"); _act("placeSwitch", [sp[0], sp[1]])
 		"kind": sel_kind = str(h.arg); layout(); queue_redraw()
 		"site": _act("placeSwitch", [str(h.arg), sel_kind])
 		"fuse": _act("setFuse", [str(h.arg), not bool(q.design.fuse[str(h.arg)])])
@@ -97,6 +114,17 @@ func _draw_stage() -> void:
 	if r3.size.y < 90.0: return   # the phone's canvas has no room for it: the panel shows the four numbers
 	_indices_card(r3)
 
+## A phone: the same seven sections as bars in the card, the minutes over each.
+func _heat_bars(r: Rect2) -> void:
+	var by := {}; var hmax := 1.0
+	for s in q.sections: by[str(s.id)] = s; hmax = maxf(hmax, float(s.saidiMin))
+	var bw := (r.size.x - 28.0) / 7.0; var y1 := r.end.y - 26.0; var bh := r.size.y - 26.0 - 46.0
+	GridText.ds(self, GridTheme.font("sans"), r.position + Vector2(14.0, 18.0), T("C8_HEAT_CAP3"), HORIZONTAL_ALIGNMENT_LEFT, -1, _sfz(), GridTheme.G_DIM)
+	for k in 7:
+		var id: String = (["T1", "T2", "T3", "T4"] + SPURS)[k]; var v := float(by[id].saidiMin); var h := maxf(bh * v / hmax, 2.0); var x := r.position.x + 14.0 + bw * k
+		draw_rect(Rect2(Vector2(x + 5.0, y1 - h), Vector2(bw - 10.0, h)), _heat(v / hmax))
+		_text(_semi(), 16, Vector2(x, y1 - h - 6.0), WorkOrder.num(snappedf(v, 1.0)), GridTheme.G_TEXT, bw, 1); _text(GridTheme.font("sans"), 16, Vector2(x, y1 + 20.0), id, GridTheme.G_DIM, bw, 1)
+
 ## The heat strip: expected customer minutes lost per year, section by section.
 func _heat_strip(r2: Rect2) -> void:
 	var by := {}; var hmax := 1.0
@@ -141,8 +169,9 @@ func _indices_card(r3: Rect2) -> void:
 func _has_key() -> bool: return true
 func _draw_stage3() -> void:
 	var w := _right(); var cw := minf(w * 0.46, 880.0)
-	var r2 := Rect2(Vector2(M, TOP), Vector2(cw, 112.0)); _heat_strip(r2)
-	_pins.append(r2)
+	var r2 := Rect2(Vector2(M, TOP), Vector2(cw, 112.0))
+	if _ph3(): if _chart_on(): _heat_bars(_crect(r2))
+	if not _ph3(): _heat_strip(r2); _pins.append(r2)
 	var ix: Dictionary = q.indices; var tg: Dictionary = q.targets
 	_key(T("K_L32"), T("C8_MIN_YR") % WorkOrder.num(float(ix.saidi)), T("K_L32_OF") % WorkOrder.num(float(tg.saidiMax)), float(ix.saidi) <= float(tg.saidiMax), [
 		["%s %s, %s" % [T("C8_SAIFI"), WorkOrder.num(float(ix.saifi)), T("C8_TARGET_MAX") % WorkOrder.num(float(tg.saifiMax))], _good(float(ix.saifi) <= float(tg.saifiMax))], [T("C8_G_SAIFI"), GridTheme.G_DIM],
