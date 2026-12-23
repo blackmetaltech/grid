@@ -34,8 +34,12 @@ func _on_collapsed() -> void:
 func _layout_panel() -> void:
 	var inner := Rect2(panel.position + Vector2(12.0, 8.0), panel.size - Vector2(24.0, 16.0))
 	for k in IDS.size():
-		var e: LineEdit = edits[IDS[k]]; e.position = _scr(inner.position + Vector2(84.0 + 170.0 * k, 24.0)); e.size = Vector2(88, 30) * _sc; e.add_theme_font_size_override("font_size", int(16.0 * _sc)); e.visible = not _collapsed
+		var e: LineEdit = edits[IDS[k]]; e.position = _scr(inner.position + Vector2(84.0 + _col() * k, 24.0)); e.size = Vector2(80 if _look3() else 88, 30) * _sc; e.add_theme_font_size_override("font_size", int(16.0 * _sc)); e.visible = not _collapsed
+		if _look3() and not e.has_meta("framed"):   # 12-24: a box you can see is a box you can type in
+			e.set_meta("framed", true); e.add_theme_stylebox_override("normal", GridTheme._sb(Color(0, 0, 0, 0.35), Color(GridTheme.G_TEXT, 0.45), 4, 1, 6.0)); e.add_theme_stylebox_override("focus", GridTheme._sb(Color(0, 0, 0, 0.45), GridTheme.SODIUM, 4, 2, 6.0))
 	hits.append({"rect": Rect2(Vector2(inner.position.x, inner.position.y + 66.0), Vector2(330, 70)), "kind": "slider", "id": "exc", "arg": ""})
+
+func _col() -> float: return 186.0 if _look3() and not _phone() else 170.0
 
 func _pe() -> String:
 	var p: Dictionary = q.predictions
@@ -200,7 +204,7 @@ func _draw_panel_body() -> void:
 	var lab := ["E (pu)", "δ (deg)", "P_max (pu)"]
 	for k in IDS.size():
 		var e: LineEdit = edits[IDS[k]]; e.editable = not _locked()
-		_text(mono, 11, inner.position + Vector2(84.0 + 170.0 * k - 80.0, 43.0), lab[k], Color(GridTheme.TEXT, 0.7))
+		_text(mono, 11, inner.position + Vector2(84.0 + _col() * k - 80.0, 43.0), lab[k], Color(GridTheme.TEXT, 0.7))
 	for h in hits:
 		if str(h.id) == "exc":
 			var tkr: Rect2 = stepper_parts(h.rect).track
