@@ -436,6 +436,11 @@ func _draw_price_tag(pn: Rect2) -> void:
 	var fsz := GridTheme.fs(13); var tw2 := mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	while tw2 > w - 16.0 and fsz > 9: fsz -= 1; tw2 = mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	var ink := GridTheme.G_TEXT if g3 else GridTheme.PAPER_INK
+	if g3:   # 12-23: glass: caption and figure share one right edge
+		var gf := GridTheme.font("sans"); var gz := GridTheme.fs(16); var cw := gf.get_string_size(tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, gz).x
+		GridText.ds(self, gf, Vector2(w * 0.5 - cw, -h * 0.5 + 15.0), tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, gz, GridTheme.G_DIM)
+		GridText.ds(self, semi, Vector2(w * 0.5 - semi.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x, h * 0.5 - 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, GridTheme.BAD if over else GridTheme.G_TEXT)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE); return
 	GridText.ds(self, semi, Vector2(-w * 0.5 + (12.0 if g3 else 22.0), -h * 0.5 + 15.0), tr("TRAY_BUDGET_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(10), Color(GridTheme.G_DIM if g3 else ink, 1.0 if g3 else 0.7))
 	GridText.ds(self, mono, Vector2(-tw2 * 0.5, h * 0.5 - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, (GridTheme.BAD if g3 else GridTheme.BAD.darkened(0.15)) if over else ink)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

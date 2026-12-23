@@ -24,7 +24,7 @@ func _exam_sheet() -> bool: return true
 var _givens := false   ## 12-23: the givens are unfolded above the three questions
 func _sheet_closed_h() -> float: return 0.0 if _givens or not _sheet3() else 38.0 + (40.0 + (18.0 if _revealed() else 0.0)) * IDS.size() + 46.0
 func _givens_rect() -> Rect2:
-	var r := _sheet_rect(); return Rect2(Vector2(r.end.x - 12.0 - 200.0, r.end.y - 38.0), Vector2(200, 30))
+	var r := _sheet_rect(); return Rect2(Vector2(r.end.x - 12.0 - 140.0, r.end.y - 38.0), Vector2(140, 30))
 func _stage_rects() -> Array: return [_sheet_rect()] if _sheet3() else []
 
 func _build_panel(ip: Rect2) -> void:
