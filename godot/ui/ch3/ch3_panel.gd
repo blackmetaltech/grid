@@ -14,7 +14,18 @@ var _h := 0.0
 var collapsed := false         ## phone: the card folds to its title row so the map can be reached
 const HEAD_H := 34.0
 
+## Glass on a big screen (12-24): one figure, one chart; the rest is behind the link under them.
+var _rest := false
+var _hot := false
+func _glass() -> bool: return GridTheme.look2 and CbLayout.kind != "phone"
+func _link() -> Rect2: return Rect2(Vector2(6.0, {"pf": 306.0, "harm": 212.0, "series": 196.0}.get(mode, 0.0)), Vector2(W - 12.0, 32.0))
+func _has_point(p: Vector2) -> bool: return _link().has_point(p) if _glass() else Rect2(Vector2.ZERO, size).has_point(p)   # the place behind the card keeps its drags
+
 func _gui_input(e: InputEvent) -> void:
+	if _glass():
+		if e is InputEventMouseMotion and not _hot: _hot = true; queue_redraw()
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _rest = not _rest; accept_event(); layout(); queue_redraw()
+		return
 	if CbLayout.kind != "phone": return
 	if GridGesture.emulated(e): return   # a finger arrives twice (its mouse copy, then the touch): read both and the card folds and unfolds in one tap
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.position.y < HEAD_H:
@@ -26,6 +37,7 @@ func _init() -> void:
 	name = "Ch3Panel"; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
 	phasor = PhasorView.new(); phasor.visible = false; add_child(phasor)
 	GridUi.load_strings()
+	mouse_exited.connect(func(): _hot = false; queue_redraw())
 
 func tx(k: String) -> String: return TranslationServer.translate(k)
 
@@ -58,13 +70,14 @@ func refresh() -> void:
 		"series":
 			var q = app.b.q("seriesInfo"); d = q if q is Dictionary else {}
 	visible = m != ""
-	mouse_filter = Control.MOUSE_FILTER_STOP if CbLayout.kind == "phone" else Control.MOUSE_FILTER_IGNORE   # on a phone the header is a tap target (collapse)
+	mouse_filter = Control.MOUSE_FILTER_STOP if CbLayout.kind == "phone" or _glass() else Control.MOUSE_FILTER_IGNORE   # on a phone the header is a tap target (collapse)
 	phasor.visible = visible and m == "pf" and not collapsed
 	layout(); queue_redraw()
 
 func layout() -> void:
 	if app == null: return
 	_h = {"pf": 316.0, "harm": 436.0, "series": 232.0}.get(mode, 0.0)
+	if _glass(): _h = {"pf": 346.0 + (66.0 if _rest else 0.0), "harm": 252.0 + (190.0 if _rest else 0.0), "series": 236.0 + (112.0 if _rest else 0.0)}.get(mode, 0.0)
 	if CbLayout.kind == "phone":   # wholly inside the viewport: right edge 8 px in, below the HUD, above the spent/budget tag; the drawing scales to fit
 		var avail := app.vs_h() - 185.0 - 70.0
 		var sc := clampf(avail / maxf(_h, 1.0), 0.4, 1.0)
@@ -73,7 +86,7 @@ func layout() -> void:
 	else:
 		scale = Vector2.ONE; size = Vector2(W, _h)
 		position = Vector2(app.vw() - M - W, 62.0)
-	if mode == "pf": phasor.position = Vector2((W - 220.0) * 0.5, 30.0); phasor.size = Vector2(220, 200)
+	if mode == "pf": phasor.position = Vector2((W - 220.0) * 0.5, 100.0 if _glass() else 30.0); phasor.size = Vector2(220, 200)
 
 func _txt(s: String, at: Vector2, px: int, col: Color, font := "mono", w := -1.0) -> void:
 	GridText.ds(self, GridTheme.font(font), at, s, HORIZONTAL_ALIGNMENT_LEFT, w, GridTheme.fs(px), col)
@@ -87,10 +100,39 @@ func _draw() -> void:
 		_txt("▸" if collapsed else "▾", Vector2(W - 28.0, 24.0), 18, _ink(0.8))
 		if collapsed:
 			_txt(tx({"pf": "C3_P_PHASOR", "harm": "C3_P_SPEC", "series": "C3_P_LINE"}.get(mode, "C3_P_LINE")), Vector2(14, 22), 12, _ink(0.7)); return
+	if _glass(): _draw_glass(); return
 	match mode:
 		"pf": _draw_pf()
 		"harm": _draw_harm()
 		"series": _draw_series()
+
+func _figure(label: String, value: String, of: String, ok = null) -> void:
+	_txt(label, Vector2(14, 26), 16, GridTheme.G_DIM, "sans"); _txt(value, Vector2(14, 62), 32, GridTheme.G_TEXT if ok == null else (GridTheme.GOOD if bool(ok) else GridTheme.BAD), "semi"); _txt(of, Vector2(14, 88), 16, GridTheme.G_DIM, "sans")
+
+func _draw_glass() -> void:
+	var lk := _link(); var y := lk.end.y + 20.0
+	match mode:
+		"pf":
+			if d.is_empty() or d.get("error", false): _figure(tx("C3_K_PF"), "?", tx("C3_P_AT") % "20:00"); return
+			var ia := float(d.get("iA", 0)); var rated := float(d.get("ratedA", 0))
+			_figure(tx("C3_K_PF") + " " + tx("C3_P_AT") % str(d.get("blockText", "20:00")), "%d A" % int(ia), tx("C3_K_PF_OF") % int(rated), ia <= rated)
+			if _rest:
+				_txt(tx("C3_K_PF_LINE") % ["%.2f" % float(d.get("pf", 0.0)), tx("C3_P_LEAD") if str(d.get("lead", "")) == "leading" else tx("C3_P_LAG")], Vector2(14, y), 16, GridTheme.G_TEXT, "sans")
+				_txt("P %.2f MW, Q %.2f MVAr" % [float(d.get("pMW", 0.0)), float(d.get("qMVAr", 0.0))], Vector2(14, y + 26.0), 16, GridTheme.G_TEXT, "sans")
+		"harm":
+			if not bool(d.get("ready", false)): _figure(tx("C3_K_HARM"), "?", tx("C3_P_WAIT"))
+			else:
+				var thd := float(d.get("thdPct", 0.0)); var lim := float(d.get("thdMaxPct", 5.0))
+				_figure(tx("C3_K_HARM"), "%.1f %%" % thd, tx("C3_K_HARM_OF") % ("%.0f" % lim), thd <= lim)
+				draw_set_transform(Vector2(0, 38)); _harm_bars(); draw_set_transform(Vector2.ZERO)
+				if _rest: draw_set_transform(Vector2(0, 56)); _harm_z(); draw_set_transform(Vector2(0, 36)); _harm_bank(); draw_set_transform(Vector2.ZERO)
+		"series":
+			if not bool(d.get("active", false)): return
+			var vf = d.get("vMinPu"); var lm = d.get("farMinPu")
+			_figure(tx("C3_K_FAR"), ("%.3f pu" % float(vf)) if vf != null else "?", (tx("C3_K_FAR_OF") % ("%.2f" % float(lm)) if lm != null else "") if vf != null else tx("K_RUN"), (lm == null or float(vf) >= float(lm)) if vf != null else null)
+			draw_set_transform(Vector2(0, -12)); _series_fault(); draw_set_transform(Vector2.ZERO)
+			if _rest: draw_set_transform(Vector2(0, 206)); _series_x(); draw_set_transform(Vector2.ZERO)
+	_txt(tx("K_LESS") if _rest else tx("K_MORE"), Vector2(14, lk.position.y + 22.0), 16, GridTheme.SODIUM if _hot else GridTheme.G_TEXT, "sans")
 
 # ---- L07 ---------------------------------------------------------------------------------------------------------------------------------
 func _draw_pf() -> void:
@@ -110,7 +152,8 @@ func _draw_harm() -> void:
 		_txt(tx("C3_P_WAIT"), Vector2(14, 60), 13, _ink(0.8)); return
 	_txt(tx("C3_P_SPEC_ASIF") if bool(d.get("asIf", false)) else tx("C3_P_SPEC_NOW"), Vector2(14, 40), 11, _ink(0.55))
 	_txt(tx("C3_P_THD_WHAT"), Vector2(14, 58), 10, _ink(0.55))
-	draw_set_transform(Vector2(0, 24))   # 1.16: the three header lines at the 16 px floor overlapped at 13 px spacing; the rest of the card moves down 24
+	draw_set_transform(Vector2(0, 24)); _harm_bars(); _harm_z(); _harm_bank()   # 1.16: the three header lines at the 16 px floor overlapped at 13 px spacing; the rest of the card moves down 24
+func _harm_bars() -> void:
 	_txt(tx("C3_P_UNIT"), Vector2(14, 66), 11, _ink(0.75))
 	var bars: Array = d.get("bars", [])
 	var base := 138.0; var top := 74.0; var vmax := 12.0
@@ -132,8 +175,9 @@ func _draw_harm() -> void:
 		_txt(tx("C3_P_HARM") % str(int(bars[i].h)), Vector2(x - 2, base + 15), 12, _ink())
 		_txt("%.1f" % v, Vector2(x, minf(base - h - 4.0, ly - 5.0)), 11, _ink(0.8))   # above the bar, and above the limit line when the bar is near it
 	var thd := float(d.get("thdPct", 0.0))
-	_txt(tx("C3_P_THD") % [("%.1f" % thd), ("%.0f" % thd_max)], Vector2(14, 176), 13, GridTheme.BAD if thd > thd_max else _ink())
-	# the impedance of the bus against harmonic order: the parallel resonance is the peak
+	if not _glass(): _txt(tx("C3_P_THD") % [("%.1f" % thd), ("%.0f" % thd_max)], Vector2(14, 176), 13, GridTheme.BAD if thd > thd_max else _ink())
+## The impedance of the bus against harmonic order: the parallel resonance is the peak.
+func _harm_z() -> void:
 	_txt(tx("C3_P_Z"), Vector2(14, 204), 12, _ink(0.7))
 	var sw: Array = d.get("sweep", []); var zmax := 1.0
 	for p in sw: zmax = maxf(zmax, float(p.z))
@@ -151,7 +195,8 @@ func _draw_harm() -> void:
 		var px := x0 + (x1 - x0) * (float(pk.h) - 1.0) / (hmax - 1.0)
 		draw_circle(Vector2(px, y1), 4.0, GridTheme.BAD)
 		_txt(tx("C3_P_ZPEAK") % ("%.1f" % float(pk.h)), Vector2(px + 8.0 if px < W - 120.0 else px - 112.0, y1 + 4.0), 11, _ink())
-	# the bank's current against the IEC limit
+## The bank's current against the IEC limit.
+func _harm_bank() -> void:
 	_txt(tx("C3_P_CAP"), Vector2(14, 336), 12, _ink(0.7))
 	var banks: Array = d.get("banks", []); var blown: Array = d.get("blown", [])
 	var lim := float(d.get("capRmsMax", 1.3))
@@ -173,6 +218,13 @@ func _draw_harm() -> void:
 func _draw_series() -> void:
 	_txt(tx("C3_P_LINE"), Vector2(14, 22), 12, _ink(0.7))
 	if not bool(d.get("active", false)): return
+	_series_x()
+	var vf = d.get("vMinPu"); var lim = d.get("farMinPu")
+	if vf == null: _txt(tx("C3_P_VFAR_NONE"), Vector2(14, 104), 13, _ink(0.75))
+	else: _txt(tx("C3_P_VFAR") % [("%.3f" % float(vf)), ("%.2f" % float(lim) if lim != null else "")], Vector2(14, 104), 13, GridTheme.BAD if lim != null and float(vf) < float(lim) else _ink())
+	_series_fault()
+
+func _series_x() -> void:
 	var xl := float(d.xlOhm); var xc := float(d.xcOhm)
 	_txt(tx("C3_P_RX") % [("%.1f" % float(d.rOhm)), ("%.1f" % xl), ("%.1f" % xc)], Vector2(14, 42), 12, _ink())
 	_txt(tx("C3_P_XC_WHAT"), Vector2(14, 82), 10, _ink(0.55))
@@ -183,9 +235,9 @@ func _draw_series() -> void:
 		draw_rect(Rect2(bx, 52, bw * (1.0 - f), 16), GridTheme.COPPER)
 		draw_rect(Rect2(bx + bw * (1.0 - f), 52, bw * f, 16), GridTheme.GOOD)
 	draw_rect(Rect2(bx, 52, bw, 16), _ink(0.7), false, 1.2)
-	var vf = d.get("vMinPu"); var lim = d.get("farMinPu")
-	if vf == null: _txt(tx("C3_P_VFAR_NONE"), Vector2(14, 104), 13, _ink(0.75))
-	else: _txt(tx("C3_P_VFAR") % [("%.3f" % float(vf)), ("%.2f" % float(lim) if lim != null else "")], Vector2(14, 104), 13, GridTheme.BAD if lim != null and float(vf) < float(lim) else _ink())
+
+func _series_fault() -> void:
+	var bx := 14.0; var bw := W - 28.0
 	var t := int(d.faultBlock) * 15
 	_txt(tx("C3_P_FAULT") % ("%02d:%02d" % [t / 60, t % 60]), Vector2(14, 128), 12, _ink(0.7))
 	var rating := float(d.breakerKA); var smax := rating * 1.5
