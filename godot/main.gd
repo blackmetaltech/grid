@@ -95,6 +95,10 @@ func game_camera(spec: String) -> void:
 			var cs = root.get_node_or_null("career")
 			if cs != null: cs.refresh()
 			return
+		elif part.begins_with("careerdown"):   # QA (12-19): scroll the Career's drawer ("careerdown=600"), to shoot the rows under the fold
+			var cs2 = root.get_node_or_null("career")
+			if cs2 != null: cs2.drawer_sc.scroll_vertical = int(part.get_slice("=", 1)) if part.contains("=") else 100000
+			return
 		elif part == "no3d": get_viewport().disable_3d = true; return   # QA (12-19): interface shots on a machine with no GPU (the 3D pass costs seconds a frame there)
 		elif part.begins_with("paper="): game_on_changed(); PaperKit.qa(self, part.substr(6))   # QA: open a paper screen (menu, jobs, workorder, report)
 		elif part.begins_with("ui="): game_on_changed(); chrome.qa_ui(part.substr(3))   # QA: tray / tag state, see GridChrome.qa_ui
