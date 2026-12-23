@@ -54,7 +54,7 @@ func _pressed(h: Dictionary, _p: Vector2) -> void:
 
 func _body(ip: Rect2) -> void:
 	var v: Dictionary = q.voltage; var ok := bool(v.ok)
-	_status(ip, (T("C8_L31_OK") if ok else T("C8_L31_LOW") % [WorkOrder.num(float(v.minV)), str(v.minNode), WorkOrder.num(float(q.band.loV))]), _good(ok))
+	if not _key_live(): _status(ip, (T("C8_L31_OK") if ok else T("C8_L31_LOW") % [WorkOrder.num(float(v.minV)), str(v.minNode), WorkOrder.num(float(q.band.loV))]), _good(ok))
 
 func _draw_stage() -> void:
 	if _look3(): _draw_stage3(); return
