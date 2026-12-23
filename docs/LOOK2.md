@@ -164,6 +164,6 @@ Trade: VRAM compression is now the default for any new texture in the project, i
 | Options that are on | A sodium rule at the left, a wash, and the words "✓ on" or "✓ bought" (`GridTheme.fig_row`). |
 | Career on a phone | The year-one guide is one link, so the asset list is on the screen. |
 
-**Not done.** The primer cards, the codex, Settings and the tag views keep their layout.
+**Not done.** The primer cards, the codex, Settings and the tag views keep their layout. On a phone the stages of chapters 4, 7 and 8 still use the classic flat stage, which this pass does not touch: its cards run under the tray and the radio (see WO-12 at 1200x540).
 
 **QA hooks added (debug builds).** `CB_SEQ` steps `level=L05` (start another job in the same window), `careerall` (the Career's whole board), `careerdown=N` (scroll its drawer) `no3d` (skip the 3D pass on a machine with no GPU), `press=Name` (press a button by its node name), `folds` and `rest` (open every fold or chart card), `carplay=N` and `carsheet=quarter` (play the Career and show one of its sheets) and `finale` (the end card). `CB_CHARTS_OPEN=1` starts with the charts open.
