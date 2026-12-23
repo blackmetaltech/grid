@@ -17,7 +17,8 @@ static func make(b: Dictionary, answer: Callable, compact: bool) -> PanelContain
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); pc.add_child(v)
 	if gl:   # 12-24: title, who, what they say in plain type; two answers of equal weight, each with its effect beside it
 		v.add_child(GridTheme.label(str(b.title), 18 if compact else 20, GridTheme.G_TEXT, "semi")); v.add_child(GridTheme.label(str(b.whoName), 16, GridTheme.G_DIM, "sans"))
-		var gb := GridTheme.label(str(b.body), 16 if compact else 17, GridTheme.G_TEXT, "sans"); gb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gb.name = "StoryBody"; v.add_child(gb)
+		var gb := GridTheme.label(str(b.body), 16 if compact else 17, GridTheme.G_TEXT, "sans"); gb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(gb)
+		gb.name = "StoryBody"
 		for opt in ["a", "b"]:
 			var gv := VBoxContainer.new(); gv.add_theme_constant_override("separation", 0); v.add_child(gv)
 			var ob := CareerKit.btn(str(b[opt]), false, answer.bind(opt), 16); ob.name = "Story_%s_%s" % [str(b.id), opt]; ob.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ob.alignment = HORIZONTAL_ALIGNMENT_LEFT; gv.add_child(ob)
