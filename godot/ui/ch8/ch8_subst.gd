@@ -84,8 +84,8 @@ func _charts(box: Rect2, one := false) -> void:
 	for i in n: hot.append([float(i) * step, day.hotC[i]]); oil.append([float(i) * step, day.topOilC[i]])
 	draw_rect(Rect2(_pt(0.0, tmax), Vector2(pr.size.x, _pt(0.0, lim).y - _pt(0.0, tmax).y)), Color(HOT, 0.10))
 	draw_line(_pt(0.0, lim), _pt(24.0, lim), HOT, 1.5); _text(_mono(), 10, _pt(0.0, lim) + Vector2(8.0, -4.0), T("C8_PROT") % int(lim), HOT)
-	var trip := float(q.tripHour); draw_line(_pt(trip, tmin), _pt(trip, tmax), Color(GridTheme.WARN, 0.7), 1.5); _text(_mono(), 10, _pt(trip, tmax) + Vector2(4.0, 14.0), T("C8_TRIP_TAG"), GridTheme.WARN)
-	if not bool(q.notRestored): var bx := trip + float(q.restoredAtH); draw_line(_pt(bx, tmin), _pt(bx, tmax), Color(GridTheme.GOOD, 0.7), 1.5); _text(_mono(), 10, _pt(bx, tmax) + Vector2(4.0, 28.0), T("C8_BACK_TAG"), GridTheme.GOOD)
+	var trip := float(q.tripHour); draw_line(_pt(trip, tmin), _pt(trip, tmax), Color(GridTheme.WARN, 0.7), 1.5); _text(_mono(), 10, (_pt(trip, tmin) + Vector2(-34.0, -6.0)) if _look3() else (_pt(trip, tmax) + Vector2(4.0, 14.0)), T("C8_TRIP_TAG"), GridTheme.WARN)
+	if not bool(q.notRestored): var bx := trip + float(q.restoredAtH); draw_line(_pt(bx, tmin), _pt(bx, tmax), Color(GridTheme.GOOD, 0.7), 1.5); _text(_mono(), 10, (_pt(bx, tmin) + Vector2(-102.0, -26.0)) if _look3() else (_pt(bx, tmax) + Vector2(4.0, 28.0)), T("C8_BACK_TAG"), GridTheme.GOOD)
 	_poly(oil, OIL, 2.0); _poly(hot, HOT, 3.0)
 	_text(_mono(), 10, pr.position + Vector2(10.0, 14.0), T("C8_LEG_HOT"), HOT); _text(_mono(), 10, pr.position + Vector2(260.0 if _look3() else 160.0, 14.0), T("C8_LEG_OIL"), OIL)
 	if one: return
