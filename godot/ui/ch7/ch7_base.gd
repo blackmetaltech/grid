@@ -34,6 +34,7 @@ func _sync_predict(key: String, qid: String) -> void:
 func _prompt_style(e: LineEdit) -> void:
 	if e.text.strip_edges() == "":
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(GridTheme.INK).lightened(0.08); sb.set_corner_radius_all(5); sb.set_border_width_all(2); sb.border_color = GridTheme.SODIUM; sb.content_margin_left = 6; sb.content_margin_right = 6
+		if _look3(): sb = GridTheme._sb(Color(0, 0, 0, 0.35), GridTheme.HAIR, 4, 1, 6.0)   # 12-23: a hairline box; the focus ring is the sodium, so five empty answers do not shout beside Run
 		e.add_theme_stylebox_override("normal", sb)
 	else: e.remove_theme_stylebox_override("normal")
 
@@ -205,6 +206,7 @@ func _draw_panel() -> void:
 ## The price tag, with a caption that says what the number is: the starting kit (the build the level begins with) is already on the bill.
 func _draw_price_tag(pn: Rect2) -> void:
 	var spent := float(q.get("cost", 0.0)); var budget := float(q.get("budget", 0.0))
+	if _look3() and spent <= 0.0 and budget <= 0.0: return   # 12-23: a job with nothing to buy shows no "$0"
 	var over := budget > 0.0 and spent > budget + 0.0001
 	var txt := T("C4_SPENT") % [_money(spent), _money(budget)] if budget > 0.0 else _money(spent)
 	var mono := _mono(); var semi := _semi()
@@ -220,6 +222,11 @@ func _draw_price_tag(pn: Rect2) -> void:
 	var fsz := GridTheme.fs(13); var tw2 := mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	while tw2 > w - 16.0 and fsz > 9: fsz -= 1; tw2 = mono.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	var ink := GridTheme.G_TEXT if g3 else GridTheme.PAPER_INK
+	if g3:   # 12-23: glass: caption and figure share one right edge
+		var gf := GridTheme.font("sans"); var gz := GridTheme.fs(16); var cw := gf.get_string_size(T("C7_KIT_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, gz).x
+		GridText.ds(self, gf, Vector2(w * 0.5 - cw, -h * 0.5 + 15.0), T("C7_KIT_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, gz, GridTheme.G_DIM)
+		GridText.ds(self, semi, Vector2(w * 0.5 - semi.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x, h * 0.5 - 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, GridTheme.BAD if over else GridTheme.G_TEXT)
+		draw_set_transform(_p0 - panel.position * _sc, 0.0, Vector2(_sc, _sc)); return
 	GridText.ds(self, semi, Vector2(-w * 0.5 + (12.0 if g3 else 22.0), -h * 0.5 + 15.0), T("C7_KIT_CAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(10), Color(GridTheme.G_DIM if g3 else ink, 1.0 if g3 else 0.7))
 	GridText.ds(self, mono, Vector2(-tw2 * 0.5, h * 0.5 - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, (GridTheme.BAD if g3 else GridTheme.BAD.darkened(0.15)) if over else ink)
 	draw_set_transform(_p0 - panel.position * _sc, 0.0, Vector2(_sc, _sc))   # back to the panel's transform (identity on desktop): the chip rows drawn after the tag were left unscaled and ran past the slot on the phone
