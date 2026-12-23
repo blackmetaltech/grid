@@ -125,7 +125,7 @@ static func open(app: CbApp) -> bool:
 	app.focus_dialog()
 	for i in 2: app.get_tree().process_frame.connect(func(): _redock(app, d, minf(700.0, app.vw() * (0.52 if app.vw() >= 1000.0 else 0.94))), CONNECT_ONE_SHOT)
 	if short and sbx != null and pn.has_meta("rep_glass"):   # 11-28b audit: the scrolling layout was a full-height slab of empty glass; fit it to its text
-		pn.set_meta("rep_full_h", app.vs_h() - 24.0)
+		pn.set_meta("rep_full_h", app.vs_h() - 24.0); d["rep_scroll"] = sbx; d["rep_col"] = col; d["rep_app"] = app
 		col.resized.connect(func(): if pn.has_meta("rep_fit"): _shrink_short(app, d, sbx, col))   # re-fit whenever the text lays out late (a slow machine: B02); never during the slide-in (it fought the tween)
 		app.get_tree().create_timer(0.45).timeout.connect(func(): if is_instance_valid(pn): pn.set_meta("rep_fit", true); _shrink_short(app, d, sbx, col))   # the world may still be refitting on the frame the job ended
 	if primary != null: primary.call_deferred("grab_focus")   # won: Next job is focused; lost: Retry
@@ -212,10 +212,10 @@ static func fit_height(cur_h: float, scroll_h: float, content: float, full: floa
 	return -1.0 if absf(need - cur_h) < 2.0 else need
 
 ## The scrolling layout fills the window's height; once laid out, a report shorter than that shrinks to its content (the top stays where it was).
-static func _shrink_short(app: CbApp, d: Dictionary, sbx: Control, col: Control) -> void:
+static func _shrink_short(app: CbApp, d: Dictionary, sbx: Control, col: Control, by_text := false) -> void:
 	if not is_instance_valid(d.get("panel")) or not is_instance_valid(sbx) or not is_instance_valid(col) or _d != d: return
 	var pn: Control = d.panel
-	var need := fit_height(pn.size.y, sbx.size.y, maxf(col.get_combined_minimum_size().y, col.size.y), float(pn.get_meta("rep_full_h", app.vs_h() - 24.0)))
+	var need := fit_height(pn.size.y, sbx.size.y, col.get_combined_minimum_size().y if by_text else maxf(col.get_combined_minimum_size().y, col.size.y), float(pn.get_meta("rep_full_h", app.vs_h() - 24.0)))
 	if need < 0.0: return
 	var top := minf(pn.global_position.y, app.vs_h() - 12.0 - need)
 	pn.anchor_top = 0.0; pn.anchor_bottom = 0.0; pn.grow_vertical = Control.GROW_DIRECTION_END
@@ -456,7 +456,10 @@ static func _refit_glass() -> void:
 	var pn: Control = _d.panel
 	for i in 3:   # a wrapped text first asks for the height it would need in a one-letter column; the later passes take the height it settles on
 		for k in 2: await pn.get_tree().process_frame
-		if not is_open() or not is_instance_valid(pn) or pn.has_meta("rep_short"): return
+		if not is_open() or not is_instance_valid(pn): return
+		if pn.has_meta("rep_short"):   # the scrolling layout: by what the text needs, because its column is stretched to the sheet it is in
+			if _d.has("rep_col"): _shrink_short(_d.rep_app, _d, _d.rep_scroll, _d.rep_col, true)
+			continue
 		var room := (pn.get_parent() as Control).size.y
 		var h := minf(pn.get_combined_minimum_size().y, room - 24.0)
 		var top := clampf(pn.position.y, 12.0, maxf(12.0, room - 12.0 - h))
