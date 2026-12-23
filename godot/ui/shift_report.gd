@@ -454,12 +454,13 @@ static func _won(app: CbApp, col: VBoxContainer, e: Dictionary, li: Dictionary, 
 static func _refit_glass() -> void:
 	if not is_open(): return
 	var pn: Control = _d.panel
-	for i in 2: await pn.get_tree().process_frame
-	if not is_open() or not is_instance_valid(pn) or pn.has_meta("rep_short"): return
-	var room := (pn.get_parent() as Control).size.y
-	var h := minf(pn.get_combined_minimum_size().y, room - 24.0)
-	var top := clampf(pn.position.y, 12.0, maxf(12.0, room - 12.0 - h))
-	pn.anchor_top = 0.0; pn.anchor_bottom = 0.0; pn.grow_vertical = Control.GROW_DIRECTION_END; pn.offset_top = top; pn.offset_bottom = top + h
+	for i in 3:   # a wrapped text first asks for the height it would need in a one-letter column; the later passes take the height it settles on
+		for k in 2: await pn.get_tree().process_frame
+		if not is_open() or not is_instance_valid(pn) or pn.has_meta("rep_short"): return
+		var room := (pn.get_parent() as Control).size.y
+		var h := minf(pn.get_combined_minimum_size().y, room - 24.0)
+		var top := clampf(pn.position.y, 12.0, maxf(12.0, room - 12.0 - h))
+		pn.anchor_top = 0.0; pn.anchor_bottom = 0.0; pn.grow_vertical = Control.GROW_DIRECTION_END; pn.offset_top = top; pn.offset_bottom = top + h
 
 ## ADA's handwritten-ish note: a sticky slip, slightly crooked, in pen blue.
 static func _note(text: String, ink: Color, title := "", compact := false, folded := false) -> Control:
