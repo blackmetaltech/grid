@@ -23,6 +23,7 @@ func set_vals(cap: String, y: float, tg: float, ex: float, decimals: int) -> voi
 func _draw_glass() -> void:
 	var f := GridTheme.font("sans"); var fb := GridTheme.font("semi")
 	var fz := GridText.floor_size(self, GridTheme.fs(16)); var big := GridText.floor_size(self, GridTheme.fs(22 if compact else 28))
+	var wd := minf(size.x, 520.0)   # figure, forecast and bar stay one block on a wide strip
 	var y1 := float(fz); var y2 := y1 + float(big) + 5.0
 	GridText.ds(self, f, Vector2(0, y1), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
 	var col := GridTheme.G_TEXT if ytd <= target else GridTheme.BAD
@@ -33,14 +34,14 @@ func _draw_glass() -> void:
 	GridText.ds(self, f, Vector2(x, y2), of, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
 	x += f.get_string_size(of, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
 	var ex_t := TranslationServer.translate("CAR_G_FORECAST") % CareerKit.num(expected, 0); var ew := f.get_string_size(ex_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
-	if x + 16.0 + ew <= size.x: GridText.ds(self, f, Vector2(size.x - ew, y2), ex_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.BAD if expected > target else GridTheme.G_DIM)
+	if x + 16.0 + ew <= wd: GridText.ds(self, f, Vector2(wd - ew, y2), ex_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.BAD if expected > target else GridTheme.G_DIM)
 	var mx := maxf(maxf(target, expected), ytd) * 1.02; var by := y2 + 9.0; var bh := 6.0
 	var want_h := by + bh + 5.0
 	if absf(custom_minimum_size.y - want_h) > 0.5: custom_minimum_size.y = want_h
-	draw_rect(Rect2(0, by, size.x, bh), Color(GridTheme.G_TICK, 0.12))
-	draw_rect(Rect2(0, by, size.x * clampf(expected / mx, 0.0, 1.0), bh), Color(GridTheme.BAD if expected > target else GridTheme.G_TICK, 0.30))
-	draw_rect(Rect2(0, by, size.x * clampf(ytd / mx, 0.0, 1.0), bh), GridTheme.GOOD if ytd <= target else GridTheme.BAD)
-	var gx := size.x * clampf(target / mx, 0.0, 1.0)
+	draw_rect(Rect2(0, by, wd, bh), Color(GridTheme.G_TICK, 0.12))
+	draw_rect(Rect2(0, by, wd * clampf(expected / mx, 0.0, 1.0), bh), Color(GridTheme.BAD if expected > target else GridTheme.G_TICK, 0.30))
+	draw_rect(Rect2(0, by, wd * clampf(ytd / mx, 0.0, 1.0), bh), GridTheme.GOOD if ytd <= target else GridTheme.BAD)
+	var gx := wd * clampf(target / mx, 0.0, 1.0)
 	draw_line(Vector2(gx, by - 3.0), Vector2(gx, by + bh + 3.0), GridTheme.G_TEXT, 2.0)
 
 func _draw() -> void:
