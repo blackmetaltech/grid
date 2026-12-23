@@ -103,6 +103,7 @@ func _layout() -> void:
 	var w := maxf(size.x, get_combined_minimum_size().x)
 	size.x = w
 	position = Vector2(maxf(4.0, vp.x - w - (8.0 if _phone() else 14.0)), clampf(top, 4.0, maxf(4.0, vp.y - size.y - 24.0)))
+	if get_parent() is GridChrome: (get_parent() as GridChrome).dodge_keys(self)
 
 func _readout_text(g: Dictionary) -> String:
 	var tr: Dictionary = g.metrics.track
