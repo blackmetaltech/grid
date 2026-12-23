@@ -285,7 +285,8 @@ class Lamp extends Control:
 	var stamp := 0.0
 	var ring := PaperKit.RED
 	var _ink := INK
-	func _init(px := 96.0, is_lit := false) -> void: _ink = PaperKit.ink(INK); lit = is_lit; custom_minimum_size = Vector2(px, px * 1.1); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var _on_glass := false   ## 12-23: on glass a lit lamp is its own mark; the red stamp round it is paper's
+	func _init(px := 96.0, is_lit := false) -> void: _on_glass = PaperKit.glass; _ink = PaperKit.ink(INK); lit = is_lit; custom_minimum_size = Vector2(px, px * 1.1); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func set_stamp(v: float) -> void: stamp = v; queue_redraw()
 	func _draw() -> void:
 		var c := Vector2(size.x * 0.5, size.y * 0.42); var r := size.x * 0.27
@@ -301,7 +302,7 @@ class Lamp extends Control:
 		for k in 2: draw_line(c + Vector2(-r * 0.4, r * (1.5 + 0.2 * k)), c + Vector2(r * 0.4, r * (1.5 + 0.2 * k)), ink, 3.0, true)
 		var fil := PackedVector2Array([c + Vector2(-r * 0.3, r * 0.7), c + Vector2(-r * 0.3, r * 0.1), c + Vector2(-r * 0.1, -r * 0.2), c + Vector2(r * 0.1, r * 0.1), c + Vector2(r * 0.3, -r * 0.2), c + Vector2(r * 0.3, r * 0.7)])
 		draw_polyline(fil, Color("#9A4A08") if lit else Color(_ink, 0.55), 2.2, true)
-		if stamp > 0.0 and lit:   # ink ring pressed on the paper: starts big and faint, thumps down to size
+		if stamp > 0.0 and lit and not _on_glass:   # ink ring pressed on the paper: starts big and faint, thumps down to size
 			var k := ease(clampf(stamp, 0.0, 1.0), 0.35); var sc := lerpf(1.9, 1.0, k); var al := clampf(stamp * 2.0, 0.0, 1.0) * 0.9
 			draw_set_transform(c, deg_to_rad(-9.0), Vector2(sc, sc))
 			draw_arc(Vector2.ZERO, r * 1.95, 0.0, TAU, 56, Color(ring, al), 5.0, true)

@@ -18,7 +18,33 @@ func set_vals(cap: String, y: float, tg: float, ex: float, decimals: int) -> voi
 	tooltip_text = "%s, %s, %s" % [TranslationServer.translate("CAR_SOFAR") % CareerKit.num(y, decimals), TranslationServer.translate("CAR_TARGET") % CareerKit.num(tg, decimals), TranslationServer.translate("CAR_EXPECTED") % CareerKit.num(ex, decimals)]
 	queue_redraw()
 
+## Glass (12-23): one block read top to bottom: the label, the year's figure so far against its target, and the bar straight under them. The year's
+## forecast stands at the right of the figure, red when it is past the target (it is what the review will see).
+func _draw_glass() -> void:
+	var f := GridTheme.font("sans"); var fb := GridTheme.font("semi")
+	var fz := GridText.floor_size(self, GridTheme.fs(16)); var big := GridText.floor_size(self, GridTheme.fs(22 if compact else 28))
+	var y1 := float(fz); var y2 := y1 + float(big) + 5.0
+	GridText.ds(self, f, Vector2(0, y1), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+	var col := GridTheme.G_TEXT if ytd <= target else GridTheme.BAD
+	var v := CareerKit.num(ytd, dec)
+	GridText.ds(self, fb, Vector2(0, y2), v, HORIZONTAL_ALIGNMENT_LEFT, -1, big, col)
+	var x := fb.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 8.0
+	var of := TranslationServer.translate("CAR_G_OF") % CareerKit.num(target, 0)
+	GridText.ds(self, f, Vector2(x, y2), of, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+	x += f.get_string_size(of, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+	var ex_t := TranslationServer.translate("CAR_G_FORECAST") % CareerKit.num(expected, 0); var ew := f.get_string_size(ex_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+	if x + 16.0 + ew <= size.x: GridText.ds(self, f, Vector2(size.x - ew, y2), ex_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.BAD if expected > target else GridTheme.G_DIM)
+	var mx := maxf(maxf(target, expected), ytd) * 1.02; var by := y2 + 9.0; var bh := 6.0
+	var want_h := by + bh + 5.0
+	if absf(custom_minimum_size.y - want_h) > 0.5: custom_minimum_size.y = want_h
+	draw_rect(Rect2(0, by, size.x, bh), Color(GridTheme.G_TICK, 0.12))
+	draw_rect(Rect2(0, by, size.x * clampf(expected / mx, 0.0, 1.0), bh), Color(GridTheme.BAD if expected > target else GridTheme.G_TICK, 0.30))
+	draw_rect(Rect2(0, by, size.x * clampf(ytd / mx, 0.0, 1.0), bh), GridTheme.GOOD if ytd <= target else GridTheme.BAD)
+	var gx := size.x * clampf(target / mx, 0.0, 1.0)
+	draw_line(Vector2(gx, by - 3.0), Vector2(gx, by + bh + 3.0), GridTheme.G_TEXT, 2.0)
+
 func _draw() -> void:
+	if CareerKit.glass(): _draw_glass(); return
 	var f := GridTheme.font("sans" if CareerKit.glass() else "mono"); var fb := GridTheme.font("semi")   # glass: the caption is a plain dim sentence
 	var fz := GridTheme.fs(13); var fz2 := GridTheme.fs(15 if not compact else 14)
 	# 1.10: the caption is in plain words now ("Minutes off per customer (SAIDI) / target"): it wraps by words to the bar's width, and the

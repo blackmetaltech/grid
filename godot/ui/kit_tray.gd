@@ -48,6 +48,7 @@ var _press_idx := -1
 var _press_x := 0.0
 var _dragged := false
 var _tag_inline := true
+var _hug_inline := -1   ## glass: the shelf hugs its cells; 1 the money is inside, 0 above, -1 not hugged (the width decides)
 var _t := 0.0
 
 func _init() -> void:
@@ -126,11 +127,17 @@ func layout() -> void:
 	var r: Rect2 = slot.call()
 	var w := minf(r.size.x, 1120.0)   # a wide screen does not stretch the shelf: it stays centred in its slot
 	position = Vector2(r.position.x + (r.size.x - w) * 0.5, r.position.y); size = Vector2(w, H)
-	_layout_items(); queue_redraw()
+	_hug_inline = -1
+	_layout_items()
+	if GridTheme.look2 and not items.is_empty():   # 12-23: no empty glass beyond the last part
+		var last: Rect2 = items[items.size() - 1].rect
+		var hg := GridTray.hug(w, last.end.x + _scroll, _max_scroll > 0.0, true, PAD, GAP)
+		if float(hg.w) < w: _hug_inline = 1 if hg.inline else 0; size.x = float(hg.w); position.x = r.position.x + (r.size.x - size.x) * 0.5; _layout_items()
+	queue_redraw()
 
 func _layout_items() -> void:
 	var w := size.x
-	_tag_inline = w >= WIDE
+	_tag_inline = w >= WIDE if _hug_inline < 0 else _hug_inline == 1
 	var avail := w - PAD * 2.0 - (TAG_W + GAP if _tag_inline else 0.0)
 	var n_big := 0; var n_reel := 0
 	for it in items:
@@ -463,7 +470,7 @@ func _draw() -> void:
 	if not visible: return
 	var shelf := Rect2(Vector2.ZERO, size)
 	draw_style_box(GridTheme.ink_sb(0.94, 10, 0.0), shelf)
-	draw_line(Vector2(10, 2), Vector2(size.x - 10, 2), Color(GridTheme.SODIUM_DIM, 0.35), 1.0)
+	if not GridTheme.look2: draw_line(Vector2(10, 2), Vector2(size.x - 10, 2), Color(GridTheme.SODIUM_DIM, 0.35), 1.0)
 	var semi := GridTheme.font("semi"); var mono := GridTheme.font("mono")
 	var laid := _laid_sizes()
 	for i in items.size():
@@ -521,6 +528,7 @@ func _cell_sb(fill: Color, lit: bool) -> StyleBoxFlat:
 func _draw_price_tag() -> void:
 	var spent := str(kit.get("spentText", "")); var budget := str(kit.get("budgetText", ""))
 	var over: bool = float(kit.get("spent", 0.0)) > float(kit.get("budget", 0.0))
+	if GridTheme.look2: GridTray.draw_money(self, size.x - PAD, _tag_inline, spent, budget, over); return
 	var txt := tx("TRAY_BUDGET") % [spent, budget]
 	var mono := GridTheme.font("mono"); var semi := GridTheme.font(GridTheme.skin_font("semi"))
 	var fsz := GridTheme.fs(15)
