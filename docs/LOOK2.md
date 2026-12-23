@@ -127,7 +127,7 @@ Trade: VRAM compression is now the default for any new texture in the project, i
 
 **Decision: CI perf budgets.** Wall-clock budgets run locally only (`pnpm perf`). The manager decided this (factory DECISIONS 8), and it can be reversed.
 
-## Interface pass (2026-12-19 to 12-21)
+## Interface pass (2026-12-19 to 12-23)
 
 **Why.** The owner's verdict on a sibling game was that restyling does not lower the load on the eye; structure does. The 2D interface was rated about 7.2 of 10. This pass changes structure in the glass look only. The classic paper look (`CB_LOOK=1`) and every headless test keep their layout, because each change is gated on `GridTheme.look2`, `PaperKit.glass` or `CareerKit.glass()`.
 
@@ -149,9 +149,13 @@ Trade: VRAM compression is now the default for any new texture in the project, i
 | Work order | Job name, the goal, the pass list. The radio talk and the lamps open on a tap. |
 | Jobs list | Rows closed by hairlines: number, name, one dim line, lamps. |
 | Pause menu | Resume is the one key; the rest are plain rows in three groups. |
-| Career | Top strip: cash is the big figure; score and years met are one dim line; the alarm is a red rule and a sentence. Board: assets and projects are one line each that opens; readiness and tree cutting are one line each. The picked section shows its name and one line; the feeder's figures open on a tap. |
-| Chapter 5 and 6 cards | The explaining sentences are behind "What am I looking at?"; the readings, the chart and the switches stay. |
+| Trays (every job) | The shelf is as wide as its parts. The money is a plain figure at its end, or one slim tab above a shelf with no room. |
+| Career, top strip | Cash and minutes off per customer are the two figures that matter, each with its label; the bar stands under its own figure with the year's forecast at the right (red past the target). Power cuts, network health and crews are a small quiet table. Score and years met are one dim line. Ten years are ten ticks; only the current year is drawn in quarters. |
+| Career, board | Each asset and each project is one line. The benefit comes first and is never cut. Line sections come first, by minutes saved (the order `worst_assets` already used); substation plant at risk is its own group under them. The picked row prints the engine's sentence at full width. |
+| Chapter 5 and 6 cards | The explaining sentences are behind "What am I looking at?". Control-room switches are one line each: a name, then "on" or the price. |
+| Exam sheets of WO-18, WO-27 and WO-36 | The questions are on top; the givens and formulas open on a tap. |
+| Finale (WO-28) | The parts shelf is one line per part (name, place, price); what each day brings opens on a tap. |
 
-**Not done.** The charts and stage panels of chapters 3, 4, 7 and 8 keep their layout (only their cells and tags changed). The finale card, the primer cards, the codex, Settings and the tag views were not touched.
+**Not done.** Chapter 3's chart card (WO-07 to WO-09), the open charts and control panels of chapters 4, 7 and 8, the exam sheets of WO-13 and WO-22, the Career's incident, quarter and review sheets, the finale's end card, the primer cards, the codex, Settings and the tag views keep their layout.
 
-**QA hooks added (debug builds).** `CB_SEQ` steps `level=L05` (start another job in the same window), `careerall` (the Career's whole board) and `no3d` (skip the 3D pass on a machine with no GPU).
+**QA hooks added (debug builds).** `CB_SEQ` steps `level=L05` (start another job in the same window), `careerall` (the Career's whole board), `careerdown=N` (scroll its drawer) and `no3d` (skip the 3D pass on a machine with no GPU).
