@@ -127,7 +127,7 @@ Trade: VRAM compression is now the default for any new texture in the project, i
 
 **Decision: CI perf budgets.** Wall-clock budgets run locally only (`pnpm perf`). The manager decided this (factory DECISIONS 8), and it can be reversed.
 
-## Interface pass (2026-12-19 to 12-23)
+## Interface pass (2026-12-19 to 12-24)
 
 **Why.** The owner's verdict on a sibling game was that restyling does not lower the load on the eye; structure does. The 2D interface was rated about 7.2 of 10. This pass changes structure in the glass look only. The classic paper look (`CB_LOOK=1`) and every headless test keep their layout, because each change is gated on `GridTheme.look2`, `PaperKit.glass` or `CareerKit.glass()`.
 
@@ -154,8 +154,16 @@ Trade: VRAM compression is now the default for any new texture in the project, i
 | Career, board | Each asset and each project is one line. The benefit comes first and is never cut. Line sections come first, by minutes saved (the order `worst_assets` already used); substation plant at risk is its own group under them. The picked row prints the engine's sentence at full width. |
 | Chapter 5 and 6 cards | The explaining sentences are behind "What am I looking at?". Control-room switches are one line each: a name, then "on" or the price. |
 | Exam sheets of WO-18, WO-27 and WO-36 | The questions are on top; the givens and formulas open on a tap. |
-| Finale (WO-28) | The parts shelf is one line per part (name, place, price); what each day brings opens on a tap. |
+| Finale (WO-28) | The parts shelf is one line per part (name, place, price); what each day brings opens on a tap. The end card is one heading, one dim line with the lamps, and the three notes. |
+| Charts of chapters 4, 7 and 8 (`V` opens them) | One card with the figure that decides the job (its name, the number, the limit) and one chart. The other charts, the givens and the formulas are behind "The numbers". The control panels are set in one sans face and their captions read as sentences. |
+| Chapter 3 card (WO-07 to WO-09) | The figure (feeder current, voltage distortion, far-end voltage), one chart, and a link to the rest. |
+| Chapter 2 cards (WO-04, WO-06) | The same card: the figure, one line, a link. |
+| Exam sheet of WO-22 | The share bar, the two droops and the three answers; the task and the formulas open on a tap. |
+| Career sheets | Incident: what, where, the minutes it cost, then the answers; two answers to a call have equal weight. Quarter: minutes off and cash, then only the warnings; the money and the network open on a tap. Review: the verdict, two figures, one line per judge. Ending: the title, the score, where people ended up; the rest folds. Each sheet is only as tall as what it shows. |
+| Career, minutes bar | The large figure is the year's forecast, worked out as the engine's own sentence does (minutes so far plus the network's rate for the quarters left), beside its limit. The minutes so far are the quiet figure and the solid length of the bar. |
+| Options that are on | A sodium rule at the left, a wash, and the words "✓ on" or "✓ bought" (`GridTheme.fig_row`). |
+| Career on a phone | The year-one guide is one link, so the asset list is on the screen. |
 
-**Not done.** Chapter 3's chart card (WO-07 to WO-09), the open charts and control panels of chapters 4, 7 and 8, the exam sheets of WO-13 and WO-22, the Career's incident, quarter and review sheets, the finale's end card, the primer cards, the codex, Settings and the tag views keep their layout.
+**Not done.** The primer cards, the codex, Settings and the tag views keep their layout.
 
-**QA hooks added (debug builds).** `CB_SEQ` steps `level=L05` (start another job in the same window), `careerall` (the Career's whole board), `careerdown=N` (scroll its drawer) and `no3d` (skip the 3D pass on a machine with no GPU).
+**QA hooks added (debug builds).** `CB_SEQ` steps `level=L05` (start another job in the same window), `careerall` (the Career's whole board), `careerdown=N` (scroll its drawer) `no3d` (skip the 3D pass on a machine with no GPU), `press=Name` (press a button by its node name), `folds` and `rest` (open every fold or chart card), `carplay=N` and `carsheet=quarter` (play the Career and show one of its sheets) and `finale` (the end card). `CB_CHARTS_OPEN=1` starts with the charts open.
