@@ -14,24 +14,29 @@ var _h := 0.0
 var collapsed := false         ## phone: the card folds to its title row so the map can be reached
 const HEAD_H := 34.0
 
-## Glass on a big screen (12-24): one figure, one chart; the rest is behind the link under them.
+## Glass (12-24): one figure, one chart; the rest is behind the link under them.
 var _rest := false
 var _hot := false
-func _glass() -> bool: return GridTheme.look2 and CbLayout.kind != "phone"
-func _link() -> Rect2: return Rect2(Vector2(6.0, {"pf": 306.0, "harm": 212.0, "series": 196.0}.get(mode, 0.0)), Vector2(W - 12.0, 32.0))
-func _has_point(p: Vector2) -> bool: return _link().has_point(p) if _glass() else Rect2(Vector2.ZERO, size).has_point(p)   # the place behind the card keeps its drags
+func _glass() -> bool: return GridTheme.look2
+func _phone() -> bool: return CbLayout.kind == "phone"
+## A phone has no room for the chart and the rest at once: there the link swaps one for the other, so everything under the figure moves up by this much.
+func _shift() -> float: return float({"pf": 306.0, "harm": 212.0, "series": 196.0}.get(mode, 0.0)) if _phone() and _rest and _glass() else 0.0
+func _tr(y := 0.0) -> void: draw_set_transform(Vector2(0.0, y - _shift()))
+func _link() -> Rect2: return Rect2(Vector2(6.0, {"pf": 306.0, "harm": 212.0, "series": 196.0}.get(mode, 0.0) - _shift()), Vector2((W - 12.0) if not _phone() else (W - 60.0), 32.0))
+func _has_point(p: Vector2) -> bool: return (not collapsed and _link().has_point(p)) or (_phone() and Rect2(0.0, 0.0, W, HEAD_H).has_point(p)) if _glass() else Rect2(Vector2.ZERO, size).has_point(p)   # the place behind the card keeps its drags
 
 func _gui_input(e: InputEvent) -> void:
-	if _glass():
+	if _glass() and (not _phone() or not collapsed and "position" in e and _link().has_point(e.position)):
+		if _phone() and GridGesture.emulated(e): return
 		if e is InputEventMouseMotion and not _hot: _hot = true; queue_redraw()
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _rest = not _rest; accept_event(); layout(); queue_redraw()
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT or e is InputEventScreenTouch and e.pressed: _rest = not _rest; accept_event(); layout(); queue_redraw()
 		return
 	if CbLayout.kind != "phone": return
 	if GridGesture.emulated(e): return   # a finger arrives twice (its mouse copy, then the touch): read both and the card folds and unfolds in one tap
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.position.y < HEAD_H:
-		collapsed = not collapsed; accept_event(); layout(); phasor.visible = visible and mode == "pf" and not collapsed; queue_redraw()
+		collapsed = not collapsed; accept_event(); layout(); phasor.visible = visible and mode == "pf" and not collapsed and _shift() == 0.0; queue_redraw()
 	elif e is InputEventScreenTouch and e.pressed and e.position.y < HEAD_H:
-		collapsed = not collapsed; accept_event(); layout(); phasor.visible = visible and mode == "pf" and not collapsed; queue_redraw()
+		collapsed = not collapsed; accept_event(); layout(); phasor.visible = visible and mode == "pf" and not collapsed and _shift() == 0.0; queue_redraw()
 
 func _init() -> void:
 	name = "Ch3Panel"; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
@@ -72,18 +77,20 @@ func refresh() -> void:
 			var q = app.b.q("seriesInfo"); d = q if q is Dictionary else {}
 	visible = m != ""
 	mouse_filter = Control.MOUSE_FILTER_STOP if CbLayout.kind == "phone" or _glass() else Control.MOUSE_FILTER_IGNORE   # on a phone the header is a tap target (collapse)
-	phasor.visible = visible and m == "pf" and not collapsed
+	phasor.visible = visible and m == "pf" and not collapsed and _shift() == 0.0
 	layout(); queue_redraw()
 
 func layout() -> void:
 	if app == null: return
 	_h = {"pf": 316.0, "harm": 436.0, "series": 232.0}.get(mode, 0.0)
 	if _glass(): _h = {"pf": 346.0 + (66.0 if _rest else 0.0), "harm": 264.0 + (222.0 if _rest else 0.0), "series": 236.0 + (112.0 if _rest else 0.0)}.get(mode, 0.0)
+	_h -= _shift(); phasor.visible = visible and mode == "pf" and not collapsed and _shift() == 0.0
 	if CbLayout.kind == "phone":   # wholly inside the viewport: right edge 8 px in, below the HUD, above the spent/budget tag; the drawing scales to fit
 		var avail := app.vs_h() - 185.0 - 70.0
 		var sc := clampf(avail / maxf(_h, 1.0), 0.4, 1.0)
 		scale = Vector2(sc, sc); size = Vector2(W, HEAD_H if collapsed else _h)
 		position = Vector2(app.vw() - 8.0 - W * sc, 70.0)
+		if _glass() and app.get("chrome") != null: app.chrome.dodge_keys(self)
 	else:
 		scale = Vector2.ONE; size = Vector2(W, _h)
 		position = Vector2(app.vw() - M - W, 62.0)
@@ -108,10 +115,11 @@ func _draw() -> void:
 		"series": _draw_series()
 
 func _figure(label: String, value: String, of: String, ok = null) -> void:
+	if _shift() > 0.0: return
 	_txt(label, Vector2(14, 26), 16, GridTheme.G_DIM, "sans"); _txt(value, Vector2(14, 62), 32, GridTheme.G_TEXT if ok == null else (GridTheme.GOOD if bool(ok) else GridTheme.BAD), "semi"); _txt(of, Vector2(14, 88), 16, GridTheme.G_DIM, "sans")
 
 func _draw_glass() -> void:
-	var lk := _link(); var y := lk.end.y + 20.0
+	var lk := _link(); var y := lk.end.y + _shift() + 20.0; var top := _shift() == 0.0; _tr()   # top: the figure and its chart are showing
 	match mode:
 		"pf":
 			if d.is_empty() or d.get("error", false): _figure(tx("C3_K_PF"), "?", tx("C3_P_AT") % "20:00"); return
@@ -125,15 +133,16 @@ func _draw_glass() -> void:
 			else:
 				var thd := float(d.get("thdPct", 0.0)); var lim := float(d.get("thdMaxPct", 5.0))
 				_figure(tx("C3_K_HARM"), "%.1f %%" % thd, tx("C3_K_HARM_OF") % ("%.0f" % lim), thd <= lim)
-				draw_set_transform(Vector2(0, 50)); _harm_bars(); draw_set_transform(Vector2.ZERO)
-				if _rest: draw_set_transform(Vector2(0, 70)); _harm_z(); draw_set_transform(Vector2(0, 68)); _harm_bank(); draw_set_transform(Vector2.ZERO)
+				if top: _tr(50.0); _harm_bars(); _tr()
+				if _rest: _tr(70.0); _harm_z(); _tr(68.0); _harm_bank(); _tr()
 		"series":
 			if not bool(d.get("active", false)): return
 			var vf = d.get("vMinPu"); var lm = d.get("farMinPu")
 			_figure(tx("C3_K_FAR"), ("%.3f pu" % float(vf)) if vf != null else "?", (tx("C3_K_FAR_OF") % ("%.2f" % float(lm)) if lm != null else "") if vf != null else tx("K_RUN"), (lm == null or float(vf) >= float(lm)) if vf != null else null)
-			draw_set_transform(Vector2(0, -12)); _series_fault(); draw_set_transform(Vector2.ZERO)
-			if _rest: draw_set_transform(Vector2(0, 206)); _series_x(); draw_set_transform(Vector2.ZERO)
-	_txt(tx("K_LESS") if _rest else tx("K_MORE"), Vector2(14, lk.position.y + 22.0), 16, GridTheme.SODIUM if _hot else GridTheme.G_TEXT, "sans")
+			if top: _tr(-12.0); _series_fault(); _tr()
+			if _rest: _tr(206.0); _series_x(); _tr()
+	_txt(tx("K_LESS") if _rest else tx("K_MORE"), Vector2(14, lk.position.y + _shift() + 22.0), 16, GridTheme.SODIUM if _hot else GridTheme.G_TEXT, "sans")
+	draw_set_transform(Vector2.ZERO)
 
 # ---- L07 ---------------------------------------------------------------------------------------------------------------------------------
 func _draw_pf() -> void:
