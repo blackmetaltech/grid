@@ -36,6 +36,7 @@ func _prompt_style(e: LineEdit) -> void:
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(GridTheme.INK).lightened(0.08); sb.set_corner_radius_all(5); sb.set_border_width_all(2); sb.border_color = GridTheme.SODIUM; sb.content_margin_left = 6; sb.content_margin_right = 6
 		if _look3(): sb = GridTheme._sb(Color(0, 0, 0, 0.35), GridTheme.HAIR, 4, 1, 6.0)   # 12-23: a hairline box; the focus ring is the sodium, so five empty answers do not shout beside Run
 		e.add_theme_stylebox_override("normal", sb)
+	elif _look3(): e.add_theme_stylebox_override("normal", GridTheme._sb(Color(0, 0, 0, 0.35), Color(GridTheme.G_TEXT, 0.45), 4, 1, 6.0))   # a box you can see is a box you can type in
 	else: e.remove_theme_stylebox_override("normal")
 
 func refresh(st: Dictionary, k: Dictionary) -> void:
