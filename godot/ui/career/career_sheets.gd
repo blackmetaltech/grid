@@ -110,7 +110,7 @@ static func _run(steps: Array, i: int) -> void:
 # ---- incidents -------------------------------------------------------------------------------------------------------------------
 static func incidents(sc: CareerScreen) -> void:
 	var compact := PaperKit.compact(sc.app)
-	var d := _open(sc, "career_incidents", 760.0, 700.0)
+	var d := _open(sc, "career_incidents", 760.0, 820.0 if _gl() else 700.0)
 	var host: Control = d.host
 	_head(d.vb, T("CAR_INC_TITLE"), T("CAR_INC_SUB"), compact, _red())
 	var body := VBoxContainer.new(); body.add_theme_constant_override("separation", 8)
@@ -140,7 +140,7 @@ static func incidents(sc: CareerScreen) -> void:
 				v.add_child(_para(T("CAR_G_INC_FACTS") % [int(inc.faults), CareerKit.num(float(inc.custInt), 0)], true, GridTheme.G_DIM))
 			else: v.add_child(PaperKit.lbl(T("CAR_INC_LINE") % [str(inc.kindName), where], 20 if compact else 24, "title", _red()))
 			if not _gl(): v.add_child(_para(T("CAR_INC_FACTS") % [int(inc.faults), CareerKit.num(float(inc.custInt), 0), CareerKit.num(float(inc.saidiMin), 1)], compact))
-			if bool(inc.exceptional): v.add_child(PaperKit.lbl(T("CAR_INC_EXC"), 14 if compact else 16, "sans" if _gl() else "mono", _amber(), true))
+			if bool(inc.exceptional): v.add_child(PaperKit.lbl(T("CAR_G_INC_EXC" if _gl() else "CAR_INC_EXC"), 14 if compact else 16, "sans" if _gl() else "mono", _amber(), true))
 			if float(inc.custInt) <= 0.0:   # nobody was interrupted (the twin carried the load): nothing to decide, say so instead of offering buttons
 				v.add_child(_para(T("CAR_INC_NOONE"), compact, Color(_ink(), 0.7))); continue
 			var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 10); v.add_child(row)
