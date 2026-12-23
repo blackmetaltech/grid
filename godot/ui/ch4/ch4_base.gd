@@ -679,6 +679,7 @@ func _draw_rows() -> void:
 		elif lw > r.size.x - 16.0: GridText.dm(self, sans, r.position + Vector2(10.0, 20.0), l, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20.0, fz, 2, col)
 		else:
 			var x := r.get_center().x - (lw + ((tw + 8.0) if t != "" else 0.0)) * 0.5
+			if ph and r.size.x > panel.size.x * 0.7: x = r.position.x + 10.0   # sentences share one left edge
 			GridText.ds(self, semi, Vector2(x, by.call(r)), l, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, col)
 			if t != "": GridText.ds(self, sans, Vector2(x + lw + 8.0, by.call(r)), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
 	_draw_foot(ip)
