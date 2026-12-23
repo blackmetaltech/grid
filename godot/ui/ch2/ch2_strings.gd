@@ -2,6 +2,7 @@ class_name Ch2Strings
 extends RefCounted
 ## Chapter 2 UI strings (registered by GridUi.load_strings beside GridStrings.S). Keys must be unique across chapters: prefix them C2_.
 const S := {
+	"C2_K_FREQ": "Frequency", "C2_K_VOLT": "Voltage, rms", "C2_K_LOST": "Lost in the wire", "C2_K_LOST_OF": "at most %s %%", "C2_K_BAR": "of the %s kW sent",
 	# the stage and the panel of the two closed-form benches (L04 the alternator, L06 the textbook town line): ui/ch2/ch2_bench.gd
 	"C2_POLES": "POLES", "C2_TURNS": "TURNS", "C2_FIELD": "FIELD B", "C2_AREA": "COIL AREA",
 	"C2_V_TESLA": "%s T", "C2_V_M2": "%s m²", "C2_V_TURNS": "%d", "C2_V_POLES": "%d",

@@ -232,7 +232,26 @@ func _l21(g: Dictionary, locked: bool) -> void:
 	_predict("rocof0", "Hz/s", tx("C6_P_ROCOF"), locked)
 	_note(tx("C6_BARS"))
 
+## Glass (12-24): WO-22 asks first, like the other exam sheets: the share bar and the droops that set it, the three answers, then the task and the formulas on a tap.
+func _l22_glass(g: Dictionary, locked: bool) -> void:
+	var u1 = _unit(g, "U1"); var u2 = _unit(g, "U2")
+	if u1 != null and u2 != null:
+		var w1: float = float(u1.mva) / float(u1.droopPct); var w2: float = float(u2.mva) / float(u2.droopPct); var share := 100.0 * w1 / (w1 + w2)
+		var bar := ShareBar.new(); bar.custom_minimum_size = Vector2(W - 24.0, 40.0); bar.name = "c6_sharebar"; bar.caption = tx("C6_TARGET"); bar.share = share; _bar = bar; _box.add_child(bar)
+	for id in ["U1", "U2"]:
+		var u = _unit(g, id)
+		if u == null: continue
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); _box.add_child(h)
+		var lb := GridTheme.label(tx("C6_DROOP") % ["G" + id.substr(1), float(u.droopPct)], 16, GridTheme.G_TEXT, "sans"); lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(lb)
+		for d in [-0.5, -0.1, 0.1, 0.5]:
+			var b := CareerKit.btn("%+.1f" % d, false, func(): _do("setDroop", [id, snappedf(float(_unit(_g(), id).droopPct) + d, 0.01)]), 14); b.name = "c6_d_%s_%s" % [id, str(d)]; b.disabled = locked; h.add_child(b)
+	_predict("examA", "Hz/s", tx("C6_P_A"), locked); _predict("examB", "Hz", tx("C6_P_B"), locked); _predict("examC", "MW", tx("C6_P_C"), locked)
+	var tg := GridTheme.link(tx("C6_G_TASK") + ("  ▾" if _card else "  ▸"), func(): _card = not _card; _sig = ""; refresh(), 16, GridTheme.G_TEXT); tg.name = "c6_noop"
+	tg.alignment = HORIZONTAL_ALIGNMENT_LEFT; tg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (tg.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; _box.add_child(tg)
+	if _card: _note(tx("C6_TASK")); _note(tx("C6_FORM_TEXT"))
+
 func _l22(g: Dictionary, locked: bool) -> void:
+	if GridTheme.look2: _l22_glass(g, locked); return
 	var card := Label.new(); card.text = tx("C6_FORM_TEXT"); card.autowrap_mode = TextServer.AUTOWRAP_WORD; card.custom_minimum_size.x = W - 24.0; card.visible = _card
 	card.add_theme_font_size_override("font_size", GridTheme.fs(11)); card.add_theme_color_override("font_color", GridTheme.chit_ink()); card.name = "c6_card"
 	var tg := Button.new(); tg.text = tx("C6_FORMULAS_HIDE") if _card else tx("C6_FORMULAS"); tg.name = "c6_toggle"; tg.focus_mode = CbKit.focus_mode(); tg.add_theme_font_size_override("font_size", GridTheme.fs(13))
