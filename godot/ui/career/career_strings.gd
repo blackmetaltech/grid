@@ -9,7 +9,7 @@ const S := {
 	"CAR_JOBS_BRIEF": "Ten years, forty quarters, one network. Projects, storms, connections and the regulator's review every year.", "CAR_JOBS_SAVED": "Saved: year %d, quarter %d",
 	# glass (12-19 interface pass): the short forms of a board row; the engine's whole sentence stays behind a tap
 	"CAR_G_YEAR_Q": "Year %d, quarter %d", "CAR_G_SCORELINE": "%s · score %s · targets met in %d years", "CAR_G_GUIDE_T": "This quarter (%d of 4 in year one)", "CAR_G_MORE": "Show every tool now (%d more)",
-	"CAR_G_FEEDER": "Feeder %s ▸", "CAR_G_LESS": "Less ▴", "CAR_G_RISK": "%s %% may fail · health %s", "CAR_G_GAIN": "saves %s min · health %s", "CAR_G_RISK_HEAD": "Substation plant that may fail this year",
+	"CAR_G_FEEDER": "Feeder %s ▸", "CAR_G_LESS": "Less ▴", "CAR_G_RISK": "%s %% failure risk · health %s", "CAR_G_GAIN": "saves %s min a year · health %s", "CAR_G_RISK_HEAD": "Substation plant that may fail this year",
 	"CAR_G_OF": "of %s", "CAR_G_FORECAST": "forecast %s", "CAR_G_MINUTES": "Minutes off per customer this year", "CAR_G_CUTS": "Power cuts per customer", "CAR_G_CUTS_VAL": "%s of %s", "CAR_G_HEALTH": "Network health", "CAR_G_HEALTH_VAL": "%s of 10", "CAR_G_CREWS": "Crews", "CAR_G_LEVEL": "level %d",
 	"CAR_ERR_LOAD": "The saved career could not be loaded.",
 	# top strip
