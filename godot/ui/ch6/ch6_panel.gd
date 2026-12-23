@@ -71,7 +71,7 @@ func refresh() -> void:
 	for l in g.loads: sig += str(l.get("shape") != null)
 	sig += str((g.rules as Dictionary).get("derLegacyIds", []).size())
 	if sig != _sig and not editing(): _sig = sig; _rebuild()
-	_readout.text = _readout_text(g)
+	_readout.text = _readout_text(g); _readout.visible = _readout.text != ""
 	_apply_collapse()
 
 func _phone() -> bool: return CbLayout.kind == "phone"
@@ -110,6 +110,7 @@ func _readout_text(g: Dictionary) -> String:
 	if tr.has("nadirHz") and float(tr.nadirHz) < float(g.freq.fHz) - 1e-6 or tr.has("rocof0"): s += "\n" + tx("C6_NADIR") % [float(tr.get("nadirHz", g.freq.fHz)), float(tr.get("rocof0", 0.0))]
 	if float(tr.get("shedMW", 0.0)) > 0.0: s += "\n" + tx("C6_SHED") % float(tr.shedMW)
 	if _level == "L20" and tr.has("inRangePct"): s += "\n" + tx("C6_BAND") % [float(tr.inRangePct), float(tr.get("curtailPct", 0.0))]
+	if GridTheme.look2 and s.begins_with(tx("C6_F") % float(g.freq.fHz)): s = s.substr((tx("C6_F") % float(g.freq.fHz)).length()).strip_edges()   # glass: the dial at the top already reads the frequency
 	return s
 
 func _btn(text: String, act: String, args: Array, extra: Array = []) -> void:
@@ -225,7 +226,7 @@ func _l21(g: Dictionary, locked: bool) -> void:
 	for u in g.units:
 		if str(u.kind) == "synccon": _toggle(tx("C6_COND") % [str(u.id), int(round(float(u.mva)))], u.online, "spinUnit", [str(u.id)])
 	var ids: Array = (g.rules as Dictionary).get("derLegacyIds", [])
-	_toggle(tx("C6_RIDE"), ids.size() == 0, "upgradeRideThrough", [])
+	_toggle(tx("C6_G_RIDE") if GridTheme.look2 else tx("C6_RIDE"), ids.size() == 0, "upgradeRideThrough", [])
 	_note(tx("C6_RIDE_GLOSS")); _note(tx("C6_BATT_READY"))
 	_predict("rocof0", "Hz/s", tx("C6_P_ROCOF"), locked)
 	_note(tx("C6_BARS"))
@@ -258,6 +259,8 @@ func _l22(g: Dictionary, locked: bool) -> void:
 
 func _predict(id: String, unit: String, caption: String, locked: bool) -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6)
+	if GridTheme.look2 and _level != "L22" and caption.contains(" ("):   # glass: the question in one line; what the word means is with the other explanations
+		_note(caption.substr(caption.find(" (") + 2).trim_suffix(")")); caption = caption.left(caption.find(" ("))
 	var lb := GridTheme.label(caption, 13, GridTheme.chit_ink(), "sans"); lb.custom_minimum_size.x = 210; lb.autowrap_mode = TextServer.AUTOWRAP_WORD; h.add_child(lb)
 	var e := LineEdit.new(); e.placeholder_text = "? " + unit; e.custom_minimum_size = Vector2(104, 28); e.editable = not locked; e.name = "c6_p_" + id; e.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for p in _g().metrics.predictions: if p.id == id: e.text = str(snappedf(float(p.predicted), 0.0001))
