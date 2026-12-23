@@ -51,7 +51,7 @@ func _card_chip() -> Rect2:
 	return Rect2(Vector2(32.0, 420.0), Vector2(150, 30))
 
 func _exam_sheet() -> bool: return true
-func _sheet_closed_h() -> float: return 0.0 if show_card else 38.0 + (36.0 + (18.0 if _revealed() else 0.0)) * IDS.size() + 48.0
+func _sheet_closed_h() -> float: return 0.0 if show_card else 38.0 + (36.0 + (18.0 if _revealed() and not _ph3() else 0.0)) * IDS.size() + 48.0
 func _stage_rects() -> Array: return [_sheet_rect()] if _look3() and not _phone() else []
 
 func _has_rows() -> bool: return true
@@ -140,7 +140,8 @@ func _draw_sheet3() -> void:
 	var r := _sheet_rect(); _sheet_frame(r, T("C7_SHEET")); var rv := _revealed()
 	var qs := []
 	for qq in q.questions: if edits.has(str(qq.id)): qs.append(qq)
-	var rh := 36.0 + (18.0 if rv else 0.0)
+	var rh := 36.0 + (18.0 if rv and not _ph3() else 0.0); var solo := show_card and _ph3()   # a phone: the givens take the whole sheet, the questions come back when they shut
+	if solo: for k in IDS: (edits[k] as LineEdit).visible = false
 	var qy := r.end.y - 48.0 - 30.0 - rh * qs.size() if show_card else r.position.y + 8.0
 	var cl := []
 	for ln in _givens_lines(): cl.append([ln, Color(GridTheme.TEXT, 0.85)])
@@ -149,16 +150,19 @@ func _draw_sheet3() -> void:
 		for f in ["C7_F1", "C7_F2", "C7_F3", "C7_F5"]: cl.append([T(f), Color(GridTheme.TEXT, 0.85)])
 	if show_card:
 		_text(_semi(), 11, r.position + Vector2(12.0, 54.0), T("C7_GIV_CAP"), GridTheme.G_DIM)
-		_sheet_lines(r, r.position.y + 64.0, qy - 8.0, cl)
-		draw_line(Vector2(r.position.x + 12.0, qy), Vector2(r.end.x - 12.0, qy), Color(GridTheme.TEXT, 0.18), 1.0)
-		_text(_semi(), 11, Vector2(r.position.x + 12.0, qy + 22.0), T("C7_EXAM"), GridTheme.G_DIM)
+		_sheet_lines(r, r.position.y + 64.0, (qy - 8.0) if not solo else r.end.y - 50.0, cl)
+		if not solo: draw_line(Vector2(r.position.x + 12.0, qy), Vector2(r.end.x - 12.0, qy), Color(GridTheme.TEXT, 0.18), 1.0)
+		if not solo: _text(_semi(), 11, Vector2(r.position.x + 12.0, qy + 22.0), T("C7_EXAM"), GridTheme.G_DIM)
 	var y := qy + 30.0
+	if solo: qs = []
 	for qq in qs:
 		var id := str(qq.id)
 		_text(_semi(), 12, Vector2(r.position.x + 12.0, y + 21.0), T("C7_Q_" + id), GridTheme.TEXT)
 		var e: LineEdit = edits[id]; e.position = Vector2(r.end.x - 12.0 - 84.0, y + 2.0); e.size = Vector2(84, 30); e.visible = true
 		if rv and qq.get("actual") != null:
-			var ok := bool(qq.get("within", false)); _text(_mono(), 12, Vector2(r.position.x + 24.0, y + 42.0), (T("C7_ANSWER") % WorkOrder.num(float(qq.actual))) + ("  ✓" if ok else "  ✗"), _good(ok))
+			var ok := bool(qq.get("within", false))
+			if _ph3(): _text(_semi(), 12, Vector2(r.end.x - 190.0, y + 21.0), ("✓ " if ok else "✗ ") + WorkOrder.num(float(qq.actual)), _good(ok), 86.0, 2)
+			else: _text(_mono(), 12, Vector2(r.position.x + 24.0, y + 42.0), (T("C7_ANSWER") % WorkOrder.num(float(qq.actual))) + ("  ✓" if ok else "  ✗"), _good(ok))
 		y += rh
 	for c in rows: _chip(c.r, c.label, "", c.on, c.id, c.arg)   # the link at the sheet's foot
 	if not GridTheme.charts_folded: _pins3()

@@ -22,7 +22,7 @@ func _sheet3() -> bool: return _look3() and not _phone()
 func _wy() -> float: return -54.0 if _sheet3() else 0.0
 func _exam_sheet() -> bool: return true
 var _givens := false   ## 12-23: the givens are unfolded above the three questions
-func _sheet_closed_h() -> float: return 0.0 if _givens or not _sheet3() else 38.0 + (40.0 + (18.0 if _revealed() else 0.0)) * IDS.size() + 46.0
+func _sheet_closed_h() -> float: return 0.0 if _givens or not _sheet3() else 38.0 + (40.0 + (18.0 if _revealed() and not _ph3() else 0.0)) * IDS.size() + 46.0
 func _givens_rect() -> Rect2:
 	var r := _sheet_rect(); return Rect2(Vector2(r.end.x - 12.0 - 140.0, r.end.y - 38.0), Vector2(140, 30))
 func _stage_rects() -> Array: return [_sheet_rect()] if _sheet3() else []
@@ -112,6 +112,7 @@ func _answers(rr: Rect2, y0: float) -> void:
 		_text(_mono(), 12, Vector2(rr.position.x + 14.0, y + 16.0), (T("C8_YOURS") % (WorkOrder.num(float(mine)) + " " + T("C8_U_" + id))) if mine != null else T("C8_NO_GUESS"), Color(GridTheme.TEXT, 0.7))
 		if _revealed() and qq.get("actual") != null:
 			var ok := bool(qq.get("within5", false)); var err = qq.get("errPct")
+			if _ph3(): _text(_semi(), 12, Vector2(r.end.x - 270.0, y + 23.0), ("✓ " if ok else "✗ ") + WorkOrder.num(float(qq.actual)), _good(ok), 86.0, 2); y += rh; continue
 			_text(_mono(), 13, Vector2(rr.position.x + 14.0, y + 33.0), (T("C8_ANSWER") % WorkOrder.num(float(qq.actual))) + ("  ✓" if ok else "  ✗") + ((("  " + T("C8_OFF_BY") % WorkOrder.num(float(err)))) if err != null else ""), _good(ok), rr.size.x - 28.0, 2)
 		y += 18.0
 	var made := 0
@@ -140,24 +141,26 @@ func _draw_sheet3() -> void:
 		lines.append([T("C8_G_SEC") % [str(s.id), WorkOrder.num(float(s.km)), int(s.customers), WorkOrder.num(float(s.kw)), WorkOrder.num(float(s.kvar)), T("C8_DEV_" + str(s.device))], Color(GridTheme.TEXT, 0.85)])
 	lines.append([T("C8_G_FAULTS") % [WorkOrder.num(float(g.lambdaPerKm)), WorkOrder.num(float(g.repairH)), WorkOrder.num(float(g.manualH))], Color(GridTheme.TEXT, 0.85)])
 	lines.append([T("C8_G_TASK"), GridTheme.SODIUM]); lines.append([T("C8_G_THINK"), Color(GridTheme.TEXT, 0.6)])
-	var rh := 40.0 + (18.0 if rv else 0.0)
+	var rh := 40.0 + (18.0 if rv and not _ph3() else 0.0); var solo := _givens and _ph3()   # a phone: the givens take the whole sheet, the questions come back when they shut
 	var qy := r.end.y - 46.0 - 30.0 - rh * IDS.size() if _givens else r.position.y + 8.0
 	if _givens:
 		_text(_semi(), 11, r.position + Vector2(12.0, 54.0), T("C8_GIV_CAP"), GridTheme.G_DIM)
-		_sheet_lines(r, r.position.y + 64.0, qy - 8.0, lines)
-		draw_line(Vector2(r.position.x + 12.0, qy), Vector2(r.end.x - 12.0, qy), Color(GridTheme.TEXT, 0.18), 1.0)
-		_text(_semi(), 11, Vector2(r.position.x + 12.0, qy + 22.0), T("C8_SHEET_Q"), GridTheme.G_DIM)
+		_sheet_lines(r, r.position.y + 64.0, (qy - 8.0) if not solo else r.end.y - 50.0, lines)
+		if not solo: draw_line(Vector2(r.position.x + 12.0, qy), Vector2(r.end.x - 12.0, qy), Color(GridTheme.TEXT, 0.18), 1.0)
+		if not solo: _text(_semi(), 11, Vector2(r.position.x + 12.0, qy + 22.0), T("C8_SHEET_Q"), GridTheme.G_DIM)
 	_chip(_givens_rect(), T("C8_G_FOLD") + ("  ▾" if _givens else "  ▸"), "", false, "givens")
 	var y := qy + 30.0; var made := 0
 	for qq in q.questions:
 		var id := str(qq.id)
 		if not edits.has(id): continue
 		if qq.get("predicted") != null: made += 1
+		if solo: (edits[id] as LineEdit).visible = false; continue
 		_text(_mono(), 12, Vector2(r.position.x + 12.0, y + 23.0), T("C8_QS_" + id), GridTheme.TEXT)
 		var e: LineEdit = edits[id]; e.position = Vector2(r.end.x - 12.0 - 92.0 - 70.0, y + 4.0); e.size = Vector2(92, 30); e.visible = true
 		_text(_mono(), 11, Vector2(r.end.x - 12.0 - 64.0, y + 23.0), T("C8_U_" + id), Color(GridTheme.TEXT, 0.7))
 		if rv and qq.get("actual") != null:
 			var ok := bool(qq.get("within5", false)); var err = qq.get("errPct")
+			if _ph3(): _text(_semi(), 12, Vector2(r.end.x - 270.0, y + 23.0), ("✓ " if ok else "✗ ") + WorkOrder.num(float(qq.actual)), _good(ok), 86.0, 2); y += rh; continue
 			_text(_mono(), 12, Vector2(r.position.x + 24.0, y + 46.0), (T("C8_ANSWER") % WorkOrder.num(float(qq.actual))) + ("  ✓" if ok else "  ✗") + ((("  " + T("C8_OFF_BY") % WorkOrder.num(float(err)))) if err != null else ""), _good(ok))
 		y += rh
 	_text(_mono(), 11, Vector2(r.position.x + 12.0, r.end.y - 18.0), T("C8_MADE") % made, GridTheme.GOOD if made == 3 else GridTheme.G_DIM)
