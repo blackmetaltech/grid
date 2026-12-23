@@ -332,7 +332,7 @@ func _pin_at(wp: Vector2, lines: Array, cols: Array, lift: float, wv = null) -> 
 	if wv == null: wv = app.get("grid_world")
 	var sp := _to_local(wp, wv)
 	if not Rect2(Vector2.ZERO, Vector2(_right(), size.y)).grow(-4.0).has_point(sp): return
-	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).grow(-60.0).has_point(sp): return   # 12-24: what the chip names is behind an open card: no line across the card
+	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).grow(0.0 if _ph3() else -60.0).has_point(sp): return   # 12-24: what the chip names is behind an open card: no line across the card
 	var semi := _semi(); var fz := GridText.floor_size(self, GridTheme.fs(13)) if _look3() else GridTheme.fs(13)   # 11-28b: measured at the size drawn (the 16 px floor), or the text ran out of its chip
 	var cw := 0.0
 	for ln in lines: cw = maxf(cw, semi.get_string_size(str(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x)
@@ -600,10 +600,12 @@ func _layout_rows() -> void:
 	_vx = 0.0
 	for s in _set: _vx = maxf(_vx, _tw3(GridTheme.font("sans"), str(s.n)) + (18.0 if s.has("col") else 0.0))
 	_vx = clampf(_vx + 24.0, 120.0, 260.0)
+	var uw := 0.0
+	for s in _set: if s.has("e"): uw = maxf(uw, _tw3(GridTheme.font("sans"), str(s.get("u", ""))))   # the boxes of a panel stand in one column
 	for i in _set.size():
 		var s: Dictionary = _set[i]; var r := Rect2(Vector2(ip.position.x + (colw + 20.0) * (i / per), ip.position.y + rh * (i % per)), Vector2(colw, rh)); _rwr.append({"r": r, "i": i})
 		if s.has("e"):
-			var ew := 72.0 if ph else 84.0; var n: int = (s.e as Array).size(); var ux := (_tw3(GridTheme.font("sans"), str(s.get("u", ""))) if not ph else 54.0) + 10.0
+			var ew := 72.0 if ph else 84.0; var n: int = (s.e as Array).size(); var ux := uw + 10.0
 			for k in n:
 				var e: LineEdit = eds[s.e[k]]; e.visible = true; e.scale = Vector2.ONE; e.add_theme_font_size_override("font_size", _sfz())
 				var eh := 40.0 if ph else 30.0; var ex := (r.end.x - ux - (ew + 8.0) * (n - k)) if ph else (r.position.x + _vx + (ew + 8.0) * k)
