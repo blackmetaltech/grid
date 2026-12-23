@@ -323,6 +323,7 @@ func _pin_at(wp: Vector2, lines: Array, cols: Array, lift: float, wv = null) -> 
 
 # ---- drawing helpers --------------------------------------------------------------------------------------------------------------
 func _text(font: Font, fsz: int, at: Vector2, s: String, col: Color, w := -1.0, align := 0) -> void:
+	if font == _semi() and fsz <= 12: s = _calm(s)
 	var l3 := _look3()   # the fixes below are for the 3D place; the classic stage keeps its drawing
 	var f := GridText.floor_size(self, GridTheme.fs(fsz)) if l3 else GridTheme.fs(fsz); var tw := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x   # measured at the size that is drawn (the 16 px floor)
 	if l3 and w > 0.0 and tw > w and "$" in s: s = _short_money(s); tw = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x   # "$900,000" in a narrow chip ran into its neighbour: "$0.9M"
@@ -347,7 +348,17 @@ static func _short_money(s: String) -> String:
 func _money(x: float) -> String: return CbRegion.money(x, false, 0)
 func _f(x: float, d: int) -> String: return String.num(x, d)
 func _good(ok: bool) -> Color: return GridTheme.GOOD if ok else GridTheme.BAD
-func _mono() -> Font: return GridTheme.font("mono")
+func _mono() -> Font: return GridTheme.font("sans" if _look3() else "mono")   # 12-24: one calm face in the glass panels; the classic stage keeps its typewriter
+const KEEP_CAPS := ["AC", "AVR", "BESS", "CAIDI", "CB", "CT", "DC", "DOL", "EFC", "EI", "ENS", "FFR", "FFR,", "HV", "HVDC", "IDMT", "KA", "KV", "LV", "MV", "MVA", "MW", "OCGT", "PV", "Q", "P", "RAS", "SAIDI", "SAIFI", "SI", "SLG", "SVC", "TCC", "THD", "TMS", "UFLS", "V", "VI", "VT", "WLC", "X"]
+## Glass: a caption written in capitals reads as a sentence ("CANS PER PHASE" -> "Cans per phase"); abbreviations and units keep their letters.
+func _calm(s: String) -> String:
+	if not _look3() or s.length() < 4 or s != s.to_upper() and s.get_slice(" ", 0) != s.get_slice(" ", 0).to_upper(): return s
+	var out := []
+	for w in s.split(" "):
+		var bare: String = w.trim_suffix(":").trim_suffix(",").trim_prefix("(").trim_suffix(")")
+		out.append(w.to_lower() if bare.length() > 1 and bare == bare.to_upper() and bare != bare.to_lower() and not bare in KEEP_CAPS and not bare.to_int() > 0 and not bare.contains("-") else w)
+	var j := " ".join(out)
+	return j.left(1).to_upper() + j.substr(1)
 func _semi() -> Font: return GridTheme.font("semi")
 
 func _cell_sb(fill: Color, lit: bool) -> StyleBoxFlat:

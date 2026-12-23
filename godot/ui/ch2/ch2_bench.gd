@@ -75,7 +75,7 @@ func refresh() -> void:
 	q = r; kind = str(r.kind); visible = true
 	var li = app.b.q("levelInfo")
 	var id: String = str(li.id) if li is Dictionary and li.get("active", false) else ""
-	if id != _level: _level = id; predict_msg = ""; predict_edit.text = ""; pad_row = 0; pad_col = -1; pad_held = true; _focus_look()   # a new job: the ring starts on the first row
+	if id != _level: _level = id; _rest = false; predict_msg = ""; predict_edit.text = ""; pad_row = 0; pad_col = -1; pad_held = true; _focus_look()   # a new job: the ring starts on the first row
 	predict_edit.editable = not _locked() and not predicted_this(); predict_btn.disabled = _locked()   # 1.19: one prediction per design
 	predict_btn.modulate = Color(1, 1, 1, 0.45) if predicted_this() else Color.WHITE   # dimmed, not disabled: a disabled button is no focus target and the core pad moved its focus to why?
 	layout(); queue_redraw()

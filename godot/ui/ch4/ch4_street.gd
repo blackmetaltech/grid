@@ -269,7 +269,7 @@ func _draw_panel_body() -> void:
 	var inner := Rect2(panel.position + Vector2(12.0, 8.0), panel.size - Vector2(24.0, 16.0))
 	var semi := _semi(); var mono := _mono(); var lock := _locked()
 	_text(semi, 11, inner.position + Vector2(0, 15.0), T("C4_NEUTRAL_CAP"), Color(GridTheme.TEXT, 0.7))
-	_text(semi, 12, inner.position + Vector2(0, 86.0), T("C4_TAP_HOUSE"), Color(GridTheme.SODIUM, 0.9))
+	_text(semi, 12, inner.position + Vector2(0, 86.0), T("C4_TAP_HOUSE"), GridTheme.G_DIM if _look3() else Color(GridTheme.SODIUM, 0.9))
 	var tw := inner.size.x - 450.0   # the notes right of the three chips wrap inside the panel
 	_wrap(mono, 12, inner.position + Vector2(450.0, 34.0), T("C4_MOVED") % [int(q.moved), str(kit.get("l10", {}).get("moveHouse", ""))], Color(GridTheme.TEXT, 0.8), tw)
 	_wrap(mono, 12, inner.position + Vector2(450.0, 72.0), T("C4_SPREAD") % [_f(float(q.kvaPh.a), 1), _f(float(q.kvaPh.b), 1), _f(float(q.kvaPh.c), 1)], Color(GridTheme.TEXT, 0.8), tw)
