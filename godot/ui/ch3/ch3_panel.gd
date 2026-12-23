@@ -60,6 +60,7 @@ func refresh() -> void:
 	if app == null or not app.started or app.b == null: return
 	var li = app.b.q("levelInfo")
 	var m := mode_of(str(li.id)) if li is Dictionary and li.get("active", false) else ""
+	if m != mode: _rest = false   # each job opens with the numbers folded
 	mode = m; d = {}
 	match m:
 		"pf":
@@ -77,7 +78,7 @@ func refresh() -> void:
 func layout() -> void:
 	if app == null: return
 	_h = {"pf": 316.0, "harm": 436.0, "series": 232.0}.get(mode, 0.0)
-	if _glass(): _h = {"pf": 346.0 + (66.0 if _rest else 0.0), "harm": 252.0 + (190.0 if _rest else 0.0), "series": 236.0 + (112.0 if _rest else 0.0)}.get(mode, 0.0)
+	if _glass(): _h = {"pf": 346.0 + (66.0 if _rest else 0.0), "harm": 264.0 + (222.0 if _rest else 0.0), "series": 236.0 + (112.0 if _rest else 0.0)}.get(mode, 0.0)
 	if CbLayout.kind == "phone":   # wholly inside the viewport: right edge 8 px in, below the HUD, above the spent/budget tag; the drawing scales to fit
 		var avail := app.vs_h() - 185.0 - 70.0
 		var sc := clampf(avail / maxf(_h, 1.0), 0.4, 1.0)
@@ -89,7 +90,7 @@ func layout() -> void:
 	if mode == "pf": phasor.position = Vector2((W - 220.0) * 0.5, 100.0 if _glass() else 30.0); phasor.size = Vector2(220, 200)
 
 func _txt(s: String, at: Vector2, px: int, col: Color, font := "mono", w := -1.0) -> void:
-	GridText.ds(self, GridTheme.font(font), at, s, HORIZONTAL_ALIGNMENT_LEFT, w, GridTheme.fs(px), col)
+	GridText.ds(self, GridTheme.font("sans" if font == "mono" and _glass() else font), at, s, HORIZONTAL_ALIGNMENT_LEFT, w, GridTheme.fs(px), col)
 
 func _ink(a := 1.0) -> Color: return Color(GridTheme.G_TEXT if GridTheme.look2 else GridTheme.PAPER_INK, a)   # LOOK2 (1.16): light ink on glass
 
@@ -124,8 +125,8 @@ func _draw_glass() -> void:
 			else:
 				var thd := float(d.get("thdPct", 0.0)); var lim := float(d.get("thdMaxPct", 5.0))
 				_figure(tx("C3_K_HARM"), "%.1f %%" % thd, tx("C3_K_HARM_OF") % ("%.0f" % lim), thd <= lim)
-				draw_set_transform(Vector2(0, 38)); _harm_bars(); draw_set_transform(Vector2.ZERO)
-				if _rest: draw_set_transform(Vector2(0, 56)); _harm_z(); draw_set_transform(Vector2(0, 36)); _harm_bank(); draw_set_transform(Vector2.ZERO)
+				draw_set_transform(Vector2(0, 50)); _harm_bars(); draw_set_transform(Vector2.ZERO)
+				if _rest: draw_set_transform(Vector2(0, 70)); _harm_z(); draw_set_transform(Vector2(0, 68)); _harm_bank(); draw_set_transform(Vector2.ZERO)
 		"series":
 			if not bool(d.get("active", false)): return
 			var vf = d.get("vMinPu"); var lm = d.get("farMinPu")
@@ -165,7 +166,7 @@ func _harm_bars() -> void:
 		_txt("%d" % int(tick), Vector2(14, ty + 4.0), 10, _ink(0.6)); draw_line(Vector2(28, ty), Vector2(32, ty), _ink(0.5), 1.0)
 	var ly := base - (base - top) * thd_max / vmax
 	for dx in range(32, int(W) - 14, 10): draw_line(Vector2(dx, ly), Vector2(minf(dx + 5, W - 14), ly), GridTheme.BAD, 1.5)
-	GridText.ds(self, GridTheme.font("mono"), Vector2(14, 66), "╌ " + tx("C3_P_LIMIT") % ("%.0f" % thd_max), HORIZONTAL_ALIGNMENT_RIGHT, W - 28.0, GridTheme.fs(11), GridTheme.BAD)   # the key of the dashed line, inside the padding
+	if not _glass(): GridText.ds(self, GridTheme.font("mono"), Vector2(14, 66), "╌ " + tx("C3_P_LIMIT") % ("%.0f" % thd_max), HORIZONTAL_ALIGNMENT_RIGHT, W - 28.0, GridTheme.fs(11), GridTheme.BAD)   # the key of the dashed line, inside the padding
 	var bw := (W - 46.0) / maxf(bars.size(), 1)
 	for i in bars.size():
 		var v := float(bars[i].vPct); var h := (base - top) * clampf(v / vmax, 0.0, 1.0)

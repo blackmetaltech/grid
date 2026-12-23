@@ -165,7 +165,7 @@ func _qa_open(what: String) -> void:
 			if "_sig" in c: c.set("_sig", "")
 			for m in ["layout", "refresh"]: if c.has_method(m) and ("_rest" in c or "_givens" in c or "show_card" in c): c.call(m); break
 			c.queue_redraw()
-		elif c is Button and not (c as Button).disabled and (what == "folds" and str(c.name).begins_with("Fold") or what.begins_with("press=") and str(c.name) == what.substr(6)): (c as Button).pressed.emit()
+		elif c is Button and not (c as Button).disabled and (what == "folds" and str(c.name) == "Fold" or what.begins_with("press=") and str(c.name) == what.substr(6)): (c as Button).pressed.emit()
 
 ## CB_SEQ for audit captures (debug builds): steps "secs:what" separated by ';', each run that many seconds after start.
 ## what = @name (save the window to $CB_SHOT_DIR/name.png), quit, or a CB_CAM spec (act=..., ff=n, paper=report, camera words).
