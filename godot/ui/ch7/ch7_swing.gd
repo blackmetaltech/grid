@@ -36,8 +36,8 @@ func _draw_panel_body() -> void:
 	_text(_semi(), 10, inner.position + Vector2(0, 12), T("C7_RELAY_CAP2"), Color(GridTheme.TEXT, 0.65))
 	_text(_semi(), 10, inner.position + Vector2(0, 76 if not _phone() else 64), T("C7_BREAKER_CAP"), Color(GridTheme.TEXT, 0.65)); _text(_semi(), 10, inner.position + Vector2(190, 76 if not _phone() else 64), T("C7_RECLOSE_CAP"), Color(GridTheme.TEXT, 0.65))
 	_text(_semi(), 10, inner.position + Vector2(440, 76 if not _phone() else 64), T("C7_PREDICT_DCR"), GridTheme.SODIUM)
-	_text(_mono(), 11, inner.position + Vector2(0, 138 if not _phone() else 128), T("C7_VS") % [int(q.clearMs), int(q.tCrMs)], _good(int(q.clearMs) <= int(q.tCrMs)))
-	_text(_mono(), 10, inner.position + Vector2(0, 152 if not _phone() else 146), T("C7_CLEAR_SUM") % [int(q.relayMs), int(q.breakerMs), int(q.design.cycles)], Color(GridTheme.TEXT, 0.7))
+	if not _key_live(): _text(_mono(), 11, inner.position + Vector2(0, 140 if _look3() else 138 if not _phone() else 128), T("C7_VS") % [int(q.clearMs), int(q.tCrMs)], _good(int(q.clearMs) <= int(q.tCrMs)))
+	if not _look3(): _text(_mono(), 10, inner.position + Vector2(0, 152 if not _phone() else 146), T("C7_CLEAR_SUM") % [int(q.relayMs), int(q.breakerMs), int(q.design.cycles)], Color(GridTheme.TEXT, 0.7))
 	if _revealed():
 		var ok := bool(q.stable)
 		_text(_mono(), 12, inner.position + Vector2(300, 152), (T("C7_TCR") % int(q.tCrMs)) + "   " + (T("C7_MARGIN_MS") % int(q.marginMs)), _good(ok))
