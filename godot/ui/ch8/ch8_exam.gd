@@ -15,7 +15,7 @@ func _after_refresh() -> void:
 	for k in IDS: _sync_predict(k, k)
 
 ## 1.9: the "why" rows are one line each and as wide as the panel allows (450 px with two wrapped lines ran out of their boxes at the 16 px floor)
-func _why_w(ip: Rect2) -> float: return clampf(ip.size.x - 260.0, 450.0, 820.0)
+func _why_w(ip: Rect2) -> float: return clampf(ip.size.x - (0.0 if _look3() and not _revealed() else 260.0), 450.0, 820.0)   # 12-24: until the verdict needs the room at the right, the answers use it (the first one was cut)
 
 ## In 3D the three boxes sit on the exam sheet (1128c, like WO-18's) and the panel keeps only the "why" card, one row higher.
 func _sheet3() -> bool: return _look3() and not _phone()
