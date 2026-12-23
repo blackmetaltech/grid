@@ -2,7 +2,7 @@ class_name Ch6Strings
 extends RefCounted
 ## Chapter 6 UI strings (registered by GridUi.load_strings beside GridStrings.S). Keys must be unique across chapters: prefix them C6_.
 const S := {
-	"C6_G_RIDE": "Rooftop ride-through", "C6_G_TASK": "The task and the formulas", "C6_G_ON": "on", "C6_G_OFF": "off",
+	"C6_G_RIDE": "Rooftop ride-through", "C6_G_TASK": "The task and the formulas", "C6_G_ON": "✓ on", "C6_G_OFF": "off",
 	"C6_TITLE_L19": "Control room", "C6_TITLE_L20": "Control room", "C6_TITLE_L21": "Control room", "C6_TITLE_L22": "Exam sheet",
 	"C6_F": "f  %.3f Hz", "C6_NADIR": "lowest %.2f Hz · RoCoF %.2f Hz/s", "C6_SHED": "shed %.0f MW", "C6_BAND": "in range %.1f %% · curtailed %.1f %%",
 	"C6_SPIN": "Keep the spare coal unit spinning", "C6_FFR": "Battery %s (%d MW): frequency response", "C6_CLOCK": "Store %s (%d MW): charge 10-14, discharge 15-21", "C6_PEAKER_ORDER": "Gas unit %s (%d MW): order it on from 14:00", "C6_PEAKER_ON": "Gas unit %s (%d MW) ordered on from 14:00", "C6_CLOCKED": "Store %s (%d MW) on its clock: charges 10-14, gives back 15-21",
