@@ -179,7 +179,7 @@ func layout() -> void:
 		hits.append({"rect": Rect2(Vector2(_p0.x + w - 40.0, _p0.y), Vector2(40.0, 26.0)), "kind": "fold", "id": "fold", "arg": "", "screen": true})
 		return
 	_sc = 1.0
-	var r3 := _rows3(); if r3: _rows_open_init(); _set = _settings()
+	var r3 := _rows3(); if r3: _set = _settings(); _rows_open_init()
 	var ph := _rows_h(w) if r3 else PANEL_H
 	panel = Rect2(Vector2(slot.position.x, slot.end.y - ph), Vector2(w, ph))
 	if panel.end.x > size.x - M: panel.position.x = size.x - M - panel.size.x
@@ -332,7 +332,7 @@ func _pin_at(wp: Vector2, lines: Array, cols: Array, lift: float, wv = null) -> 
 	if wv == null: wv = app.get("grid_world")
 	var sp := _to_local(wp, wv)
 	if not Rect2(Vector2.ZERO, Vector2(_right(), size.y)).grow(-4.0).has_point(sp): return
-	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).has_point(sp): return   # 12-24: what the chip names is behind an open card: no line across the card
+	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).grow(-36.0).has_point(sp): return   # 12-24: what the chip names is behind an open card: no line across the card
 	var semi := _semi(); var fz := GridText.floor_size(self, GridTheme.fs(13)) if _look3() else GridTheme.fs(13)   # 11-28b: measured at the size drawn (the 16 px floor), or the text ran out of its chip
 	var cw := 0.0
 	for ln in lines: cw = maxf(cw, semi.get_string_size(str(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x)
@@ -558,7 +558,9 @@ func _checks() -> Array: return []
 
 func _rows_open_init() -> void:
 	var k := "%s %s" % [scenario, CbLayout.kind]
-	if k != _open_key: _open_key = k; _open = -1 if _ph3() else 0
+	if k == _open_key: return
+	_open_key = k; _open = -1
+	if not _ph3(): for i in range(_set.size() - 1, -1, -1): if _set[i].has("o"): _open = i   # a desk opens on the first setting with choices, so what a line does is seen
 
 func _rcols() -> int: return 2 if _ph3() and _set.size() >= 4 else 1
 func _picking() -> bool: return _ph3() and _open >= 0 and _open < _set.size() and (_set[_open].has("o") or _set[_open].has("s"))

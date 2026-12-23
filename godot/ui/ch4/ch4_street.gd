@@ -71,6 +71,7 @@ func _draw_stage() -> void:
 
 ## Put each house's tap on the house as the 3D camera sees it (the hits keep their order and count; only the rects follow the view).
 func _sync_house_hits() -> void:
+	if app.get("grid_world") == null or not (app.grid_world.look3d is Stage3D): return
 	var l3 = app.get("grid_world").look3d
 	for h in hits:
 		if str(h.id) != "house": continue
