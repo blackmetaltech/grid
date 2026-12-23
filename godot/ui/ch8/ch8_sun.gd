@@ -50,7 +50,8 @@ func _draw_stage() -> void:
 	var r3 := Rect2(Vector2(r2.end.x + 12.0, r2.position.y), Vector2(maxf(w - 30.0 - r2.end.x - 12.0, 220.0), r2.size.y))
 	_read_card(r3)
 
-func _read_card(r3: Rect2) -> void:
+func _read_card(r3: Rect2) -> void: _lines(r3, T("C8_L35_TITLE"), _read_lines())
+func _read_lines() -> Array:
 	var noon: Dictionary = q.noon; var eve: Dictionary = q.evening
 	var lines := []; var band: Dictionary = q.band
 	lines.append([T("C8_L35_NOON") % [WorkOrder.num(float(noon.maxV)), str(noon.maxNode), WorkOrder.num(float(band.hiV)), WorkOrder.num(float(q.marginHiV))], _good(float(q.marginHiV) >= 0.0)])
@@ -62,14 +63,15 @@ func _read_card(r3: Rect2) -> void:
 	for k in noon.qKvar: qs += absf(float(noon.qKvar[k]))
 	if bool(q.design.voltVar): lines.append([T("C8_L35_VV") % WorkOrder.num(snappedf(qs, 1.0)), GridTheme.REACTIVE])
 	lines.append([T("C8_L35_GLOSS1"), Color(GridTheme.TEXT, 0.6)]); lines.append([T("C8_L35_GLOSS2"), Color(GridTheme.TEXT, 0.6)])
-	_lines(r3, T("C8_L35_TITLE"), lines)
+	return lines
 
 ## The 3D feeder at noon: the two profiles and the readings stay as glass cards; each village carries its noon voltage and its panels.
+func _has_key() -> bool: return true
 func _draw_stage3() -> void:
-	var bh := _cards3_h(); var cs := _cards3(640.0, 520.0, bh)
+	var bh := _cards3_h(); var cs: Array = [_chart3(640.0, bh)]
 	var tree: Array = q.tree; var noon: Dictionary = q.noon; var eve: Dictionary = q.evening
 	_profile(cs[0], tree, _cum_km(tree), [{"name": T("C8_NOON_NAME"), "vals": noon.vV, "col": GridTheme.WARN}, {"name": T("C8_EVE_NAME"), "vals": eve.vV, "col": GridTheme.LIVE}])
-	_read_card(cs[1])
+	_key(T("K_L35"), "%s V" % WorkOrder.num(float(noon.maxV)), T("K_L35_OF") % [str(noon.maxNode), WorkOrder.num(float(q.band.hiV))], float(q.marginHiV) >= 0.0, _read_lines())
 	var lo := float(q.band.loV); var hi := float(q.band.hiV)
 	var l3 = app.get("grid_world").look3d
 	var rep: Dictionary = l3.report() if l3 != null else {}

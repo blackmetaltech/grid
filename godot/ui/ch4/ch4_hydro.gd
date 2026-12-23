@@ -55,29 +55,26 @@ func _l12_rects() -> Dictionary:
 	var cx := w * 0.5   # the clock and its time stand in the middle of the top edge: the charts keep clear of it (the P-delta chart left of it, the swing trace right of it)
 	var out := {}
 	out["pdelta"] = Rect2(Vector2(x, top), Vector2(minf(380.0 * f, cx - 100.0 - x), bh))
-	var sx := cx + 100.0
-	out["swing"] = Rect2(Vector2(sx, top), Vector2(minf(340.0 * f, w - sx - M), bh))
-	var mx: float = (out.swing as Rect2).end.x + 14.0
-	out["more"] = Rect2(Vector2(mx, top), Vector2(maxf(minf(230.0, w - mx - M), 150.0), 40.0))
-	if _more:   # the rotor wheel and the numbers: a second row, under the first
-		out["rotor"] = Rect2(Vector2(x, top + bh + 10.0), Vector2(220.0 * f, bh)); out["numbers"] = Rect2(Vector2(x + 234.0 * f, top + bh + 10.0), Vector2(200.0 * f, bh))
+	out["more"] = _key_link()
+	out["swing"] = Rect2(Vector2(_key_rect().position.x, _key_rect().end.y + (232.0 if _more else 10.0)), Vector2(KEY_W, bh))   # under the figure (and its numbers): the same edge, right of the clock
+	if _more:
+		out["rotor"] = Rect2(Vector2(x, top + bh + 10.0), Vector2(220.0 * f, bh))
+		out["numbers"] = Rect2(_key_rect().position + Vector2(0.0, KEY_H), Vector2(KEY_W, 222.0))   # the lines under the figure (_key draws them)
 	return out
 
-func _layout_extra() -> void:
-	if _look3(): hits.append({"rect": _l12_rects().more, "kind": "tog", "id": "more", "arg": "", "screen": true})
-func _tog(id: String) -> void: if id == "more": _more = not _more
-func _stage_rects() -> Array: return [_l12_rects().more] if _look3() else []
+func _has_key() -> bool: return true
+func _tog(id: String) -> void:
+	if id == "more" or id == "rest": _more = not _more; _rest = _more
 
 func _draw_stage3() -> void:
-	var top := TOP; var bh := 200.0
-	var rc := _l12_rects()
-	if rc.has("rotor"): _draw_rotor(rc.rotor)
-	_draw_pdelta(rc.pdelta); _draw_swing(rc.swing)
-	if rc.has("numbers"): _draw_numbers(rc.numbers)
-	var mr: Rect2 = rc.more; var hv := hover == "more/"
-	draw_style_box(GridTheme.glass_cell_sb(Color(GridTheme.SODIUM, 0.22) if _more else Color(GridTheme.GLASS, 0.78), _more or hv), mr)
-	_text(_semi(), 13, Vector2(mr.position.x, mr.position.y + mr.size.y * 0.5 + 5.0), T("C4_L12_LESS") if _more else T("C4_L12_MORE"), GridTheme.SODIUM if _more else GridTheme.G_TEXT, mr.size.x, 1)
-	_top_y = top + bh + 10.0 + (bh + 10.0 if _more else 0.0)
+	var rc := _l12_rects(); var sw: Dictionary = q.swing; var bh := 200.0
+	_draw_pdelta(rc.pdelta); _pins.append(rc.pdelta)
+	if rc.has("rotor"): _draw_rotor(rc.rotor); _pins.append(rc.rotor)
+	var ln: Array = []
+	for l in _number_lines(): ln.append([str(l[0]), GridTheme.G_TEXT if (l[1] as Color) == Color.WHITE else l[1]])
+	_key(T("K_L12"), ("%s°" % _f(float(sw.peak), 0)) if not bool(sw.noEquilibrium) else "—", (T("K_L12_OF") % _f(float(sw.deltaU), 0)) if float(sw.deltaU) > 0.0 else T("K_L12_NONE"), bool(sw.stable), ln)
+	if _more and (rc.swing as Rect2).end.y <= panel.position.y - 8.0: _draw_swing(rc.swing); _pins.append(rc.swing)
+	_top_y = TOP + bh + 10.0
 	var n := int(q.circuits); var sg := GridTheme.G_TEXT
 	_pin("plant", [T("C4_KESTREL")], [sg], 20.0)
 	_pin("line", [T("C4_LINE") % [n, _f(float(q.pm) * 100.0, 0)]], [sg], 20.0)
@@ -183,10 +180,12 @@ func _draw_swing(r: Rect2) -> void:
 func _draw_numbers(r: Rect2) -> void:
 	draw_style_box(_box_sb(0.82), r)
 	var m := _mono(); var y := r.position.y + 24.0
-	var lines := [["E′ = %s pu" % _f(float(q.E), 3), Color.WHITE], ["X before %s pu" % _f(float(q.xPre), 3), Color(GridTheme.LIVE)], ["X after %s pu" % _f(float(q.xPost), 3), Color("#FF9A3E")],
+	for l in _number_lines(): _text(m, 12, Vector2(r.position.x + 12.0, y), str(l[0]), l[1]); y += 22.0
+
+func _number_lines() -> Array:
+	return [["E′ = %s pu" % _f(float(q.E), 3), Color.WHITE], ["X before %s pu" % _f(float(q.xPre), 3), Color(GridTheme.LIVE)], ["X after %s pu" % _f(float(q.xPost), 3), Color("#FF9A3E")],
 		["P_max %s → %s" % [_f(float(q.pmaxPre), 2), _f(float(q.pmaxPost), 2)], Color.WHITE], ["P_m = %s pu" % _f(float(q.pm), 2), Color.WHITE], ["P_max/P_m after: %s" % _f(float(q.margin), 2), _good(float(q.margin) >= 1.0)],
 		["circuit rating %d MVA" % int(q.circuitMva), Color(GridTheme.TEXT, 0.7)], ["trip at %s" % str(q.eventClock), Color(GridTheme.SODIUM)]]
-	for l in lines: _text(m, 12, Vector2(r.position.x + 12.0, y), str(l[0]), l[1]); y += 22.0
 
 func _draw_panel_body() -> void:
 	var inner := Rect2(panel.position + Vector2(12.0, 8.0), panel.size - Vector2(24.0, 16.0)); var lock := _locked(); var b: Dictionary = q.build

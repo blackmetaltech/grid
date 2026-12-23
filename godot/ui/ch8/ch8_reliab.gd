@@ -138,11 +138,16 @@ func _indices_card(r3: Rect2) -> void:
 		if not _phone(): GridText.dm(self, _mono(), o + Vector2(0, 78), str(c[4]), HORIZONTAL_ALIGNMENT_LEFT, iw - 14.0, GridTheme.fs(10), 4, Color(GridTheme.TEXT, 0.5))
 
 ## The 3D feeder: the heat strip and the four indices stay as glass cards over the sky; each section's village carries what it costs a year, the devices and the tie their own chip.
+func _has_key() -> bool: return true
 func _draw_stage3() -> void:
 	var w := _right(); var cw := minf(w * 0.46, 880.0)
 	var r2 := Rect2(Vector2(M, TOP), Vector2(cw, 112.0)); _heat_strip(r2)
-	var r3 := Rect2(Vector2(M, r2.end.y + 8.0), Vector2(cw, clampf(_stage_bottom() - r2.end.y - 20.0, 120.0, 178.0))); _indices_card(r3)
-	_pins.append(r2); _pins.append(r3)
+	_pins.append(r2)
+	var ix: Dictionary = q.indices; var tg: Dictionary = q.targets
+	_key(T("K_L32"), T("C8_MIN_YR") % WorkOrder.num(float(ix.saidi)), T("K_L32_OF") % WorkOrder.num(float(tg.saidiMax)), float(ix.saidi) <= float(tg.saidiMax), [
+		["%s %s, %s" % [T("C8_SAIFI"), WorkOrder.num(float(ix.saifi)), T("C8_TARGET_MAX") % WorkOrder.num(float(tg.saifiMax))], _good(float(ix.saifi) <= float(tg.saifiMax))], [T("C8_G_SAIFI"), GridTheme.G_DIM],
+		["%s %s min" % [T("C8_CAIDI"), WorkOrder.num(float(ix.caidi))], GridTheme.G_TEXT], [T("C8_G_CAIDI"), GridTheme.G_DIM],
+		["%s %s, %s" % [T("C8_ENS"), WorkOrder.num(float(ix.ensMWh)), T("C8_STAR_MAX") % WorkOrder.num(float(tg.ensStar))], _good(float(ix.ensMWh) <= float(tg.ensStar))], [T("C8_G_ENS"), GridTheme.G_DIM]])
 	var d: Dictionary = q.design; var hmax := 1.0
 	for s in q.sections: hmax = maxf(hmax, float(s.saidiMin))
 	_pin("sub", [T("C8_SUB_PIN")], [GridTheme.G_TEXT], 22.0)

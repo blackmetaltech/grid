@@ -259,6 +259,10 @@ func _cum_km(tree: Array) -> Array:
 ## The height the glass cards take at the top of the 3D view: they stay clear of the panel, and a chip hung on the place never rises into them.
 func _cards3_h(maxh := 340.0) -> float: return clampf(_stage_bottom() - TOP - 12.0, 200.0, maxh)
 
+## Glass (12-24): the job's one chart at the left of the view.
+func _chart3(w: float, h: float) -> Rect2:
+	var r := Rect2(Vector2(M, TOP), Vector2(minf(w, _right() * 0.44), h)); _pins.append(r); return r
+
 ## A card on the left and one on the right of the top of the view, as wide as the screen allows; returns [left, right].
 func _cards3(lw: float, rw: float, h: float) -> Array:
 	var w := _right()

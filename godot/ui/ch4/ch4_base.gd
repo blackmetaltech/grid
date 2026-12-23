@@ -44,6 +44,7 @@ func _has_point(p: Vector2) -> bool:
 	if not _look3(): return Rect2(Vector2.ZERO, size).has_point(p)
 	if panel.grow(4.0).has_point(p) or _tag_rect().has_point(p) or _fold_rect().has_point(p): return true
 	if GridTheme.charts_folded and not _exam_sheet(): return false
+	if _key_live() and _key_link().has_point(p): return true
 	for r in _stage_rects(): if (r as Rect2).has_point(p): return true
 	return false
 
@@ -54,6 +55,40 @@ func _exam_sheet() -> bool: return false
 func _stage_rects() -> Array: return []
 
 func _fold_rect() -> Rect2: return Rect2()
+
+# ---- glass charts (12-24): one figure, one chart ----------------------------------------------------------------------------------
+## With the charts open a job shows its deciding chart at the left and, at the right, one card with the one figure that decides it. Everything else a job
+## can tell (tables, formulas, second charts) is behind the card's link.
+const KEY_W := 348.0
+const KEY_H := 138.0
+var _rest := false      ## the card's link is open
+func _has_key() -> bool: return false
+func _key_rect() -> Rect2: return Rect2(Vector2(_right() - KEY_W - M, TOP), Vector2(KEY_W, KEY_H))
+func _key_link() -> Rect2:
+	var r := _key_rect(); return Rect2(Vector2(r.position.x + 6.0, r.end.y - 38.0), Vector2(KEY_W - 12.0, 32.0))
+func _key_live() -> bool: return _has_key() and _look3() and not _phone() and not GridTheme.charts_folded
+
+## Draws the card: a dim label, the figure (green or red once it is judged; `ok` null = plain), what it is held against, the link, and the lines behind it
+## ([text, colour] pairs). Returns the card's rect, so a stage can stand its second chart under it.
+func _key(label: String, value: String, of: String, ok = null, lines := []) -> Rect2:
+	var r := _key_rect(); var f := GridTheme.font("sans"); var fz := GridTheme.fs(16); var wd := r.size.x - 28.0
+	var room := panel.position.y - 12.0 - r.end.y; var shown: Array = []; var th := 0.0
+	if _rest:
+		for ln in lines:
+			var h: float = f.get_multiline_string_size(str(ln[0]), HORIZONTAL_ALIGNMENT_LEFT, wd, fz).y
+			if th + h + 7.0 > room - 8.0: break
+			shown.append([str(ln[0]), ln[1], th]); th += h + 7.0
+	var card := Rect2(r.position, Vector2(r.size.x, r.size.y + (th + 6.0 if th > 0.0 else 0.0)))
+	draw_style_box(_box_sb(0.82), card); _pins.append(card)
+	GridText.ds(self, f, r.position + Vector2(14.0, 24.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+	var big := GridTheme.fs(32); var fb := GridTheme.font("semi")
+	while big > fz and fb.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > wd: big -= 1
+	GridText.ds(self, fb, r.position + Vector2(14.0, 60.0), value, HORIZONTAL_ALIGNMENT_LEFT, -1, big, GridTheme.G_TEXT if ok == null else _good(bool(ok)))
+	GridText.ds(self, f, r.position + Vector2(14.0, 86.0), of, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+	var lk := _key_link(); var hv := hover == "rest/"
+	GridText.ds(self, f, Vector2(r.position.x + 14.0, lk.position.y + 22.0), T("K_LESS") if _rest else T("K_MORE"), HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.SODIUM if hv else GridTheme.G_TEXT)
+	for s in shown: GridText.dm(self, f, Vector2(r.position.x + 14.0, r.end.y + float(s[2]) + fz), s[0], HORIZONTAL_ALIGNMENT_LEFT, wd, fz, -1, s[1])
+	return card
 func _tag_rect() -> Rect2:
 	return Rect2(Vector2(panel.end.x - 260.0, panel.position.y - 56.0), Vector2(260.0, 56.0)) if _narrow() else Rect2()
 
@@ -123,8 +158,9 @@ func layout() -> void:
 	_layout_extra()
 
 ## A stage's own hits on the screen (the chip that opens the charts it keeps shut in 3D).
-func _layout_extra() -> void: pass
-func _tog(_id: String) -> void: pass
+func _layout_extra() -> void:
+	if _key_live(): hits.append({"rect": _key_link(), "kind": "tog", "id": "rest", "arg": "", "screen": true})
+func _tog(id: String) -> void: if id == "rest": _rest = not _rest
 func _layout_panel() -> void: pass
 func _on_collapsed() -> void: pass
 func _draw_stage() -> void: pass

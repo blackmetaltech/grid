@@ -72,12 +72,49 @@ func _stage_rects() -> Array:
 	for h in hits: if str(h.id) == "house": out.append(h.rect)
 	return out
 
+func _has_key() -> bool: return true
+## Glass: the four currents as bars (the job is the white one), the neutral current as the figure; the phasor chain and the far-pole voltages with the numbers.
+func _draw_bars3(r: Rect2) -> void:
+	draw_style_box(_box_sb(0.82), r); _pins.append(r)
+	var f := GridTheme.font("sans"); var fz := GridTheme.fs(16)
+	GridText.ds(self, f, r.position + Vector2(14.0, 24.0), T("K_L10_BARS"), HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+	var top := r.position.y + 58.0; var bh := r.end.y - 34.0 - top; var by := top + bh; var bw := 44.0
+	var amps: Array = [float(q.iPhase.a), float(q.iPhase.b), float(q.iPhase.c), float(q.iN)]
+	var limit := float(q.iNmaxPct) / 100.0 * float(q.iMax); var full := maxf(maxf(float(q.iMax), float(q.iN)) * 1.05, 20.0)
+	for k in 4:
+		var x := r.position.x + 18.0 + (bw + 16.0) * k + (18.0 if k == 3 else 0.0); var h: float = bh * float(amps[k]) / full
+		var col: Color = PH_COL[PH[k]] if k < 3 else Color.WHITE
+		draw_rect(Rect2(Vector2(x, by - maxf(h, 2.0)), Vector2(bw, maxf(h, 2.0))), Color(col, 0.9))
+		_text(_semi(), 16, Vector2(x - 8.0, by - h - 8.0), _f(float(amps[k]), 0), GridTheme.G_TEXT, bw + 16.0, 1)
+		_text(f, 16, Vector2(x, by + 22.0), str(PH[k]) if k < 3 else "N", GridTheme.G_DIM, bw, 1)
+		if k == 3:
+			var ly := by - bh * limit / full
+			draw_line(Vector2(x - 8.0, ly), Vector2(r.end.x - 14.0, ly), GridTheme.GOOD, 2.0); _text(f, 16, Vector2(x + bw + 12.0, ly - 6.0), "≤ %s A" % _f(limit, 0), GridTheme.GOOD)
+
+func _draw_chain3(r: Rect2) -> void:
+	draw_style_box(_box_sb(0.82), r); _pins.append(r)
+	GridText.ds(self, GridTheme.font("sans"), r.position + Vector2(14.0, 24.0), T("C4_CHAIN"), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(16), GridTheme.G_DIM)
+	var pts: Array = [Vector2.ZERO]; var cur := Vector2.ZERO
+	for p in PH: var a := deg_to_rad(float(q.phasors[p].deg)); cur += Vector2(cos(a), -sin(a)) * float(q.phasors[p].mag); pts.append(cur)
+	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
+	for p in pts: lo = lo.min(p); hi = hi.max(p)
+	var body := Rect2(r.position + Vector2(24.0, 42.0), r.size - Vector2(48.0, 66.0)); var sc := minf(body.size.x, body.size.y) / maxf(maxf(hi.x - lo.x, hi.y - lo.y), 1.0)
+	var at := func(v: Vector2) -> Vector2: return body.get_center() + (v - (lo + hi) * 0.5) * sc
+	for k in 3: _arrow(at.call(pts[k]), at.call(pts[k + 1]), PH_COL[PH[k]], 3.0)
+	if float(q.iN) > 0.4: _arrow(at.call(pts[0]), at.call(pts[3]), Color.WHITE, 4.0)
+	else: draw_circle(at.call(pts[0]), 4.0, Color.WHITE)
+
 func _draw_stage3() -> void:
 	_g = _geo()
-	_draw_instruments()
+	var rb := Rect2(Vector2(M, TOP), Vector2(372.0, 236.0)); _draw_bars3(rb)
+	if _rest: _draw_chain3(Rect2(Vector2(M, rb.end.y + 10.0), Vector2(372.0, 220.0)))
+	var ln: Array = [[T("K_L10_RATED") % int(q.neutral.ampacityA), _good(bool(q.pass.rating))]]
+	for p in PH: ln.append([T("K_L10_FAR") % [p, _f(float(q.vFar[p]), 1)], _good(float(q.vFar[p]) >= float(q.loV) and float(q.vFar[p]) <= float(q.hiV))])
+	ln.append([T("C4_BAND") % [int(q.loV), int(q.hiV)], GridTheme.G_DIM]); ln.append([T("C4_LOSS") % _f(float(q.lossPct), 2), GridTheme.G_DIM])
+	_key(T("K_L10"), "%s A" % _f(float(q.iN), 0), T("K_L10_OF") % [_f(float(q.iNmaxPct) / 100.0 * float(q.iMax), 0), WorkOrder.num(float(q.iNmaxPct))], bool(q.pass.neutral), ln)
 	var tx := T("C4_TX"); var tl := tx.substr(0, 1).to_upper() + tx.substr(1)
 	_pin("tx", [tl, "11 kV · 230/400 V"], [GridTheme.G_TEXT, GridTheme.G_DIM], 30.0)
-	_pin("neutral", [T("C4_IN_SUM") % _f(float(q.iN), 1)], [_good(bool(q.pass.neutral))], 40.0)
+	_pin("neutral", [T("C4_NEUTRAL")], [_good(bool(q.pass.neutral))], 40.0)
 	if hover.begins_with("house/"):   # the house under the pointer: its number, load, phase and voltage
 		var i := int(hover.get_slice("/", 1)); var st := _house_state(i); var l3 = app.get("grid_world").look3d
 		var r: Rect2 = l3.house_rect(i)

@@ -68,7 +68,8 @@ func _draw_stage() -> void:
 	var r3 := Rect2(Vector2(r2.end.x + 12.0, r2.position.y), Vector2(maxf(w - 30.0 - r2.end.x - 12.0, 220.0), r2.size.y))
 	_read_card(r3)
 
-func _read_card(r3: Rect2) -> void:
+func _read_card(r3: Rect2) -> void: _lines(r3, T("C8_L31_TITLE"), _read_lines())
+func _read_lines() -> Array:
 	var v: Dictionary = q.voltage; var lines := []
 	lines.append([T("C8_L31_MIN") % [WorkOrder.num(float(v.minV)), str(v.minNode), WorkOrder.num(float(q.band.loV)), WorkOrder.num(float(v.marginLoV))], _good(float(v.marginLoV) >= 0.0)])
 	lines.append([T("C8_L31_MAX") % [WorkOrder.num(float(v.maxV)), str(v.maxNode), WorkOrder.num(float(q.band.hiV)), WorkOrder.num(float(v.marginHiV))], _good(float(v.marginHiV) >= 0.0)])
@@ -77,15 +78,16 @@ func _read_card(r3: Rect2) -> void:
 	var rg = q.get("regulator")
 	if rg != null: lines.append([T("C8_L31_REG") % [str(rg.nodeId), WorkOrder.num(float(rg.vSetPu)), int(rg.stepsPeak), int(rg.stepsMinLoad), int(rg.maxSteps)], GridTheme.COPPER])
 	lines.append([T("C8_L31_GLOSS_TAP"), Color(GridTheme.TEXT, 0.6)]); lines.append([T("C8_L31_GLOSS_REG"), Color(GridTheme.TEXT, 0.6)])
-	_lines(r3, T("C8_L31_TITLE"), lines)
+	return lines
 
 ## The 3D feeder: the profile and the readings stay as glass cards over the sky; the villages, the wire of each section and the regulator carry chips.
+func _has_key() -> bool: return true
 func _draw_stage3() -> void:
-	var bh := _cards3_h(); var cs := _cards3(640.0, 520.0, bh)
+	var bh := _cards3_h(); var cs: Array = [_chart3(640.0, bh)]
 	var tree: Array = q.tree; var va := []; var vb := []
 	for n in tree: va.append(float(n.vPeakV)); vb.append(float(n.vMinLoadV))
 	_profile(cs[0], tree, _cum_km(tree), [{"name": T("C8_PEAK_NAME"), "vals": va, "col": GridTheme.SODIUM}, {"name": T("C8_LIGHT_NAME") % int(q.minLoadPct), "vals": vb, "col": GridTheme.LIVE}])
-	_read_card(cs[1])
+	_key(T("K_L31"), "%s V" % WorkOrder.num(float(q.voltage.minV)), T("K_L31_OF") % [str(q.voltage.minNode), WorkOrder.num(float(q.band.loV))], float(q.voltage.marginLoV) >= 0.0, _read_lines())
 	var lo := float(q.band.loV); var total := 0.0
 	for n in tree: total += float(n.km)
 	_pin("sub", [T("C8_SUB_PIN"), T("C8_SCALE") % WorkOrder.num(total)], [GridTheme.G_TEXT, GridTheme.G_DIM], 22.0)
