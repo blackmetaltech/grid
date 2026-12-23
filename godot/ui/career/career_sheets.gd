@@ -327,7 +327,8 @@ static func _ending_glass(sc: CareerScreen, d: Dictionary, body: VBoxContainer, 
 	if str(c.ending) != "chiefEngineer" and not sf.is_empty(): body.add_child(_fold(d, T("CAR_G_ED_SHORT"), sf.map(func(x): return [str(x)]), "ShortFold"))
 	var ep: Array = c.get("epilogue", [])
 	if not ep.is_empty():
-		var eh := GridTheme.label(T("CAR_ED_AFTER"), 16, GridTheme.G_DIM, "sans"); eh.name = "After"; body.add_child(eh)
+		var eh := GridTheme.label(T("CAR_ED_AFTER"), 16, GridTheme.G_DIM, "sans"); body.add_child(eh)
+		eh.name = "After"
 		for line in ep: body.add_child(_para(str(line), true))
 	var rc: Array = c.get("recap", [])
 	if not rc.is_empty(): body.add_child(_fold(d, T("CAR_ED_RECAP"), rc.map(func(x): return [str(x)]), "Recap"))
