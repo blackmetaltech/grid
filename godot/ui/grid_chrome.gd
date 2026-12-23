@@ -422,6 +422,7 @@ func layout() -> void:
 	for st in ["normal", "hover", "pressed", "focus"]:
 		if disc != null: menu_btn.add_theme_stylebox_override(st, disc)
 		else: menu_btn.remove_theme_stylebox_override(st)
+	for c in [ch5, ch6, chf]: dodge_keys(c)
 	pin.position = Vector2(M, M); pin.size = Vector2(0, 0)
 	if fold_btn != null:
 		fold_btn.visible = _has_charts()
@@ -433,6 +434,12 @@ func layout() -> void:
 			fold_btn.add_theme_stylebox_override("hover", fh)
 			fold_btn.add_theme_font_override("font", GridTheme.font("sans")); fold_btn.add_theme_color_override("font_color", GridTheme.G_DIM)
 		fold_btn.reset_size(); fold_btn.position = Vector2(M + pin.get_combined_minimum_size().x + 8.0, M + 4.0)   # beside the job title: the top-left charts start under it
+
+## 12-23: on a touch screen the ALT and Top keys stand under the menu key, over the right-hand cards of chapters 5, 6 and the finale: the card steps left of them.
+func dodge_keys(c: Control) -> void:
+	if c == null or not c.visible: return
+	for b in [alt_btn, view_btn]:
+		if b != null and b.visible and Rect2(c.position, c.size).intersects(Rect2(b.position, b.size)): c.position.x = maxf(4.0, b.position.x - 8.0 - c.size.x)
 
 var _pad_seen := false
 func _process(_dt: float) -> void:
