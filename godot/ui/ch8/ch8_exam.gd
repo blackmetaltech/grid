@@ -21,6 +21,10 @@ func _why_w(ip: Rect2) -> float: return clampf(ip.size.x - 260.0, 450.0, 820.0)
 func _sheet3() -> bool: return _look3() and not _phone()
 func _wy() -> float: return -54.0 if _sheet3() else 0.0
 func _exam_sheet() -> bool: return true
+var _givens := false   ## 12-23: the givens are unfolded above the three questions
+func _sheet_closed_h() -> float: return 0.0 if _givens or not _sheet3() else 38.0 + (40.0 + (18.0 if _revealed() else 0.0)) * IDS.size() + 46.0
+func _givens_rect() -> Rect2:
+	var r := _sheet_rect(); return Rect2(Vector2(r.end.x - 12.0 - 200.0, r.end.y - 38.0), Vector2(200, 30))
 func _stage_rects() -> Array: return [_sheet_rect()] if _sheet3() else []
 
 func _build_panel(ip: Rect2) -> void:
@@ -28,12 +32,14 @@ func _build_panel(ip: Rect2) -> void:
 		for k in IDS.size():
 			var e: LineEdit = edits[IDS[k]]; e.position = ip.position + Vector2(214.0 * k, 20.0); e.size = Vector2(92, 30)
 			_cap(ip, 214.0 * k, 12, T("C8_QS_" + IDS[k]))
+	if _sheet3(): _add_chip(_givens_rect(), "givens", "")
 	_cap(ip, 0, 66 + _wy(), T("C8_WHY_CAP"))
 	var ch: Array = q.why.choices
 	for k in ch.size(): _c(ip, 0, 72.0 + _wy() + 36.0 * k, _why_w(ip), 32, "", "why", str(ch[k].id), str(q.why.chosen) == str(ch[k].id))
 
 func _pressed(h: Dictionary, _p: Vector2) -> void:
 	if str(h.id) == "why": _act("answerWhy", [str(h.arg)])
+	if str(h.id) == "givens": _givens = not _givens; _gs = 0.0; layout(); queue_redraw()
 
 func _body(ip: Rect2) -> void:
 	if not _sheet3():
@@ -123,11 +129,13 @@ func _draw_sheet3() -> void:
 	lines.append([T("C8_G_FAULTS") % [WorkOrder.num(float(g.lambdaPerKm)), WorkOrder.num(float(g.repairH)), WorkOrder.num(float(g.manualH))], Color(GridTheme.TEXT, 0.85)])
 	lines.append([T("C8_G_TASK"), GridTheme.SODIUM]); lines.append([T("C8_G_THINK"), Color(GridTheme.TEXT, 0.6)])
 	var rh := 40.0 + (18.0 if rv else 0.0)
-	var qy := r.end.y - 34.0 - 30.0 - rh * IDS.size()
-	_text(_semi(), 11, r.position + Vector2(12.0, 54.0), T("C8_GIV_CAP"), GridTheme.SODIUM)
-	_sheet_lines(r, r.position.y + 64.0, qy - 8.0, lines)
-	draw_line(Vector2(r.position.x + 12.0, qy), Vector2(r.end.x - 12.0, qy), Color(GridTheme.TEXT, 0.18), 1.0)
-	_text(_semi(), 11, Vector2(r.position.x + 12.0, qy + 22.0), T("C8_SHEET_Q"), GridTheme.SODIUM)
+	var qy := r.end.y - 46.0 - 30.0 - rh * IDS.size() if _givens else r.position.y + 8.0
+	if _givens:
+		_text(_semi(), 11, r.position + Vector2(12.0, 54.0), T("C8_GIV_CAP"), GridTheme.G_DIM)
+		_sheet_lines(r, r.position.y + 64.0, qy - 8.0, lines)
+		draw_line(Vector2(r.position.x + 12.0, qy), Vector2(r.end.x - 12.0, qy), Color(GridTheme.TEXT, 0.18), 1.0)
+		_text(_semi(), 11, Vector2(r.position.x + 12.0, qy + 22.0), T("C8_SHEET_Q"), GridTheme.G_DIM)
+	_chip(_givens_rect(), T("C8_G_FOLD") + ("  ▾" if _givens else "  ▸"), "", false, "givens")
 	var y := qy + 30.0; var made := 0
 	for qq in q.questions:
 		var id := str(qq.id)
@@ -140,4 +148,4 @@ func _draw_sheet3() -> void:
 			var ok := bool(qq.get("within5", false)); var err = qq.get("errPct")
 			_text(_mono(), 12, Vector2(r.position.x + 24.0, y + 46.0), (T("C8_ANSWER") % WorkOrder.num(float(qq.actual))) + ("  ✓" if ok else "  ✗") + ((("  " + T("C8_OFF_BY") % WorkOrder.num(float(err)))) if err != null else ""), _good(ok))
 		y += rh
-	_text(_mono(), 11, Vector2(r.position.x + 12.0, r.end.y - 14.0), T("C8_MADE") % made, _good(made == 3))
+	_text(_mono(), 11, Vector2(r.position.x + 12.0, r.end.y - 18.0), T("C8_MADE") % made, GridTheme.GOOD if made == 3 else GridTheme.G_DIM)

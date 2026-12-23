@@ -197,6 +197,7 @@ func _l17(q: Dictionary) -> void:
 
 func _l18(q: Dictionary, g: Dictionary) -> void:
 	var gs: Dictionary = q.gs
+	if GridTheme.look2: _l18_glass(q, g); return
 	var gv = q.get("givens")
 	if gv != null:
 		_line(tx("C5_G_HEAD"), 13, "sans")
@@ -228,16 +229,53 @@ func _l18(q: Dictionary, g: Dictionary) -> void:
 			b.pressed.connect(func(): if _do("setVSet", ["B3", snappedf(float(p3.vSet) + d, 0.001)]): _sig = ""; refresh())
 			h.add_child(b)
 
+## Glass (12-23): the exam sheet asks first. The three answers and the set-point are on top; the givens and the formulas open on a tap under them, and the
+## sweep table joins them once the predictions are locked.
+var _givens := false
+func _l18_glass(q: Dictionary, g: Dictionary) -> void:
+	var gs: Dictionary = q.gs; var gv = q.get("givens")
+	var locked: bool = str(g.get("status", "playing")) != "playing" or int(g.tick) > int(g.levelStart)
+	for p in PRED: _predict(str(p[0]), str(p[1]), tx(str(p[2])), locked)
+	var p3 = q.get("pv3")
+	if p3 != null:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); _box.add_child(h)
+		var lb := GridTheme.label(tx("C5_G_VSET") % float(p3.vSet), 16, GridTheme.G_TEXT, "sans"); lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(lb)
+		for d in [-0.01, 0.01]:
+			var b := CareerKit.btn("−" if d < 0 else "+", false, func(): if _do("setVSet", ["B3", snappedf(float(p3.vSet) + d, 0.001)]): _sig = ""; refresh(), 18)
+			b.name = "c5_vset_" + ("dn" if d < 0 else "up"); b.custom_minimum_size.x = 44.0; b.disabled = locked; b.tooltip_text = tx("C5_VSET_DN") if d < 0 else tx("C5_VSET_UP"); h.add_child(b)
+		var ql := _line(tx("C5_G_Q") % [float(p3.q), float(p3.qMax)], 16, "sans"); ql.label_settings = GridTheme.settings(16, GridTheme.G_DIM, "sans")
+	if locked:
+		_line(tx("C5_L18_GS") % [int(gs.gsIterations), int(gs.nrIterations)], 13, "sans")
+		for i in [1, 2, 3, 5, 8]:
+			var s: Dictionary = gs.sweeps[i]
+			_line("GS %2d  V2 %.5f  err 1e%d" % [int(s.k), float(s.v2), int(floor(log(maxf(float(s.mismatch), 1e-16)) / log(10.0)))], 12)
+		_line("NR %2d  V2 %.5f  err < 1e-8" % [int(gs.nrIterations), float((gs.truth as Dictionary).get("l18.v2", 0.0))], 12)
+	var gl := GridTheme.link(tx("C5_G_FOLD") + ("  ▾" if _givens else "  ▸"), func(): _givens = not _givens; _sig = ""; refresh(), 16, GridTheme.G_TEXT); gl.name = "c5_givens"
+	gl.alignment = HORIZONTAL_ALIGNMENT_LEFT; gl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (gl.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; _box.add_child(gl)
+	if not _givens or gv == null: return
+	for ln in gv.lines: _line("%s  %s-%s  z = %.4f + j%.4f pu" % [str(ln.id), str(ln.from), str(ln.to), float(ln.r), float(ln.x)], 11)
+	_line(tx("C5_G_SLACK") % float(gv.slackV), 11)
+	_line(tx("C5_G_LOAD") % [float(gv.loadP), float(gv.loadQ), float(gv.extraP), float(gv.extraQ)], 11)
+	_line(tx("C5_G_PV") % [float(gv.pvP) / 100.0, float(gv.pvV), float(gv.qMax) / 100.0], 11)
+	_line(tx("C5_G_START"), 11)
+	_line(tx("C5_L18_WHAT_GS"), 12, "sans")
+	_line(tx("C5_L18_FORMULA2"), 14, "mono")
+	_line(tx("C5_L18_SLACK"), 12, "sans"); _line(tx("C5_L18_VSET_GLOSS"), 12, "sans")
+
 func _predict(id: String, unit: String, caption: String, locked: bool) -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6)
 	var lb := GridTheme.label(("▶ " if id == "l18.v2gs1" and not locked else "") + caption, 13, GridTheme.chit_ink(), "sans"); lb.custom_minimum_size.x = 170; lb.autowrap_mode = TextServer.AUTOWRAP_WORD; h.add_child(lb)
 	var e := LineEdit.new(); e.placeholder_text = "?"; e.custom_minimum_size = Vector2(80, 28); e.editable = not locked; e.name = "c5_p_" + id
 	for p in app.b.g.metrics.predictions: if p.id == id: e.text = str(snappedf(float(p.predicted), 0.0001))
-	if id == "l18.v2gs1" and not locked:   # the first thing to type: an accent outline
+	if GridTheme.look2:   # glass: three equal boxes with a hairline; the focus ring says where you type
+		e.add_theme_stylebox_override("normal", GridTheme._sb(Color(0, 0, 0, 0.35), GridTheme.HAIR, 4, 1, 6.0)); e.add_theme_stylebox_override("focus", GridTheme._sb(Color(0, 0, 0, 0.45), GridTheme.SODIUM, 4, 2, 6.0))
+		e.add_theme_color_override("font_color", GridTheme.G_TEXT); e.add_theme_color_override("font_placeholder_color", GridTheme.G_DIM); lb.text = caption; lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	elif id == "l18.v2gs1" and not locked:   # the first thing to type: an accent outline
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(1, 1, 1, 0.55); sb.border_color = Color(0.9, 0.5, 0.1); sb.set_border_width_all(3); sb.set_corner_radius_all(4); sb.content_margin_left = 6
 		e.add_theme_stylebox_override("normal", sb); e.add_theme_color_override("font_color", Color(0, 0, 0)); e.placeholder_text = tx("C5_TYPE_HERE"); e.add_theme_color_override("font_placeholder_color", Color(0.45, 0.25, 0.05))
 	e.text_submitted.connect(func(s): _submit(id, unit, s)); e.focus_exited.connect(func(): _submit(id, unit, e.text))
-	h.add_child(e); h.add_child(GridTheme.label(unit, 13, GridTheme.chit_ink(), "sans")); _box.add_child(h)
+	var ul := GridTheme.label(unit, 13, GridTheme.chit_ink(), "sans"); ul.custom_minimum_size.x = 30.0 if GridTheme.look2 else 0.0   # the boxes line up whatever the unit
+	h.add_child(e); h.add_child(ul); _box.add_child(h)
 
 func _submit(id: String, unit: String, s: String) -> void:
 	var t := s.strip_edges().replace(",", ".")

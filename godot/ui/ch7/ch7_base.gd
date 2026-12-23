@@ -130,7 +130,10 @@ var _gs := 0.0       ## the givens' wheel scroll
 var _gs_max := 0.0
 func _sheet_rect() -> Rect2:
 	var sw := 440.0 if size.x >= 1500.0 else 380.0; var top := TOP - 18.0
-	return Rect2(Vector2(_right() - sw - M, top), Vector2(sw, maxf(panel.position.y - top - 12.0, 260.0)))
+	var ch := _sheet_closed_h()
+	return Rect2(Vector2(_right() - sw - M, top), Vector2(sw, maxf(panel.position.y - top - 12.0, 260.0) if ch <= 0.0 else ch))
+## 12-23: an exam sheet opens on its questions; the givens and the formulas unfold above them on a tap. The height of the shut sheet, 0 when it is open.
+func _sheet_closed_h() -> float: return 0.0
 func _sheet_frame(r: Rect2, title: String) -> void:
 	draw_style_box(_box_sb(0.86), r)
 	_text(_semi(), 13, r.position + Vector2(12.0, 26.0), title, GridTheme.TEXT)

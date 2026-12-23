@@ -38,7 +38,7 @@ func _layout_panel() -> void:
 	_chip_row(inner.position.x, inner.position.y + 20.0, 56.0, 40.0, 5.0, rs, "rating", ra, q.design.rating)
 	var cr := _card_chip()
 	if not _phone(): _add_chip(cr, "card", "")
-	if not _phone(): rows.append({"r": cr, "label": T("C7_HIDE") if show_card else T("C7_SHOW"), "on": show_card, "id": "card", "arg": ""})
+	if not _phone(): rows.append({"r": cr, "label": (T("C5_G_FOLD") + ("  ▾" if show_card else "  ▸")) if _look3() else (T("C7_HIDE") if show_card else T("C7_SHOW")), "on": show_card, "id": "card", "arg": ""})
 	for k in 3:
 		var e: LineEdit = edits["disp%d" % k]; e.position = Vector2(inner.position.x + 340.0 + 90.0 * k, inner.position.y + 26.0); e.size = Vector2(80, 30)
 
@@ -46,10 +46,11 @@ func _layout_panel() -> void:
 func _card_chip() -> Rect2:
 	if _look3() and not _phone():
 		var r := _sheet_rect()
-		return Rect2(Vector2(r.position.x + 12.0, r.end.y - 40.0), Vector2(170, 30))
+		return Rect2(Vector2(r.position.x + 12.0, r.end.y - 40.0), Vector2(230, 30))
 	return Rect2(Vector2(32.0, 420.0), Vector2(150, 30))
 
 func _exam_sheet() -> bool: return true
+func _sheet_closed_h() -> float: return 0.0 if show_card else 38.0 + (36.0 + (18.0 if _revealed() else 0.0)) * IDS.size() + 48.0
 func _stage_rects() -> Array: return [_sheet_rect()] if _look3() and not _phone() else []
 
 func _press(h: Dictionary, _p: Vector2) -> void:
@@ -124,16 +125,17 @@ func _draw_sheet3() -> void:
 	var qs := []
 	for qq in q.questions: if edits.has(str(qq.id)): qs.append(qq)
 	var rh := 36.0 + (18.0 if rv else 0.0)
-	var qy := r.end.y - 48.0 - 30.0 - rh * qs.size()
+	var qy := r.end.y - 48.0 - 30.0 - rh * qs.size() if show_card else r.position.y + 8.0
 	var cl := []
 	for ln in _givens_lines(): cl.append([ln, Color(GridTheme.TEXT, 0.85)])
 	if show_card:
 		cl.append([T("C7_FORMULA_CAP"), GridTheme.SODIUM])
 		for f in ["C7_F1", "C7_F2", "C7_F3", "C7_F5"]: cl.append([T(f), Color(GridTheme.TEXT, 0.85)])
-	_text(_semi(), 11, r.position + Vector2(12.0, 54.0), T("C7_GIV_CAP"), GridTheme.SODIUM)
-	_sheet_lines(r, r.position.y + 64.0, qy - 8.0, cl)
-	draw_line(Vector2(r.position.x + 12.0, qy), Vector2(r.end.x - 12.0, qy), Color(GridTheme.TEXT, 0.18), 1.0)
-	_text(_semi(), 11, Vector2(r.position.x + 12.0, qy + 22.0), T("C7_EXAM"), GridTheme.SODIUM)
+	if show_card:
+		_text(_semi(), 11, r.position + Vector2(12.0, 54.0), T("C7_GIV_CAP"), GridTheme.G_DIM)
+		_sheet_lines(r, r.position.y + 64.0, qy - 8.0, cl)
+		draw_line(Vector2(r.position.x + 12.0, qy), Vector2(r.end.x - 12.0, qy), Color(GridTheme.TEXT, 0.18), 1.0)
+		_text(_semi(), 11, Vector2(r.position.x + 12.0, qy + 22.0), T("C7_EXAM"), GridTheme.G_DIM)
 	var y := qy + 30.0
 	for qq in qs:
 		var id := str(qq.id)
