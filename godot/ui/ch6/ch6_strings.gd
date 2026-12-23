@@ -8,6 +8,7 @@ const S := {
 	"C6_SPIN": "Keep the spare coal unit spinning", "C6_FFR": "Battery %s (%d MW): frequency response", "C6_CLOCK": "Store %s (%d MW): charge 10-14, discharge 15-21", "C6_PEAKER_ORDER": "Gas unit %s (%d MW): order it on from 14:00", "C6_PEAKER_ON": "Gas unit %s (%d MW) ordered on from 14:00", "C6_CLOCKED": "Store %s (%d MW) on its clock: charges 10-14, gives back 15-21",
 	"C6_PUMP_NOON": "Move the irrigation pumps to noon", "C6_PUMP_NIGHT": "Put the pumps back on the night blocks",
 	"C6_COAL": "Hold coal unit %s hot", "C6_COND": "Condenser %s (%d MVA)", "C6_RIDE": "Fit the rooftops with ride-through",
+	"C6_G_QA": "A. RoCoF of the machine", "C6_G_QA_GIV": "500 MVA, H = 5 s, 60 Hz, loses 0.2 pu", "C6_G_QB": "B. Change in frequency", "C6_G_QB_GIV": "50 Hz, droop 0.05, damping 0.8, step 0.01 pu", "C6_G_QC": "C. G1's part of 100 MW", "C6_G_QC_GIV": "500 MVA at 4 %, 300 MVA at 5 %",
 	"C6_P_A": "A: RoCoF (Hz/s) of a 500 MVA machine, H = 5 s (inertia constant), at 60 Hz, that loses 0.2 pu of power", "C6_P_B": "B: frequency change df (Hz, at 50 Hz) for droop R = 0.05 (5 %), load damping D = 0.8, power step dP = 0.01 pu",
 	"C6_P_C": "C: G1 MW of a 100 MW step (500 MVA at 4 %, 300 MVA at 5 %)",
 	"C6_P_ROCOF": "Predict the RoCoF at the trip (RoCoF = how fast the frequency starts to fall, Hz per second)",

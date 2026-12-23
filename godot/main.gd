@@ -160,10 +160,10 @@ func _qa_open(what: String) -> void:
 		var c := n as Control
 		if not c.is_visible_in_tree(): continue
 		if what == "rest":
-			for k in ["_rest", "_givens", "show_card"]:
+			for k in ["_rest", "_givens", "show_card", "_card"]:
 				if k in c and c.get(k) is bool: c.set(k, true)
 			if "_sig" in c: c.set("_sig", "")
-			for m in ["layout", "refresh"]: if c.has_method(m) and ("_rest" in c or "_givens" in c or "show_card" in c): c.call(m); break
+			for m in ["layout", "refresh"]: if c.has_method(m) and ("_rest" in c or "_givens" in c or "show_card" in c or c.get("_card") is bool): c.call(m); break
 			c.queue_redraw()
 		elif c is Button and not (c as Button).disabled and (what == "folds" and str(c.name) == "Fold" or what.begins_with("press=") and str(c.name) == what.substr(6)): (c as Button).pressed.emit()
 

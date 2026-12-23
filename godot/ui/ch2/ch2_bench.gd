@@ -369,6 +369,9 @@ func shown(x: float, d: int) -> String: return "?" if hide_answer() else _f(x, d
 
 # ---- drawing helpers --------------------------------------------------------------------------------------------------------------
 func _text(font: Font, fsz: int, at: Vector2, s: String, col: Color, w := -1.0, align := 0) -> void:
+	if _look3():   # 12-24: one calm face on the glass, captions as sentences
+		if font == GridTheme.font("mono"): font = GridTheme.font("sans")
+		elif fsz <= 12: s = GridTheme.calm(s)
 	var f := GridTheme.fs(fsz); var tw := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x
 	var x := at.x
 	if w > 0.0: x = at.x + (w - tw) * (0.5 if align == 1 else 1.0 if align == 2 else 0.0)

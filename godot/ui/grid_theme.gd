@@ -153,6 +153,17 @@ static func fig_row(b: Button, title: String, sub: String, fig: String, on := fa
 			var ob := (b.get_theme_stylebox(k) as StyleBoxFlat).duplicate() as StyleBoxFlat; ob.bg_color = Color(SODIUM, 0.16 if k.begins_with("hover") else 0.10); ob.border_color = SODIUM; ob.border_width_left = 3; ob.border_width_bottom = 0; b.add_theme_stylebox_override(k, ob)
 	b.tooltip_text = title + ((", " + sub) if sub != "" else "")
 
+const KEEP_CAPS := ["AC", "AVR", "BESS", "CAIDI", "CB", "CT", "DC", "DOL", "EFC", "EI", "ENS", "FFR", "FFR,", "HV", "HVDC", "IDMT", "KA", "KV", "KVA", "LV", "MV", "MVA", "MW", "OCGT", "PV", "Q", "P", "RAS", "SAIDI", "SAIFI", "SCADA", "SI", "SLG", "SVC", "TCC", "THD", "TMS", "UFLS", "V", "VI", "VT", "WLC", "X"]
+## Glass: a caption written in capitals reads as a sentence ("CANS PER PHASE" -> "Cans per phase"); abbreviations and units keep their letters.
+static func calm(s: String) -> String:
+	if s.length() < 4 or s != s.to_upper() and s.get_slice(" ", 0) != s.get_slice(" ", 0).to_upper(): return s
+	var out := []
+	for w in s.split(" "):
+		var bare: String = w.trim_suffix(":").trim_suffix(",").trim_prefix("(").trim_suffix(")")
+		out.append(w.to_lower() if bare.length() > 1 and bare == bare.to_upper() and bare != bare.to_lower() and not bare in KEEP_CAPS and not bare.to_int() > 0 else w)
+	var j := " ".join(out)
+	return j.left(1).to_upper() + j.substr(1)
+
 ## A folded block (12-19): a link that reads "title ▸"; a press shows `body` under it and the link reads "title ▾". `on_toggle` runs after each press
 ## (a sheet re-fits itself there). Returns the column {link, body}.
 static func fold(title: String, body: Control, on_toggle := Callable(), open := false) -> VBoxContainer:
