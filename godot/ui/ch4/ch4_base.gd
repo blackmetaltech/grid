@@ -605,7 +605,7 @@ func _layout_rows() -> void:
 	for i in _set.size():
 		var s: Dictionary = _set[i]; var r := Rect2(Vector2(ip.position.x + (colw + 20.0) * (i / per), ip.position.y + rh * (i % per)), Vector2(colw, rh)); _rwr.append({"r": r, "i": i})
 		if s.has("e"):
-			var ew := 72.0 if ph else 84.0; var n: int = (s.e as Array).size(); var ux := uw + 10.0
+			var ew := 78.0 if ph else 84.0; var n: int = (s.e as Array).size(); var ux := uw + 10.0
 			for k in n:
 				var e: LineEdit = eds[s.e[k]]; e.visible = true; e.scale = Vector2.ONE; e.add_theme_font_size_override("font_size", _sfz())
 				var eh := 40.0 if ph else 30.0; var ex := (r.end.x - ux - (ew + 8.0) * (n - k)) if ph else (r.position.x + _vx + (ew + 8.0) * k)

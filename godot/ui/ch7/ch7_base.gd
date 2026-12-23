@@ -149,7 +149,7 @@ func _sheet_rect() -> Rect2:
 	var sw := 440.0 if size.x >= 1500.0 else 380.0; var top := TOP - 18.0
 	var ch := _sheet_closed_h()
 	if _ph3():   # a phone: the sheet stands at the left, between the job's title and the radio
-		var kr := _key_rect(); return Rect2(kr.position, Vector2(minf(430.0, size.x * 0.4), kr.size.y if ch <= 0.0 else minf(ch, kr.size.y)))
+		var kr := _key_rect(); return Rect2(kr.position, Vector2(minf(414.0, size.x * 0.4), kr.size.y if ch <= 0.0 else minf(ch, kr.size.y)))
 	return Rect2(Vector2(_right() - sw - M, top), Vector2(sw, maxf(panel.position.y - top - 12.0, 260.0) if ch <= 0.0 else ch))
 ## 12-23: an exam sheet opens on its questions; the givens and the formulas unfold above them on a tap. The height of the shut sheet, 0 when it is open.
 func _sheet_closed_h() -> float: return 0.0
