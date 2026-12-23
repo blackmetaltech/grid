@@ -291,6 +291,9 @@ func _rebuild_kit(g: Dictionary) -> void:
 			b.pressed.connect(_press.bind(str(id)))
 			if GridTheme.look2:   # 12-23: one line per part (name, where, price); a bought part shows a tick
 				var nm := tx(key).replace(" (", ", ").trim_suffix(")"); var cut := nm.find(", ")
+				for sep in [" from ", " T34"]:   # the names that ran past the row: the place goes to the dim line
+					var at := nm.find(sep)
+					if at > 0 and (cut < 0 or at < cut): nm = nm.left(at) + ", " + nm.substr(at + 1); cut = at
 				b.autowrap_mode = TextServer.AUTOWRAP_OFF
 				GridTheme.fig_row(b, nm if cut < 0 else nm.left(cut), "" if cut < 0 else nm.substr(cut + 2), "✓" if has else tag, has, W - 24.0)
 				b.tooltip_text += "\n" + (tx("CF_P_SPUN") if has and id == "spin" else (tx("CF_P_BACK") if has else tx("CF_SHELF_HEAD")))
