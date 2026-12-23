@@ -26,6 +26,19 @@ func _build_panel(ip: Rect2) -> void:
 		if str(c.id) in (kit.get("parts", {}) as Dictionary).get("setConductor", ["Rabbit", "Hyena"]):   # the level's conductors (ch8Kit.parts)
 			_c(ip, 298.0 + dx + (60.0 if _look3() else 0.0) + 80.0 * x, 92, 76, 38, str(c.id), "head", str(c.id), _head_wire() == str(c.id), T("C8_PER_KM") % str(c.perKm)); x += 1
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var d: Dictionary = q.design; var ho: Array = []; var hp := ""
+	for c in kit.get("conductors", []):
+		if str(c.id) in (kit.get("parts", {}) as Dictionary).get("setConductor", ["Rabbit", "Hyena"]):
+			var on := _head_wire() == str(c.id); if on: hp = T("R_KM") % str(c.perKm)
+			ho.append(_o(str(c.id), "head", str(c.id), on, str(c.perKm)))
+	return [{"n": T("R_PV"), "v": "%s kW" % WorkOrder.num(float(d.pvLimitKw)), "o": kit.get("pvLimitsKw", []).map(func(v): return _o(WorkOrder.num(float(v)), "pv", float(v), is_equal_approx(float(d.pvLimitKw), float(v))))},
+		{"n": T("R_SETP"), "v": "%.2f pu" % float(d.oltcSetPu), "o": kit.get("oltcSetOptions", []).map(func(v): return _o("%.2f" % float(v), "oltc", float(v), is_equal_approx(float(d.oltcSetPu), float(v))))},
+		_onoff(T("R_LDC"), "ldc", "", bool(d.ldc), str(kit.get("ldcPrice", ""))), _onoff(T("R_VV"), "vv", "", bool(d.voltVar), str(kit.get("voltVarPrice", ""))),
+		{"n": T("R_HEAD"), "v": _head_wire() if _head_wire() != "" else "…", "t": hp, "o": ho}]
+func _checks() -> Array: return [[T("R_CK_HOST") % WorkOrder.num(float(q.hostingKw)), float(q.design.pvLimitKw) <= float(q.hostingKw) + 0.5]]
+
 func _pressed(h: Dictionary, _p: Vector2) -> void:
 	match str(h.id):
 		"pv": _act("setPvLimit", [float(h.arg)])
@@ -70,10 +83,10 @@ func _has_key() -> bool: return true
 func _draw_stage3() -> void:
 	var bh := _cards3_h(); var cs: Array = [_chart3(640.0, bh)]
 	var tree: Array = q.tree; var noon: Dictionary = q.noon; var eve: Dictionary = q.evening
-	_profile(cs[0], tree, _cum_km(tree), [{"name": T("C8_NOON_NAME"), "vals": noon.vV, "col": GridTheme.WARN}, {"name": T("C8_EVE_NAME"), "vals": eve.vV, "col": GridTheme.LIVE}])
+	if _chart_on(): _profile(_crect(cs[0]), tree, _cum_km(tree), [{"name": T("C8_NOON_NAME"), "vals": noon.vV, "col": GridTheme.WARN}, {"name": T("C8_EVE_NAME"), "vals": eve.vV, "col": GridTheme.LIVE}])
 	_key(T("K_L35"), "%s V" % WorkOrder.num(float(noon.maxV)), T("K_L35_OF") % [str(noon.maxNode), WorkOrder.num(float(q.band.hiV))], float(q.marginHiV) >= 0.0, _read_lines())
 	var lo := float(q.band.loV); var hi := float(q.band.hiV)
-	var l3 = app.get("grid_world").look3d
+	var l3 = app.grid_world.look3d if app.get("grid_world") != null else null
 	var rep: Dictionary = l3.report() if l3 != null else {}
 	var total := 0.0
 	for n in tree: total += float(n.km)

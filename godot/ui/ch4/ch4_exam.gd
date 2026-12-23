@@ -41,6 +41,20 @@ func _layout_panel() -> void:
 
 func _col() -> float: return 186.0 if _look3() and not _phone() else 170.0
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	return [{"n": T("R_E"), "e": ["E"], "u": "pu"}, {"n": T("R_DELTAP"), "e": ["delta"], "u": "°"}, {"n": T("R_PMAX"), "e": ["pmax"], "u": "pu"},
+		{"n": T("R_EXC"), "v": ("%s pu" % _f(_exc(), 3)) if q.night.excitation != null else T("C4_UNSET"), "s": {"id": "exc", "a": "", "f": (_exc() - 0.5) / 1.5}}]
+func _checks() -> Array:
+	var p: Dictionary = q.predictions; var full: bool = p.E != null and p.delta != null and p.pmax != null
+	var out: Array = [[T("C4_ENTER"), null]] if not full else ([[T("C4_CHK_PRED") % _pe(), float(q.predErrPct) <= 5.0]] if bool(q.running) else [[T("C4_ENTERED"), null]])
+	out.append([T("C4_CHK_TASK"), bool(q.night.taskDone) if q.night.excitation != null else null]); return out
+func _layout_rows() -> void:
+	super._layout_rows()
+	for e in edits.values():
+		if not (e as LineEdit).has_meta("framed"):   # a box you can see is a box you can type in
+			e.set_meta("framed", true); e.add_theme_stylebox_override("normal", GridTheme._sb(Color(0, 0, 0, 0.35), Color(GridTheme.G_TEXT, 0.45), 4, 1, 6.0)); e.add_theme_stylebox_override("focus", GridTheme._sb(Color(0, 0, 0, 0.45), GridTheme.SODIUM, 4, 2, 6.0))
+
 func _pe() -> String:
 	var p: Dictionary = q.predictions
 	return "—" if not bool(q.running) or p.E == null or p.delta == null or p.pmax == null else _f(float(q.predErrPct), 1)
@@ -80,14 +94,16 @@ func _has_key() -> bool: return true
 func _draw_stage3() -> void:
 	var top := TOP; var bh := maxf(_stage_bottom() - top - 14.0, 220.0)
 	var cw := minf(380.0, size.x * 0.28); var half := (bh - 12.0) * 0.5; var nn: Dictionary = q.night
-	var rn := Rect2(Vector2(M, top), Vector2(cw, half)); _draw_night(rn); _pins.append(rn)
+	if not _ph3(): cw = clampf(size.x * 0.3, 340.0, 480.0); half = clampf((bh - 12.0) * 0.5, 200.0, 330.0)
+	var rn := _crect(Rect2(Vector2(M, top), Vector2(cw, half)))
+	if _chart_on(): _draw_night3(rn); _pins.append(rn)
 	var ln: Array = [[T("C4_QRULE"), GridTheme.G_DIM]]
 	if nn.deltaDeg != null: ln.push_front([T("C4_DELTA_LIM") % [_f(float(nn.deltaDeg), 1), int(nn.deltaMaxDeg)], _good(float(nn.deltaDeg) < float(nn.deltaMaxDeg))])
 	if bool(q.done):
 		if q.get("answers") is Dictionary: ln.append([T("C4_ANS_E") % _f(float(nn.answerE), 3), GridTheme.SODIUM])
 		ln.append([T("C4_PRED_ERR") % _pe(), _good(float(q.predErrPct) <= 5.0)])
 	var kc := _key(T("K_L13"), ("%s pu" % _f(float(nn.q), 3)) if nn.q != null else T("K_UNKNOWN"), T("K_L13_OF") % [WorkOrder.num(float(nn.qTarget)), WorkOrder.num(float(nn.qTolPu))], bool(nn.taskDone) if nn.q != null else null, ln)
-	if _rest:   # the rated case (the phasors behind the three questions) and the power-angle curve
+	if _rest and not _ph3():   # the rated case (the phasors behind the three questions) and the power-angle curve
 		var rr := Rect2(Vector2(M, top + half + 12.0), Vector2(cw, half)); _draw_rated(rr); _pins.append(rr)
 		var pb := Rect2(Vector2(kc.position.x, kc.end.y + 10.0), Vector2(kc.size.x, 214.0))
 		if pb.end.y < panel.position.y - 8.0: draw_style_box(_box_sb(0.82), pb); _pins.append(pb); _draw_pdelta(Rect2(pb.position + Vector2(14.0, 34.0), pb.size - Vector2(28.0, 66.0)))
@@ -121,6 +137,34 @@ func _draw_rated(r: Rect2) -> void:
 		else:
 			_text(_mono(), 11, r.position + Vector2(12.0, r.size.y - 52.0), T("C4_GLOSS_PU"), Color(GridTheme.TEXT, 0.6)); _text(_mono(), 11, r.position + Vector2(12.0, r.size.y - 34.0), T("C4_GLOSS_XS"), Color(GridTheme.TEXT, 0.6))
 			_text(_mono(), 12, r.position + Vector2(12.0, r.size.y - 14.0), T("C4_RATED_NOTE"), Color(GridTheme.TEXT, 0.7))
+
+## Glass: tonight's phasors as large as the box allows. The scale and the origin follow from what is drawn, the letters stand off the arrow tips and the two numbers
+## are a line at the foot, so nothing is written on an arrow.
+func _draw_night3(r: Rect2) -> void:
+	draw_style_box(_box_sb(0.82), r)
+	var n: Dictionary = q.night; var sans := GridTheme.font("sans"); var semi := _semi(); var fz := _sfz(); var set_: bool = n.excitation != null and n.deltaDeg != null
+	GridText.ds(self, sans, r.position + Vector2(14.0, 22.0), T("C4_G_NIGHT") % WorkOrder.num(float(n.p)), HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+	var e := float(n.excitation) if set_ else 1.05; var d := deg_to_rad(float(n.deltaDeg)) if set_ else deg_to_rad(40.0)
+	var vV := Vector2(1.0, 0.0); var vE := Vector2(cos(d), -sin(d)) * e; var xs := float(q.xs); var vI := Vector2(e * sin(d) / xs, (e * cos(d) - 1.0) / xs) if set_ else Vector2.ZERO
+	var lo := Vector2.ZERO; var hi := Vector2.ZERO
+	for v in [vV, vE, vI]: lo = lo.min(v); hi = hi.max(v)
+	var body := Rect2(r.position + Vector2(34.0, 44.0), r.size - Vector2(80.0, 44.0 + 48.0)) if not _ph3() else Rect2(r.position + Vector2(34.0, 34.0), r.size - Vector2(80.0, 34.0 + 34.0)); var ext := (hi - lo).max(Vector2(1.0, 0.3))
+	var s := minf(body.size.x / ext.x, body.size.y / ext.y); var o := Vector2(body.get_center().x - (lo.x + hi.x) * 0.5 * s, body.get_center().y - (lo.y + hi.y) * 0.5 * s)
+	var tip := func(v: Vector2, l: String, col: Color, side: float) -> void:   # the letter past the tip, turned to the arrow's free side
+		var u := v.normalized(); var at := o + v * s + u * 14.0 + Vector2(-u.y, u.x) * side; GridText.ds(self, semi, at + Vector2(-semi.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x * 0.5, fz * 0.36), l, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, col)
+	_arrow(o, o + vV * s, Color.WHITE, 3.0); tip.call(vV, "V", Color.WHITE, 0.0)
+	if not set_:
+		for k in 14: draw_line(o + vE * s * (float(k) / 14.0), o + vE * s * ((float(k) + 0.5) / 14.0), Color(GridTheme.SODIUM, 0.5), 2.0)
+		tip.call(vE, "E ?", GridTheme.SODIUM, 0.0)
+		GridText.ds(self, sans, Vector2(r.position.x + 14.0, r.end.y - 14.0), T("C4_SET_EXC") if n.excitation == null else T("C4_NO_STEADY"), HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_TEXT)
+		return
+	var ec := GridTheme.GOOD if bool(n.taskDone) else GridTheme.SODIUM; var ic := Color("#7CC4FF")
+	var ar := minf(0.26 * s, 56.0); draw_arc(o, ar, -d, 0.0, 24, Color(GridTheme.SODIUM, 0.8), 2.0)
+	if vI.length() > 0.05: _arrow(o, o + vI * s, ic, 3.0); tip.call(vI, "I", ic, 0.0 if absf(vI.angle_to(vE)) > 0.2 else 14.0)
+	_arrow(o, o + vE * s, ec, 4.0); tip.call(vE, "E", ec, 0.0)
+	var x := r.position.x + 14.0; var y := r.end.y - 14.0
+	for it in [["E  %s pu" % _f(e, 3), ec], ["δ  %s°" % _f(float(n.deltaDeg), 1), GridTheme.SODIUM], ["I  %s pu" % _f(vI.length(), 2), ic]]:
+		GridText.ds(self, semi, Vector2(x, y), str(it[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fz, it[1]); x += _tw3(semi, str(it[0])) + 22.0
 
 func _draw_night(r: Rect2) -> void:
 	draw_style_box(_box_sb(0.82), r)

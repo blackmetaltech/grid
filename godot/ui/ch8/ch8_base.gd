@@ -232,12 +232,13 @@ func _profile(r: Rect2, tree: Array, xs_km: Array, series: Array) -> void:
 		for v in s.vals: ymin = minf(ymin, float(v)); ymax = maxf(ymax, float(v))
 	ymin = floorf((ymin - 6.0) / 10.0) * 10.0; ymax = ceilf((ymax + 6.0) / 10.0) * 10.0
 	var total := float(xs_km[xs_km.size() - 1])
-	_frame(r, 0.0, total, ymin, ymax, false, false, T("C8_X_KM"), T("C8_Y_V"))
+	_frame(r, 0.0, total, ymin, ymax, false, false, T("C8_X_KM"), T("C8_Y_V") if not _ph3() else "")
+	if _ph3(): _leg3(r, series.map(func(s): return [str(s.name).split(":")[0].split(" (")[0], s.col]), T("C8_V_KM"))
 	var pr: Rect2 = plot.r
 	draw_rect(Rect2(_pt(0.0, hi), Vector2(pr.size.x, _pt(0.0, lo).y - _pt(0.0, hi).y)), Color(GridTheme.GOOD, 0.10))
 	draw_line(_pt(0.0, lo), _pt(total, lo), Color(GridTheme.BAD, 0.7), 1.5); draw_line(_pt(0.0, hi), _pt(total, hi), Color(GridTheme.BAD, 0.7), 1.5)
-	_text(_mono(), 10, _pt(total, lo) + Vector2(-190, 12), T("C8_BAND_LO") % WorkOrder.num(float(band.loV)), Color(GridTheme.BAD, 0.9))
-	_text(_mono(), 10, _pt(total, hi) + Vector2(-190, 18 if _look3() else -4), T("C8_BAND_HI") % WorkOrder.num(float(band.hiV)), Color(GridTheme.BAD, 0.9))
+	if not _ph3(): _text(_mono(), 10, _pt(total, lo) + Vector2(-190, 12), T("C8_BAND_LO") % WorkOrder.num(float(band.loV)), Color(GridTheme.BAD, 0.9))
+	if not _ph3(): _text(_mono(), 10, _pt(total, hi) + Vector2(-190, 18 if _look3() else -4), T("C8_BAND_HI") % WorkOrder.num(float(band.hiV)), Color(GridTheme.BAD, 0.9))
 	var lgx := 0.0
 	for s in series:
 		var pts := [[0.0, float(band.nominalV)]]
@@ -246,6 +247,7 @@ func _profile(r: Rect2, tree: Array, xs_km: Array, series: Array) -> void:
 		for i in range(1, xs_km.size()):
 			var p := _pt(float(xs_km[i]), float(s.vals[i - 1])); var good := _in_band(float(s.vals[i - 1]), lo, hi)
 			draw_circle(p, 5.0, _good(good)); draw_circle(p, 3.0, s.col)
+		if _ph3(): continue
 		draw_line(Vector2(pr.position.x + 10.0 + lgx, pr.position.y + 12.0), Vector2(pr.position.x + 30.0 + lgx, pr.position.y + 12.0), s.col, 3.0)
 		_text(_mono(), 10, Vector2(pr.position.x + 36.0 + lgx, pr.position.y + 16.0), str(s.name), GridTheme.TEXT)
 		lgx += 56.0 + _mono().get_string_size(str(s.name), HORIZONTAL_ALIGNMENT_LEFT, -1, GridTheme.fs(10)).x
@@ -261,7 +263,9 @@ func _cards3_h(maxh := 340.0) -> float: return clampf(_stage_bottom() - TOP - 12
 
 ## Glass (12-24): the job's one chart at the left of the view.
 func _chart3(w: float, h: float) -> Rect2:
-	var r := Rect2(Vector2(M, TOP), Vector2(minf(w, _right() * 0.44), h)); _pins.append(r); return r
+	var r := Rect2(Vector2(M, TOP), Vector2(minf(w, _right() * 0.44), h))
+	if not _ph3(): _pins.append(r)
+	return r
 
 ## A card on the left and one on the right of the top of the view, as wide as the screen allows; returns [left, right].
 func _cards3(lw: float, rw: float, h: float) -> Array:

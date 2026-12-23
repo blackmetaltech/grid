@@ -10,6 +10,17 @@ const S := {
 	"K_L24": "Spare time at the tightest pair", "K_L24_OF": "after the 0.3 s relays must leave", "K_L25": "The fault clears in", "K_L25_OF": "the machine holds for %d ms", "K_L26": "City price at 20:00", "K_L26_ASK": "your prediction, $/MWh", "K_L26_OF": "the corridor carries at most %d MW",
 	"K_L31": "Lowest voltage at the peak", "K_L31_OF": "at %s; the floor is %s V", "K_L32": "Minutes off per customer a year", "K_L32_OF": "at most %s", "K_L33": "Tightest fuse margin", "K_L33_OF": "third lamp needs %s s everywhere",
 	"K_L34": "Hottest spot in the transformer", "K_L34_OF": "protection trips at %d °C", "K_L35": "Highest voltage at noon", "K_L35_OF": "at %s; the ceiling is %s V",
+	# the settings list (12-24)
+	"R_DRAG": "drag for more", "R_NEUTRAL": "Neutral wire", "R_MOVED": "Houses moved", "R_SPREAD": "Load per phase, kVA", "R_EACH": "%s each", "R_RATED": "rated %d A",
+	"R_CAN": "Capacitor can", "R_CANV": "Can rating", "R_CONN": "Connection", "R_STAR": "star, Y", "R_DELTA": "delta, Δ", "R_CANS": "Cans per phase", "R_BANK": "gives %s of %s kVAr", "R_STARTER": "Pump starter",
+	"R_AVR": "AVR set-point, pu", "R_SERIES": "Series capacitors", "R_THIRD": "Third circuit", "R_REDUCE": "Send less power", "R_NONE": "none", "R_FULL": "no, all 200 MW", "R_LESS": "−%d MW",
+	"R_E": "Predict E", "R_DELTAP": "Predict δ", "R_PMAX": "Predict P_max", "R_EXC": "Night excitation E", "R_BREAKER": "Breakers", "R_COUPLER": "Bus coupler", "R_REACTOR": "Section reactor, pu", "R_XFMR": "Transformer impedance", "R_PRED_KA": "Your fault current",
+	"R_TMS": "R%d time dial", "R_STARTS": "starts at %s A", "R_CURVE": "Curve, all four", "R_PICKUP": "Pickup, % of CT", "R_RELAY": "Relay", "R_BRK": "Breaker speed", "R_CYC": "%d cycles", "R_RECLOSE": "Auto-reclose", "R_PRED_D": "Your critical angle", "R_DEG": "degrees",
+	"R_RULE": "Dispatch rule", "R_HOURS": "%s hours", "R_ALLDAY": "all day", "R_PRED_L": "Your price, 20:00", "R_PER": "$%s a MWh", "R_RATE27": "Breaker rating", "R_DISP": "Dispatch, units 1 to 3",
+	"R_SECT": "Section to change", "R_ALL": "all five", "R_WIRE": "Its wire", "R_KM": "%s a km", "R_TAP": "Its transformer tap", "R_REG": "Regulator", "R_REGV": "Regulator holds", "R_SW": "Switch at %s", "R_FUSES": "Fuses on spurs", "R_TIE": "Tie to next feeder",
+	"R_PU33": "Recloser pickup", "R_FT": "Fast dial", "R_ST": "Slow dial", "R_SH": "Fast shots", "R_LINK": "Fuse on %s", "R_LOAD": "carries %d A", "R_TX": "Transformers", "R_BUS": "Bus section", "R_BACK": "back in %d h", "R_XFER": "Tie transfer", "R_DR": "Demand response",
+	"R_PV": "Panels connected", "R_SETP": "Set point", "R_LDC": "Line-drop compensation", "R_VV": "Volt-var inverters", "R_HEAD": "Head wire", "R_WHY": "What governs the drop?",
+	"R_CK_VOLT": "voltage in band", "R_CK_N": "neutral %s of %d A", "R_CK_NP": "neutral %s %% of the biggest phase", "R_CK_SYNC": "stays in step", "R_CK_USED": "switches used, %d of %d", "R_CK_OVER": "breaker holds", "R_CK_HOT": "stays under its limit", "R_CK_BACK": "all load back in time", "R_CK_HOST": "the feeder hosts %s kW", "R_CK_SAIFI": "SAIFI %s of %s", "R_CK_SAIDI": "SAIDI %s of %s", "R_CK_ENS": "ENS %s of %s MWh",
 	"C4_LOCKED": "The build is locked while the clock runs. Stop the clock to change it.", "C4_SPENT": "%s of %s",
 	# L10 the street
 	"C4_POLE": "pole %d", "C4_NEUTRAL": "N", "C4_TX": "transformer", "C4_CHAIN": "I_a + I_b + I_c, tip to tail",
@@ -26,7 +37,7 @@ const S := {
 	"C4_DIP": "dip %s %%", "C4_IST": "starting %d A = %s × running", "C4_CAP_CAP": "CAPACITOR CANS: size, rating, connection | count | pump starter", "C4_CAN": "can", "C4_CANS": "CANS PER PHASE (± 5 · right-click ± 1)",
 	"C4_CHK_PF": "pf %s", "C4_CHK_CAN": "cans OK", "C4_CHK_DIP": "dip %s %%",
 	# L12 over the hill
-	"C4_KESTREL": "Highfell Falls", "C4_CITY": "the city", "C4_LINE": "%d × 300 km, 220 kV, sending %s MW", "C4_ROTOR": "Rotor angle, E′ against the bus V", "C4_PDELTA": "P-δ: before (blue), after the trip (orange), P_m (white)",
+	"C4_KESTREL": "Highfell Falls", "C4_CITY": "the city", "C4_LINE": "%d × 300 km, 220 kV, sending %s MW", "C4_ROTOR": "Rotor angle, E′ against the bus V", "C4_PDELTA3": "P-δ: before (blue), after the trip (orange)", "C4_PDELTA": "P-δ: before (blue), after the trip (orange), P_m (white)",
 	"C4_PD_KEY": "the rotor must turn back before δu", "C4_SWING": "Rotor angle through the swing", "C4_STAR70": "★ 70°", "C4_SW_OK": "in step, peak %s°", "C4_SW_NOEQ": "no balance after the trip", "C4_SW_SLIP": "slips a pole past %s°",
 	"C4_G_L12_CAP": "AVR set-point (pu) and series capacitors, then the third circuit and less power", "C4_AVR_CAP": "AVR SET-POINT", "C4_SERIES_CAP": "SERIES CAPACITORS (both circuits)", "C4_THIRD": "3rd circuit", "C4_PEAKS": "CHECKS", "C4_CHK_SYNC": "stays in step (peak %s°)", "C4_CHK_70": "peak under 70°", "C4_CHK_60": "under 60° (★)",
 	# L13 the exam

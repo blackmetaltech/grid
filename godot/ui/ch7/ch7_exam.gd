@@ -53,6 +53,21 @@ func _exam_sheet() -> bool: return true
 func _sheet_closed_h() -> float: return 0.0 if show_card else 38.0 + (36.0 + (18.0 if _revealed() else 0.0)) * IDS.size() + 48.0
 func _stage_rects() -> Array: return [_sheet_rect()] if _look3() and not _phone() else []
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	return [{"n": T("R_RATE27"), "v": "%s kA" % WorkOrder.num(float(q.design.rating)), "o": kit.get("ratings", []).map(func(r): return _o("%s kA" % WorkOrder.num(float(r.kA)), "rating", float(r.kA), is_equal_approx(float(r.kA), float(q.design.rating))))},
+		{"n": T("R_DISP"), "e": ["disp0", "disp1", "disp2"], "u": "MW"}]
+func _checks() -> Array:
+	var s := 0.0
+	for k in 3:
+		var tx: String = (edits["disp%d" % k] as LineEdit).text.strip_edges().replace(",", "."); s += float(tx) if tx.is_valid_float() else float(q.design.dispatch[k])
+	var out: Array = [[T("C7_DISPATCH_SUM") % [WorkOrder.num(s), int(q.demandMW)], is_equal_approx(s, float(q.demandMW))]]
+	if _revealed(): out.append([T("C7_BOARD_KA") % [WorkOrder.num(float(q.boardKA.threePh)), WorkOrder.num(float(q.boardKA.slg))], bool(q.ratingOk)])
+	return out
+func _layout_rows() -> void:
+	super._layout_rows(); var cr := _card_chip(); _add_chip(cr, "card", "")
+	rows.append({"r": cr, "label": T("C5_G_FOLD") + ("  ▾" if show_card else "  ▸"), "on": show_card, "id": "card", "arg": ""})
+
 func _press(h: Dictionary, _p: Vector2) -> void:
 	if str(h.id) == "fold": folded = not folded; layout(); queue_redraw(); return
 	if str(h.id) == "card": show_card = not show_card; layout(); queue_redraw(); return
@@ -144,6 +159,7 @@ func _draw_sheet3() -> void:
 		if rv and qq.get("actual") != null:
 			var ok := bool(qq.get("within", false)); _text(_mono(), 12, Vector2(r.position.x + 24.0, y + 42.0), (T("C7_ANSWER") % WorkOrder.num(float(qq.actual))) + ("  ✓" if ok else "  ✗"), _good(ok))
 		y += rh
+	for c in rows: _chip(c.r, c.label, "", c.on, c.id, c.arg)   # the link at the sheet's foot
 	if not GridTheme.charts_folded: _pins3()
 
 ## The 3D exam: the grown board's rating once run, and tonight's three units against the demand.

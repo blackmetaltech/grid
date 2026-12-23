@@ -22,6 +22,18 @@ func _build_panel(ip: Rect2) -> void:
 		var sp: Dictionary = spurs[s]; _cap(ip, 330, 34.0 + 38.0 * s, T("C8_SPUR_CAP") % [str(sp.id), int(sp.loadA)])
 		for k in links.size(): _c(ip, 390.0 + 35.0 * k, 4.0 + 38.0 * s, 32, 34, WorkOrder.num(float(links[k])), "link:" + str(sp.id), float(links[k]), is_equal_approx(float(d.fuse[str(sp.id)]), float(links[k])))
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var d: Dictionary = q.design; var out: Array = []
+	for r in [["pickups", "pu", "pickupA", "R_PU33", " A"], ["fastTd", "ft", "fastTd", "R_FT", ""], ["slowTd", "st", "slowTd", "R_ST", ""], ["fastShots", "sh", "fastShots", "R_SH", ""]]:
+		out.append({"n": T(r[3]), "v": WorkOrder.num(float(d[r[2]])) + str(r[4]), "o": kit.get(r[0], []).map(func(v): return _o(WorkOrder.num(float(v)) + str(r[4]), str(r[1]), float(v), is_equal_approx(float(d[r[2]]), float(v))))})
+	var k := 0
+	for sp in kit.get("spurs", []):
+		var id := str(sp.id); var cur := float(d.fuse[id])
+		out.append({"n": T("R_LINK") % id, "col": COLS[k % 3], "v": "%s A" % WorkOrder.num(cur), "t": T("R_LOAD") % int(sp.loadA), "o": kit.get("fuseLinks", []).map(func(v): return _o("%s A" % WorkOrder.num(float(v)), "link:" + id, float(v), is_equal_approx(cur, float(v))))}); k += 1
+	return out
+func _checks() -> Array: return [[T("C8_KIND3_" + _kind()), _kind() == "ok"]]
+
 func _pressed(h: Dictionary, _p: Vector2) -> void:
 	var d: Dictionary = q.design; var id := str(h.id); var v: float = float(h.arg)
 	var pu: float = float(d.pickupA); var ft: float = float(d.fastTd); var st: float = float(d.slowTd); var sh: float = float(d.fastShots)
@@ -53,9 +65,11 @@ func _tcc(r: Rect2) -> void:
 		draw_rect(Rect2(Vector2(a, pr.position.y), Vector2(b - a, pr.size.y)), Color(COLS[k], 0.08)); _text(_mono(), 10, Vector2(a, pr.end.y - 6.0 - 12.0 * k), str(sp.id), COLS[k])
 	# the recloser's pickup and the head load
 	var pk := _pt(float(q.design.pickupA), 0.01).x
-	draw_line(Vector2(pk, pr.position.y), Vector2(pk, pr.end.y), Color(GridTheme.TEXT, 0.35), 1.0); _text(_mono(), 10, Vector2(pk + 4.0, pr.position.y + 12.0), T("C8_PICKUP_LINE") % WorkOrder.num(float(q.design.pickupA)), Color(GridTheme.TEXT, 0.7))
+	draw_line(Vector2(pk, pr.position.y), Vector2(pk, pr.end.y), Color(GridTheme.TEXT, 0.35), 1.0)
+	if not _look3(): _text(_mono(), 10, Vector2(pk + 4.0, pr.position.y + 12.0), T("C8_PICKUP_LINE") % WorkOrder.num(float(q.design.pickupA)), Color(GridTheme.TEXT, 0.7))
 	var hl := _pt(float(q.headLoadA), 0.01).x
-	draw_line(Vector2(hl, pr.position.y), Vector2(hl, pr.end.y), Color(GridTheme.WARN, 0.4), 1.0); _text(_mono(), 10, Vector2(hl - 4.0 - 70.0, pr.position.y + 26.0), T("C8_LOAD_LINE") % WorkOrder.num(float(q.headLoadA)), Color(GridTheme.WARN, 0.8))
+	draw_line(Vector2(hl, pr.position.y), Vector2(hl, pr.end.y), Color(GridTheme.WARN, 0.4), 1.0)
+	if not _look3(): _text(_mono(), 10, Vector2(hl - 4.0 - 70.0, pr.position.y + 26.0), T("C8_LOAD_LINE") % WorkOrder.num(float(q.headLoadA)), Color(GridTheme.WARN, 0.8))
 	for k in q.spurs.size():
 		var sp: Dictionary = q.spurs[k]
 		_poly_n(sp.minMelt, Color(COLS[k], 0.9), 1.5, true); _poly_n(sp.totalClear, COLS[k], 2.5)
@@ -104,7 +118,16 @@ func _bracket(c1: Array, c2: Array, lo: float, hi: float, col: Color, margin: fl
 	var p1 := _pt(at, ya); var p2 := _pt(at, yb)
 	if not (plot.r as Rect2).grow(2.0).has_point(p1) or not (plot.r as Rect2).grow(2.0).has_point(p2): return
 	var good := margin >= 0.0
+	if _look3() and not is_equal_approx(margin, float(q.marginS)): return   # one bracket: the pair the figure is about
 	draw_line(p1, p2, _good(good), 2.0); draw_circle(p1, 3.0, col); draw_circle(p2, 3.0, col)
+	if _look3():   # 12-24: only the tightest pair is labelled, on glass, at the foot of the chart where no curve runs; the others are in the numbers
+		if not is_equal_approx(margin, float(q.marginS)): return
+		if _ph3(): return   # the figure over the chart says it
+		var tx := T("C8_TIGHT") % [T("C8_SLOW_TAG") if slow else T("C8_FAST_TAG"), WorkOrder.num(snappedf(margin, 0.1))]; var pr: Rect2 = plot.r; var fz := _sfz(); var wd := _tw3(_semi(), tx) + 16.0
+		var ap := Vector2(clampf(p1.x + 14.0, pr.position.x + 4.0, pr.end.x - wd - 4.0), pr.end.y - 58.0); if ap.y < maxf(p1.y, p2.y) + 12.0 and ap.x < p1.x + 20.0: ap.x = pr.position.x + 6.0
+		draw_line(Vector2(p1.x, maxf(p1.y, p2.y)), Vector2(p1.x, ap.y + 10.0), Color(_good(good), 0.5), 1.0); draw_line(Vector2(p1.x, ap.y + 10.0), Vector2(ap.x if ap.x > p1.x else ap.x + wd, ap.y + 10.0), Color(_good(good), 0.5), 1.0)
+		draw_style_box(GridTheme.glass_sb(0.9, 4, 0.0), Rect2(ap, Vector2(wd, fz + 8.0))); GridText.ds(self, _semi(), ap + Vector2(8.0, fz + 1.0), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, _good(good))
+		return
 	if _look3():   # 3D: one decimal, above the bracket's upper end and off the curves (the labels sat on them); a label that would touch the one before moves down a row
 		var ly := maxf(minf(p1.y, p2.y) - 8.0, (plot.r as Rect2).position.y + 40.0)
 		var lx := minf(p1.x, p2.x) + 8.0; var tries := 0
@@ -121,8 +144,10 @@ func _bracket(c1: Array, c2: Array, lo: float, hi: float, col: Color, margin: fl
 ## The 3D feeder: the time-current chart and its legend stay as glass cards over the sky; the recloser and each spur's fuse carry chips, and after the run a fuse says saved or blown.
 func _has_key() -> bool: return true
 func _draw_stage3() -> void:
-	_tcc(_chart3(760.0, _cards3_h()))
+	var c3 := _chart3(760.0, _cards3_h())
+	if _chart_on(): _tcc(_crect(c3))
 	var kl: Array = [[T("C8_LEG_FAST") % int(q.design.fastShots), FAST], [T("C8_LEG_SLOW"), SLOW], ["┄ " + T("C8_LEG_MELT") + ", ─ " + T("C8_LEG_CLEAR"), GridTheme.G_DIM]]
+	kl.append([T("C8_PICKUP_LINE") % WorkOrder.num(float(q.design.pickupA)) + ", " + T("C8_LOAD_LINE") % WorkOrder.num(float(q.headLoadA)), GridTheme.G_DIM])
 	for k in q.spurs.size():
 		var su: Dictionary = q.spurs[k]
 		kl.append([T("C8_SPUR_LINE") % [str(su.id), int(su.fuseA), WorkOrder.num(float(su.fastMarginS)), WorkOrder.num(float(su.slowMarginS)), T("C8_YES") if bool(su.fuseLoadOk) else T("C8_NO"), T("C8_YES") if bool(su.fuseMelts) else T("C8_NO"), int(su.iMinA), int(su.iMaxA)], COLS[k] if bool(su.ok) else GridTheme.BAD])

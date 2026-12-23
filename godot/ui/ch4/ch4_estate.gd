@@ -32,6 +32,22 @@ func _layout_panel() -> void:
 	hits.append({"rect": sr, "kind": "slider", "id": "count", "arg": ""})
 	for k in 3: _add_chip(Rect2(Vector2(inner.position.x + 202.0 + 88.0 * k, inner.position.y + 66.0), Vector2(82, 58)), "starter", STARTERS[k])
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var st: Array = []; var sp := ""
+	for s in STARTERS:
+		var pr := ""; for x in kit.get("l11", {}).get("starters", []): if str(x.id) == s: pr = str(x.price)
+		if str(q.starter) == s: sp = pr
+		st.append(_o(T("C4_ST_" + str(s).to_upper()), "starter", s, str(q.starter) == s, pr))
+	var qb := float(q.bank.qKvar) if q.get("bank") is Dictionary else 0.0
+	return [{"n": T("R_CAN"), "v": "%d µF" % int(sel_unit), "o": [25.0, 50.0, 100.0].map(func(u): return _o("%d µF" % int(u), "unit", u, is_equal_approx(sel_unit, u)))},
+		{"n": T("R_CANV"), "v": "%d V" % int(sel_rated), "o": [250.0, 440.0].map(func(u): return _o("%d V" % int(u), "rated", u, is_equal_approx(sel_rated, u)))},
+		{"n": T("R_CONN"), "v": T("R_STAR") if sel_conn == "Y" else T("R_DELTA"), "o": [_o(T("R_STAR"), "conn", "Y", sel_conn == "Y"), _o(T("R_DELTA"), "conn", "D", sel_conn == "D")]},
+		{"n": T("R_CANS"), "v": str(_count()), "t": T("R_BANK") % [_f(qb, 0), _f(float(q.needKvar), 0)], "s": {"id": "count", "a": "", "f": float(_count()) / 140.0}},
+		{"n": T("R_STARTER"), "v": T("C4_ST_" + str(q.starter).to_upper()), "t": sp, "o": st}]
+func _checks() -> Array:
+	return [[T("C4_CHK_PF") % _f(float(q.pf), 3), bool(q.pass.pf) and bool(q.pass.lead), true], [T("C4_CHK_CAN"), bool(q.pass.can)], [T("C4_CHK_DIP") % _f(float(q.dipPct), 1), bool(q.pass.dip)]]
+
 func _press(h: Dictionary, p: Vector2) -> void:
 	var id := str(h.id)
 	if id == "unit": sel_unit = float(h.arg); _send_bank(_count() if _count() > 0 else 0)
@@ -67,12 +83,12 @@ func _draw_stage() -> void:
 ## The 3D estate: the motor hall, the bank and the pump house are Stage3D's; here the two charts (glass) and a chip on each place.
 func _has_key() -> bool: return true
 func _draw_stage3() -> void:
-	_draw_triangle(Vector2(150.0, 205.0))
-	_pins.append(Rect2(Vector2(28.0, 107.0), Vector2(290.0, 206.0)))
+	if _chart_on(): _draw_triangle(Vector2(150.0, 205.0) if not _ph3() else _crect(Rect2()).position + Vector2(150.0, 98.0))
+	if not _ph3(): _pins.append(Rect2(Vector2(28.0, 107.0), Vector2(290.0, 206.0)))
 	var qb := float(q.bank.qKvar) if q.get("bank") is Dictionary else 0.0
 	var kc := _key(T("K_L11"), _f(float(q.pf), 3), T("K_L11_OF") % WorkOrder.num(float(q.pfMin)), bool(q.pass.pf) and bool(q.pass.lead), [
 		[T("C4_NEED") % [_f(float(q.needKvar), 0), WorkOrder.num(float(q.pfMin))], GridTheme.G_TEXT], [T("C4_BANKQ") % _f(qb, 0), _good(bool(q.pass.pf))]])
-	if _rest:   # the bus voltage while the pump starts: the second chart, under the card
+	if _rest and not _ph3():   # the bus voltage while the pump starts: the second chart, under the card
 		var tr_r := Rect2(Vector2(kc.position.x, kc.end.y + 10.0), Vector2(kc.size.x, 200.0)); _draw_bus_trace(tr_r); _pins.append(tr_r)
 	var dim := GridTheme.G_DIM
 	_pin("motors", [T("C4_MOTORS") % [int(q.estateKw), _f(float(q.estatePf), 2)], T("C4_BUSV") % _f(float(q.vBusPu) * 100.0, 1)], [GridTheme.G_TEXT, _good(float(q.vBusPu) >= 0.94)], 20.0)
@@ -89,8 +105,9 @@ func _draw_stage3() -> void:
 func _draw_triangle(c: Vector2) -> void:
 	var P := 500.0; var qm := float(q.motorsKvar); var qb := float(q.bank.qKvar) if q.get("bank") is Dictionary else 0.0; var qn := float(q.qNetKvar)
 	var sc := 150.0 / 520.0
+	if _ph3(): sc = clampf((_crect(Rect2()).size.y - 64.0) / 520.0, 0.18, 0.4); c.y = _crect(Rect2()).end.y - 34.0 - 70.0
 	draw_style_box(_box_sb(0.82), Rect2(c + Vector2(-122.0, -98.0), Vector2(290.0, 206.0 if _look3() else 248.0)))
-	_text(_semi(), 11, c + Vector2(-110.0, -80.0), T("C4_TRIANGLE"), Color(GridTheme.TEXT, 0.7))
+	_text(_semi(), 11, (c + Vector2(-110.0, -80.0)) if not _ph3() else _crect(Rect2()).position + Vector2(14.0, 18.0), T("C4_TRIANGLE"), Color(GridTheme.TEXT, 0.7))
 	var o := c + Vector2(-100.0, 70.0)
 	var pv := Vector2(P * sc, 0.0)
 	draw_line(o, o + pv, Color("#7CFFB2"), 3.0); _text(_mono(), 11, o + Vector2(P * sc * 0.5 - 20.0, 16.0), "P 500 kW", Color("#7CFFB2"))

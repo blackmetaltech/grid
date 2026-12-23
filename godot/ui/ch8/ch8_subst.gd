@@ -22,6 +22,24 @@ func _build_panel(ip: Rect2) -> void:
 	var drs: Array = kit.get("dr", [])
 	for k in drs.size(): _c(ip, x0 + 86.0 * k, 124, 82, 36, T("C8_" + str(drs[k].id).to_upper()), "dr", str(drs[k].id), str(d.dr) == str(drs[k].id), str(drs[k].price))
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var d: Dictionary = q.design; var au := str(d.bus) == "auto"; var bp := str(kit.get("bus", {}).get("auto", "")); var bh := T("R_BACK") % int(kit.get("bus", {}).get("manualH", 1))
+	var pick := func(name_: String, list: Array, id: String, cur: String) -> Dictionary:
+		var o: Array = []; var pr := ""
+		for x in list:
+			var on := cur == str(x.id); var p := str(x.price) if str(x.id) != "none" else ""; if on: pr = p
+			o.append(_o(T("C8_" + str(x.id).to_upper()), id, str(x.id), on, p))
+		return {"n": name_, "v": T("C8_" + cur.to_upper()), "t": pr, "o": o}
+	var so: Array = []; var sp := ""
+	for z in kit.get("sizes", []):
+		var on := is_equal_approx(float(d.sizeMva), float(z.mva)); if on: sp = T("R_EACH") % str(z.each)
+		so.append(_o(T("C8_MVA") % WorkOrder.num(float(z.mva)), "size", float(z.mva), on, str(z.each)))
+	return [{"n": T("R_TX"), "v": "2 × " + T("C8_MVA") % WorkOrder.num(float(d.sizeMva)), "t": sp, "o": so},
+		{"n": T("R_BUS"), "v": T("C8_AUTO") if au else T("C8_MANUAL"), "t": bp if au else bh, "o": [_o(T("C8_MANUAL"), "bus", "manual", not au, bh), _o(T("C8_AUTO"), "bus", "auto", au, bp)]},
+		pick.call(T("R_XFER"), kit.get("ties", []), "tie", str(d.tie)), pick.call(T("R_DR"), kit.get("dr", []), "dr", str(d.dr))]
+func _checks() -> Array: return [[T("R_CK_HOT"), not bool(q.overheat)], [T("R_CK_BACK"), not bool(q.notRestored)]]
+
 func _pressed(h: Dictionary, _p: Vector2) -> void:
 	match str(h.id):
 		"size": _act("setTransformerSize", [float(h.arg)])
@@ -78,16 +96,19 @@ func _charts(box: Rect2, one := false) -> void:
 	var tmin := 20.0; var tmax := maxf(180.0, ceilf((hot_peak + 5.0) / 20.0) * 20.0)
 	var top := box.position.y; var bh := box.size.y; var cx := box.position.x; var cwid := box.size.x
 	var p1 := Rect2(Vector2(cx, top), Vector2(cwid, bh * 0.58))
-	_frame(p1, 0.0, 24.0, tmin, tmax, false, false, T("C8_HOUR"), T("C8_Y_C"))
+	_frame(p1, 0.0, 24.0, tmin, tmax, false, false, T("C8_HOUR"), T("C8_Y_C") if not _ph3() else "")
+	if _ph3(): _leg3(p1, [[T("C8_LEG_HOT3"), HOT], [T("C8_LEG_OIL"), OIL]], T("C8_C_H"))
 	var pr: Rect2 = plot.r
 	var hot := []; var oil := []
 	for i in n: hot.append([float(i) * step, day.hotC[i]]); oil.append([float(i) * step, day.topOilC[i]])
 	draw_rect(Rect2(_pt(0.0, tmax), Vector2(pr.size.x, _pt(0.0, lim).y - _pt(0.0, tmax).y)), Color(HOT, 0.10))
-	draw_line(_pt(0.0, lim), _pt(24.0, lim), HOT, 1.5); _text(_mono(), 10, _pt(0.0, lim) + Vector2(8.0, -4.0), T("C8_PROT") % int(lim), HOT)
+	draw_line(_pt(0.0, lim), _pt(24.0, lim), HOT, 1.5)
+	if not _ph3(): _text(_mono(), 10, _pt(0.0, lim) + Vector2(8.0, -4.0), T("C8_PROT") % int(lim), HOT)
 	var trip := float(q.tripHour); draw_line(_pt(trip, tmin), _pt(trip, tmax), Color(GridTheme.WARN, 0.7), 1.5); _text(_mono(), 10, (_pt(trip, tmin) + Vector2(-34.0, -6.0)) if _look3() else (_pt(trip, tmax) + Vector2(4.0, 14.0)), T("C8_TRIP_TAG"), GridTheme.WARN)
-	if not bool(q.notRestored): var bx := trip + float(q.restoredAtH); draw_line(_pt(bx, tmin), _pt(bx, tmax), Color(GridTheme.GOOD, 0.7), 1.5); _text(_mono(), 10, (_pt(bx, tmin) + Vector2(-102.0, -26.0)) if _look3() else (_pt(bx, tmax) + Vector2(4.0, 28.0)), T("C8_BACK_TAG"), GridTheme.GOOD)
+	if not bool(q.notRestored): var bx := trip + float(q.restoredAtH); draw_line(_pt(bx, tmin), _pt(bx, tmax), Color(GridTheme.GOOD, 0.7), 1.5); if not _ph3(): _text(_mono(), 10, (_pt(bx, tmin) + Vector2(-102.0, -26.0)) if _look3() else (_pt(bx, tmax) + Vector2(4.0, 28.0)), T("C8_BACK_TAG"), GridTheme.GOOD)
 	_poly(oil, OIL, 2.0); _poly(hot, HOT, 3.0)
-	_text(_mono(), 10, pr.position + Vector2(10.0, 14.0), T("C8_LEG_HOT"), HOT); _text(_mono(), 10, pr.position + Vector2(260.0 if _look3() else 160.0, 14.0), T("C8_LEG_OIL"), OIL)
+	if not _ph3(): _text(_mono(), 10, pr.position + Vector2(10.0, 14.0), T("C8_LEG_HOT"), HOT)
+	if not _ph3(): _text(_mono(), 10, pr.position + Vector2((260.0 if not _ph3() else 180.0) if _look3() else 160.0, 14.0), T("C8_LEG_OIL"), OIL)
 	if one: return
 	var p2 := Rect2(Vector2(cx, p1.end.y + 12.0), Vector2(cwid, bh - p1.size.y - 12.0))
 	var lmax := 0.0
@@ -107,11 +128,13 @@ func _has_key() -> bool: return true
 func _draw_stage3() -> void:
 	var w := _right(); var bh := _cards3_h(440.0)
 	var cwid := minf(minf(w * 0.28, 540.0), w * 0.5 - 110.0)   # 11-28 (Sigrid): narrower and shorter, so the village shows; clear of the clock
-	var cr := Rect2(Vector2(M, TOP), Vector2(cwid, bh if _rest else bh * 0.58)); _charts(Rect2(cr.position, Vector2(cwid, bh)), not _rest)   # the temperatures; the load chart comes with the numbers
+	var cr := _crect(Rect2(Vector2(M, TOP), Vector2(cwid, bh if _rest else bh * 0.58)))
+	if _ph3(): if _chart_on(): _charts(Rect2(cr.position, Vector2(cr.size.x, cr.size.y / 0.58)), true)
+	if not _ph3(): _charts(Rect2(cr.position, Vector2(cwid, bh)), not _rest)   # the temperatures; the load chart comes with the numbers
 	_key(T("K_L34"), "%s °C" % WorkOrder.num(float(q.hotPeakC)), T("K_L34_OF") % int(q.hotLimitC), float(q.hotPeakC) <= float(q.hotLimitC), _read_lines())
-	_pins.append(cr)
+	if not _ph3(): _pins.append(cr)
 	var hot := float(q.hotPeakC); var lim := float(q.hotLimitC); var d: Dictionary = q.design
-	var l3 = app.get("grid_world").look3d
+	var l3 = app.grid_world.look3d if app.get("grid_world") != null else null
 	_pin("tx1", [T("C8_TX_TRIP") % WorkOrder.num(float(q.tripHour))], [GridTheme.BAD], 18.0)
 	_pin("tx2", [T("C8_HOT_PIN") % [WorkOrder.num(hot), int(lim)], T("C8_HOT_AT") % str(q.hotPeakAt)], [_good(hot <= lim), GridTheme.G_DIM], 18.0)
 	var bl := T("C8_BUS_PIN") % (T("C8_AUTO") if str(d.bus) == "auto" else T("C8_MANUAL"))

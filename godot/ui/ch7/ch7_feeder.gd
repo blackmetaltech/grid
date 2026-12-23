@@ -14,6 +14,17 @@ func _layout_panel() -> void:
 	_chip_row(inner.position.x, inner.position.y + 108.0, 46.0, 34.0, 5.0, ["SI", "VI", "EI"], "curve", ["SI", "VI", "EI"], q.design.relays[0].curve)
 	_chip_row(inner.position.x + 250.0, inner.position.y + 108.0, 52.0, 34.0, 5.0, ["75", "100", "150"], "pickup", [75.0, 100.0, 150.0], q.design.relays[0].pct)
 
+func _has_rows() -> bool: return true
+func _settings() -> Array:
+	var r0: Dictionary = q.design.relays[0]; var out: Array = []
+	for k in 4: out.append({"n": T("R_TMS") % (k + 1), "col": COLS[k], "v": WorkOrder.num(_tms(k)), "t": T("R_STARTS") % str(q.is[k]), "s": {"id": "tms", "a": k, "f": (_tms(k) - 0.025) / 1.175}})
+	out.append({"n": T("R_CURVE"), "v": str(r0.curve), "o": ["SI", "VI", "EI"].map(func(c): return _o(c, "curve", c, str(r0.curve) == c))})
+	out.append({"n": T("R_PICKUP"), "v": "%s %%" % WorkOrder.num(float(r0.pct)), "o": [75.0, 100.0, 150.0].map(func(v): return _o("%d %%" % int(v), "pickup", v, is_equal_approx(v, float(r0.pct))))})
+	return out
+func _checks() -> Array:
+	var tot = q.get("totalS")
+	return [] if tot == null else [[T("C7_LEG_TOTALS") % WorkOrder.num(snappedf(float(tot), 0.001)), bool(q.get("ok", false))]]
+
 func _tms(k: int) -> float: return float(q.design.relays[k].tms)
 func _set_tms(k: int, v: float) -> void: _act("setRelayTms", ["R%d" % (k + 1), snappedf(clampf(v, 0.025, 1.2), 0.025)])
 
@@ -61,7 +72,8 @@ func _draw_stage() -> void:
 	var l3 := _look3()
 	var w := _right() if l3 else size.x; var top := _stage_top(); var bh := _stage_h(220.0)
 	if l3: bh = clampf(_stage_bottom() - top - 12.0, 220.0, 330.0)
-	var r := Rect2(Vector2(30.0, top), Vector2(maxf(w - 60.0 - 250.0, 420.0) if not l3 else minf(w * 0.5, 700.0), bh))
+	var r := _crect(Rect2(Vector2(30.0, top), Vector2(maxf(w - 60.0 - 250.0, 420.0) if not l3 else minf(w * 0.5, 700.0), bh)))
+	if not _chart_on(): r = Rect2(-9000.0, 0.0, 700.0, 300.0)   # the numbers have its place
 	_frame(r, 80.0, 8000.0, 0.01, 30.0, true, true, T("C7_TC_X"), T("C7_TC_Y"))
 	for L in q.limits:
 		_poly(L.pts, Color(GridTheme.BAD, 0.35), 1.0)
@@ -82,20 +94,24 @@ func _draw_stage() -> void:
 	for g in (["C7_G24_PICK", "C7_G24_TMS", "C7_G24_CT", "C7_G24_CURVE"] if not _phone() and not l3 else []):
 		var gh := _mono().get_multiline_string_size(T(g), HORIZONTAL_ALIGNMENT_LEFT, gw, GridTheme.fs(10)).y
 		GridText.dm(self, _mono(), Vector2(lx2, gy + 10.0), T(g), HORIZONTAL_ALIGNMENT_LEFT, gw, GridTheme.fs(10), -1, Color(GridTheme.TEXT, 0.7)); gy += gh + 3.0
-	var fi := -1
+	var fi := -1; var lx3 := [-99.0, -99.0]
 	for f in q.faults:
 		fi += 1
 		var x := _pt(float(f.amps), 0.01).x; var pr: Rect2 = plot.r
 		draw_line(Vector2(x, pr.position.y), Vector2(x, pr.end.y), Color(GridTheme.TEXT, 0.35), 1.0)
-		_text(_mono(), 10, Vector2(x - 12.0, pr.position.y + 11.0 + (18.0 * float(fi % 2) if l3 else 0.0)), str(f.id), GridTheme.TEXT, 24.0, 1)   # 3D: neighbouring fault labels alternate rows (F5 over F4)
+		if _ph3(): if x - float(lx3[fi % 2]) < 26.0: fi += 1
+		var room3: bool = not _ph3() or x - float(lx3[fi % 2]) >= 26.0
+		if room3: lx3[fi % 2] = x
+		if room3: _text(_mono(), 10, Vector2(x - 12.0, pr.position.y + 11.0 + (18.0 * float(fi % 2) if l3 else 0.0)), str(f.id), GridTheme.TEXT, 24.0, 1)   # 3D: neighbouring fault labels alternate rows (F5 over F4)
 		for j in f.times.size():
 			if f.times[j] == null: continue
 			var dp := _pt(float(f.amps), float(f.times[j])); draw_circle(dp, 5.0 if j == f.times.size() - 1 else 3.5, COLS[j])
 		if bool(f.burnt): draw_circle(_pt(float(f.amps), float(f.nearestS)), 9.0, Color(GridTheme.BAD, 0.5))
-	if l3: _top_y = top + bh + 8.0; _pins3()
+	if l3: _top_y = PH_TOP if _ph3() else top + bh + 8.0; _pins3()
 
 ## The 3D valley: a chip on each relay kiosk in its chart colour, and on the fault being shown (with the relay that opens).
 func _pins3() -> void:
+	if not (app.get("grid_world") != null and app.grid_world.look3d is Stage3D): return
 	for k in 4: _pin("R%d" % (k + 1), [T("C7_RELAY") % (k + 1) + "  " + T("C7_IS") % str(q.is[k])], [COLS[k]], 16.0)
 	if _revealed() and not q.faults.is_empty():
 		var l3 = app.get("grid_world").look3d
