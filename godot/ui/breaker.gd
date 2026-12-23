@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 
 ## The control's size: the glass look has no lever to make room for, so it is a third lower (GridChrome.layout sets `size` from this).
 const SIZE_CLASSIC := Vector2(210, 196)
-const SIZE_GLASS := Vector2(210, 140)
+const SIZE_GLASS := Vector2(210, 150)
 func fit() -> void:
 	var want := SIZE_GLASS if GridTheme.look2 else SIZE_CLASSIC
 	if custom_minimum_size != want: custom_minimum_size = want; queue_redraw()
@@ -101,7 +101,7 @@ func _layout_rects() -> void:
 	var w := size.x; var h := size.y
 	_plate = Rect2(Vector2(6, 4), Vector2(w - 12, h - 8))
 	_speed_rect = Rect2(Vector2(14.0, 10.0), Vector2(w - 28.0, 60.0))
-	if GridTheme.look2: _speed_rect = Rect2(Vector2(10.0, 6.0), Vector2(w - 20.0, 50.0))   # glass: a quiet row of three words, still 50 px tall under a finger
+	if GridTheme.look2: _speed_rect = Rect2(Vector2(10.0, 4.0), Vector2(w - 20.0, 60.0))   # glass: a quiet row of three words; the target keeps its 60 px (48 on a phone, where the control is drawn at 0.8)
 
 ## The speed key under a point (0..2), or -1.
 func _key_at(p: Vector2) -> int:
