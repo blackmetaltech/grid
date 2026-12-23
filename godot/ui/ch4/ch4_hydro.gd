@@ -190,12 +190,14 @@ func _number_lines() -> Array:
 func _draw_panel_body() -> void:
 	var inner := Rect2(panel.position + Vector2(12.0, 8.0), panel.size - Vector2(24.0, 16.0)); var lock := _locked(); var b: Dictionary = q.build
 	var pk := float(q.swing.peak); var okp: bool = bool(q.swing.stable) and pk <= 70.0
-	_text(_semi(), 14, inner.position + Vector2(0, 15.0), T("C4_HEADLINE") % _f(pk, 0), _good(okp)); _text(_mono(), 12, inner.position + Vector2(372.0, 15.0), T("C4_EMF_NOW") % _f(float(q.E), 3), Color(GridTheme.SODIUM))
+	if _look3(): _text(_semi(), 11, inner.position + Vector2(0, 15.0), T("C4_G_L12_CAP"), GridTheme.G_DIM)   # the goal and the angle are the card's; here only what the keys are
+	else: _text(_semi(), 14, inner.position + Vector2(0, 15.0), T("C4_HEADLINE") % _f(pk, 0), _good(okp))
+	if not _look3(): _text(_mono(), 12, inner.position + Vector2(372.0, 15.0), T("C4_EMF_NOW") % _f(float(q.E), 3), Color(GridTheme.SODIUM))
 	var l12: Dictionary = kit.get("l12", {})
 	for h in hits:
 		var id := str(h.id); var arg = h.arg
 		match id:
-			"vref": _chip(h.rect, _f(float(arg), 2), "AVR pu", is_equal_approx(float(b.vref), float(arg)), id, arg, not lock)
+			"vref": _chip(h.rect, _f(float(arg), 2), "" if _look3() else "AVR pu", is_equal_approx(float(b.vref), float(arg)), id, arg, not lock)
 			"series":
 				var pr := ""; for s in l12.get("series", []): if int(s.pct) == int(arg): pr = str(s.price)
 				_chip(h.rect, "%d %%" % int(arg), _short(pr) if int(arg) > 0 else "", int(b.seriesPct) == int(arg), id, arg, not lock)
@@ -203,6 +205,6 @@ func _draw_panel_body() -> void:
 			"redispatch":
 				var pr2 := ""; for s in l12.get("redispatch", []): if int(s.mw) == int(arg): pr2 = str(s.price)
 				_chip(h.rect, ("−%d MW" % int(arg)) if int(arg) > 0 else "0 MW", _short(pr2) if int(arg) > 0 else "", int(b.reduceMW) == int(arg), id, arg, not lock)
-	_text(_semi(), 11, inner.position + Vector2(0, 150.0), T("C4_PEAKS2"), Color(GridTheme.TEXT, 0.7))
+	if not _look3(): _text(_semi(), 11, inner.position + Vector2(0, 150.0), T("C4_PEAKS2"), Color(GridTheme.TEXT, 0.7))
 	var sw: Dictionary = q.swing; var ok := bool(sw.stable)
 	_text(_mono(), 11, inner.position + Vector2(0, 168.0), ("✓ " if ok else "✗ ") + T("C4_CHK_SYNC") % _f(float(sw.peak), 0) + "   " + ("✓ " if bool(q.ok) and float(sw.peak) <= 70.0 and ok else "· ") + T("C4_CHK_70") + "   " + ("✓ " if bool(q.ok) and float(sw.peak) <= 60.0 and ok else "· ") + T("C4_CHK_60"), _good(ok))   # 1128c B27: lamp 3 is a first swing <= 60 deg (l12 peakDeltaStarDeg)

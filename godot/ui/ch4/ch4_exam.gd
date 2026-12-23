@@ -95,7 +95,7 @@ func _draw_stage3() -> void:
 
 func _draw_rated(r: Rect2) -> void:
 	draw_style_box(_box_sb(0.82), r)
-	_tw(_semi(), 11, r.position + Vector2(12.0, 17.0), T("C4_RATED_CASE"), Color(GridTheme.TEXT, 0.7), r.size.x - 24.0)
+	_tw(_semi(), 11, r.position + Vector2(12.0, 17.0), T("C4_G_RATED") if _look3() else T("C4_RATED_CASE"), Color(GridTheme.TEXT, 0.7), r.size.x - 24.0)
 	var s := 112.0; var o := r.position + Vector2(48.0, r.size.y * 0.55)
 	var V := Vector2(s, 0.0); var a := deg_to_rad(36.87); var I := Vector2(cos(a), sin(a)) * s * 0.9   # screen y down: I lags V, so it points below the axis
 	_arrow(o, o + V, Color.WHITE, 3.0); _text(_mono(), 12, o + V * 0.5 + Vector2(-20, 18), "V = 1", Color.WHITE)
@@ -112,15 +112,15 @@ func _draw_rated(r: Rect2) -> void:
 		_arrow(o + V, o + V + jx2, Color("#FF9A3E", 0.8), 3.0); _text(_mono(), 12, o + V + jx2 * 0.5 + Vector2(14, 8), "jX_s I", Color("#FF9A3E"))
 		draw_arc(o + V, 22.0, -deg_to_rad(53.13), deg_to_rad(36.87) if false else 0.0, 12, Color("#FF9A3E", 0.6), 1.5)
 		_text(_mono(), 11, o + V + Vector2(-110.0, -34.0), T("C4_J_HINT"), Color("#FF9A3E", 0.85))
-		_text(_semi(), 14, o + Vector2(0.0, -r.size.y * 0.32), T("C4_E_HIDDEN"), Color(GridTheme.TEXT, 0.7))
-		if _look3(): _tw(_mono(), 11, r.position + Vector2(12.0, r.size.y - 12.0), T("C4_GLOSS_L3") + "\n" + T("C4_RATED_NOTE"), Color(GridTheme.TEXT, 0.65), r.size.x - 24.0, true)   # 3D: one block, wrapped inside the card
+		if not _look3(): _text(_semi(), 14, o + Vector2(0.0, -r.size.y * 0.32), T("C4_E_HIDDEN"), Color(GridTheme.TEXT, 0.7))
+		if _look3(): _tw(_mono(), 11, r.position + Vector2(12.0, r.size.y - 12.0), T("C4_E_HIDDEN"), GridTheme.G_TEXT, r.size.x - 24.0, true)   # 3D: one block, wrapped inside the card
 		else:
 			_text(_mono(), 11, r.position + Vector2(12.0, r.size.y - 52.0), T("C4_GLOSS_PU"), Color(GridTheme.TEXT, 0.6)); _text(_mono(), 11, r.position + Vector2(12.0, r.size.y - 34.0), T("C4_GLOSS_XS"), Color(GridTheme.TEXT, 0.6))
 			_text(_mono(), 12, r.position + Vector2(12.0, r.size.y - 14.0), T("C4_RATED_NOTE"), Color(GridTheme.TEXT, 0.7))
 
 func _draw_night(r: Rect2) -> void:
 	draw_style_box(_box_sb(0.82), r)
-	_tw(_semi(), 11, r.position + Vector2(12.0, 17.0), T("C4_NIGHT") % WorkOrder.num(float(q.night.p)), Color(GridTheme.TEXT, 0.7), r.size.x - 24.0)
+	_tw(_semi(), 11, r.position + Vector2(12.0, 17.0), T("C4_G_NIGHT" if _look3() else "C4_NIGHT") % WorkOrder.num(float(q.night.p)), Color(GridTheme.TEXT, 0.7), r.size.x - 24.0)
 	var s := 150.0 if not _look3() else 118.0; var o := r.position + Vector2(48.0, r.size.y * 0.55); var n: Dictionary = q.night
 	var V := Vector2(s, 0.0); _arrow(o, o + V, Color.WHITE, 3.0); _text(_mono(), 12, o + V + Vector2(6, 4), "V", Color.WHITE)
 	if n.excitation == null or n.deltaDeg == null:
@@ -128,7 +128,7 @@ func _draw_night(r: Rect2) -> void:
 		for k in 10: draw_line(o + ghost * (float(k) / 10.0), o + ghost * ((float(k) + 0.5) / 10.0), Color(GridTheme.SODIUM, 0.45), 2.0)
 		_text(_mono(), 12, o + ghost + Vector2(4, -6), "E ?", Color(GridTheme.SODIUM, 0.6))
 		_text(_semi(), 14, o + ghost + Vector2(-60, -34), T("C4_SET_EXC") if n.excitation == null else T("C4_NO_STEADY"), Color(GridTheme.TEXT, 0.7))
-		if _look3(): _tw(_mono(), 11, r.position + Vector2(12.0, r.size.y - 12.0), T("C4_NIGHT_HINT1") + "\n" + T("C4_QRULE"), Color(GridTheme.TEXT, 0.6), r.size.x - 24.0, true)   # one wrapped block, anchored at the card's foot
+		if _look3(): pass   # the figure card holds the rule, the slider says "not set"
 		else: _text(_mono(), 11, r.position + Vector2(12.0, r.size.y - 30.0), T("C4_NIGHT_HINT1"), Color(GridTheme.TEXT, 0.6)); _text(_mono(), 11, r.position + Vector2(12.0, r.size.y - 12.0), T("C4_QRULE"), Color(GridTheme.TEXT, 0.6))
 		return
 	var e := float(n.excitation); var d := deg_to_rad(float(n.deltaDeg))
@@ -137,6 +137,7 @@ func _draw_night(r: Rect2) -> void:
 	# I = (E - V) / (j X_s) = -j (E - V) / X_s, drawn at the same scale (pu of current)
 	var ec := Vector2(e * cos(d) - 1.0, e * sin(d)); var xs := float(q.xs); var Ic := Vector2(ec.y / xs, -ec.x / xs)
 	var iv := Vector2(Ic.x, -Ic.y) * s * 0.9; _arrow(o, o + iv, Color("#7CC4FF"), 3.0); _text(_mono(), 12, o + iv + Vector2(4, 14), "I", Color("#7CC4FF"))
+	if _look3(): return   # Q is the card's figure
 	_text(_mono(), 12, r.position + Vector2(12.0, r.size.y - 30.0), T("C4_P_Q") % [WorkOrder.num(float(n.p)), _f(float(n.q), 3)], _good(bool(n.taskDone)))
 	_text(_mono(), 11, r.position + Vector2(12.0, r.size.y - 12.0), T("C4_QRULE"), Color(GridTheme.TEXT, 0.6))
 
@@ -178,7 +179,7 @@ func _draw_gauges(r: Rect2) -> void:
 func _draw_pdelta(r: Rect2) -> void:
 	var n: Dictionary = q.night; var e := float(n.excitation) if n.excitation != null else 1.0
 	var xs := float(q.xs); var pmax := e / xs; var ymax := maxf(pmax, float(n.p) * 1.4) * 1.12
-	_text(_semi(), 11, r.position + Vector2(0, -6.0), T("C4_PD_TITLE") % [_f(e, 3), _f(pmax, 3)], Color(GridTheme.TEXT, 0.7) if n.excitation != null else Color(GridTheme.TEXT, 0.45))
+	_text(_semi(), 11, r.position + Vector2(0, -6.0), T("C4_G_PD") % _f(e, 3) if _look3() else T("C4_PD_TITLE") % [_f(e, 3), _f(pmax, 3)], Color(GridTheme.TEXT, 0.7) if n.excitation != null else Color(GridTheme.TEXT, 0.45))
 	draw_rect(r, _bg(Color("#0B1026")))
 	var X := func(d: float) -> float: return r.position.x + r.size.x * d / 180.0
 	var Y := func(p: float) -> float: return r.end.y - r.size.y * clampf(p, 0.0, ymax) / ymax

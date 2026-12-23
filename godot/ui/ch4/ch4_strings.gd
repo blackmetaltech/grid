@@ -28,9 +28,9 @@ const S := {
 	# L12 over the hill
 	"C4_KESTREL": "Highfell Falls", "C4_CITY": "the city", "C4_LINE": "%d × 300 km, 220 kV, sending %s MW", "C4_ROTOR": "Rotor angle, E′ against the bus V", "C4_PDELTA": "P-δ: before (blue), after the trip (orange), P_m (white)",
 	"C4_PD_KEY": "the rotor must turn back before δu", "C4_SWING": "Rotor angle through the swing", "C4_STAR70": "★ 70°", "C4_SW_OK": "in step, peak %s°", "C4_SW_NOEQ": "no balance after the trip", "C4_SW_SLIP": "slips a pole past %s°",
-	"C4_AVR_CAP": "AVR SET-POINT", "C4_SERIES_CAP": "SERIES CAPACITORS (both circuits)", "C4_THIRD": "3rd circuit", "C4_PEAKS": "CHECKS", "C4_CHK_SYNC": "stays in step (peak %s°)", "C4_CHK_70": "peak under 70°", "C4_CHK_60": "under 60° (★)",
+	"C4_G_L12_CAP": "AVR set-point (pu) and series capacitors, then the third circuit and less power", "C4_AVR_CAP": "AVR SET-POINT", "C4_SERIES_CAP": "SERIES CAPACITORS (both circuits)", "C4_THIRD": "3rd circuit", "C4_PEAKS": "CHECKS", "C4_CHK_SYNC": "stays in step (peak %s°)", "C4_CHK_70": "peak under 70°", "C4_CHK_60": "under 60° (★)",
 	# L13 the exam
-	"C4_RATED_CASE": "Rated case: V = 1 pu, I = 1 pu, pf 0.8 lagging, X_s = 1.2 pu", "C4_E_HIDDEN": "E = V + jX_s I: close the triangle, predict E", "C4_RATED_NOTE": "I lags V by 36.9°; jX_s I is ⟂ I.",
+	"C4_G_RATED": "Rated case: I = 1 pu at pf 0.8, X_s = 1.2 pu", "C4_G_NIGHT": "Phasors tonight, P = %s pu", "C4_G_PD": "Power against angle at E = %s pu", "C4_RATED_CASE": "Rated case: V = 1 pu, I = 1 pu, pf 0.8 lagging, X_s = 1.2 pu", "C4_E_HIDDEN": "E = V + jX_s I: close the triangle, predict E", "C4_RATED_NOTE": "I lags V by 36.9°; jX_s I is ⟂ I.",
 	"C4_NIGHT": "Night, P = %s pu: the excitation sets E, the governor holds P", "C4_SET_EXC": "Set the excitation", "C4_NO_STEADY": "E too small: no steady angle", "C4_P_Q": "P = %s pu, Q = %s pu",
 	"C4_QRULE": "Q = (E V cos δ − V²) ÷ X_s; Q < 0 is absorbed", "C4_QGAUGE": "Reactive power Q, pu (target −0.2 ± 0.02)", "C4_ABSORBS": "absorbs", "C4_SUPPLIES": "supplies",
 	"C4_DELTA_LIM": "δ = %s° (limit %d°)", "C4_ANS_E": "excitation that does it: E = %s pu", "C4_PRED_ERR": "worst prediction error %s %%", "C4_PRED_CAP": "PREDICT THE RATED CASE, BEFORE YOU RUN | NIGHT EXCITATION",

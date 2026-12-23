@@ -356,7 +356,7 @@ func _calm(s: String) -> String:
 	var out := []
 	for w in s.split(" "):
 		var bare: String = w.trim_suffix(":").trim_suffix(",").trim_prefix("(").trim_suffix(")")
-		out.append(w.to_lower() if bare.length() > 1 and bare == bare.to_upper() and bare != bare.to_lower() and not bare in KEEP_CAPS and not bare.to_int() > 0 and not bare.contains("-") else w)
+		out.append(w.to_lower() if bare.length() > 1 and bare == bare.to_upper() and bare != bare.to_lower() and not bare in KEEP_CAPS and not bare.to_int() > 0 else w)
 	var j := " ".join(out)
 	return j.left(1).to_upper() + j.substr(1)
 func _semi() -> Font: return GridTheme.font("semi")

@@ -190,7 +190,7 @@ func _draw_panel_body() -> void:
 			var arg = h.arg
 			match id:
 				"unit": _chip(h.rect, "%d µF" % int(arg), "", is_equal_approx(sel_unit, float(arg)), id, arg, not lock)
-				"rated": _chip(h.rect, "%d V" % int(arg), T("C4_CAN"), is_equal_approx(sel_rated, float(arg)), id, arg, not lock)
+				"rated": _chip(h.rect, "%d V" % int(arg), "" if _look3() else T("C4_CAN"), is_equal_approx(sel_rated, float(arg)), id, arg, not lock)
 				"conn": _chip(h.rect, "Y" if str(arg) == "Y" else "Δ", "", sel_conn == str(arg), id, arg, not lock)
 				"starter":
 					var pr := ""; for s in kit.get("l11", {}).get("starters", []): if str(s.id) == str(arg): pr = str(s.price)
@@ -199,9 +199,9 @@ func _draw_panel_body() -> void:
 			var n := _count(); _stepper(h.rect, T("C4_CANS").split(" (")[0] if _look3() else T("C4_CANS"), "%d" % n, float(n) / 140.0, "count")
 	var y := inner.position.y + 160.0
 	var hv := hover.get_slice("/", 1) if hover.begins_with("starter/") else str(q.starter)
-	_text(mono, 11, inner.position + Vector2(0, 140.0), T("C4_HINT_" + hv.to_upper()), GridTheme.G_DIM if _look3() else Color(GridTheme.SODIUM, 0.85))
+	if not _look3() or hover.begins_with("starter/"): _text(mono, 11, inner.position + Vector2(0, 140.0), T("C4_HINT_" + hv.to_upper()), GridTheme.G_DIM if _look3() else Color(GridTheme.SODIUM, 0.85))
 	var qb := float(q.bank.qKvar) if q.get("bank") is Dictionary else 0.0
-	_text(mono, 12, inner.position + Vector2(462.0, 92.0), T("C4_BANK_RD") % [_f(qb, 0), _f(float(q.needKvar), 0)], _good(qb >= float(q.needKvar) and bool(q.pass.lead)))
+	_text(mono, 12, inner.position + Vector2(474.0 if _look3() else 462.0, 92.0), T("C4_BANK_RD") % [_f(qb, 0), _f(float(q.needKvar), 0)], _good(qb >= float(q.needKvar) and bool(q.pass.lead)))
 	var checks := [[T("C4_CHK_PF") % _f(float(q.pf), 3), bool(q.pass.pf) and bool(q.pass.lead)], [T("C4_CHK_CAN"), bool(q.pass.can)], [T("C4_CHK_DIP") % _f(float(q.dipPct), 1), bool(q.pass.dip)]]
 	var x := inner.position.x
 	for c in checks:
