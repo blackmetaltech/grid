@@ -228,7 +228,7 @@ func _draw_series() -> void:
 func _series_x() -> void:
 	var xl := float(d.xlOhm); var xc := float(d.xcOhm)
 	_txt(tx("C3_P_RX") % [("%.1f" % float(d.rOhm)), ("%.1f" % xl), ("%.1f" % xc)], Vector2(14, 42), 12, _ink())
-	_txt(tx("C3_P_XC_WHAT"), Vector2(14, 82), 10, _ink(0.55))
+	_txt(tx("C3_P_XC_WHAT"), Vector2(14, 88 if _glass() else 82), 10, _ink(0.55))
 	var bx := 14.0; var bw := W - 28.0
 	draw_rect(Rect2(bx, 52, bw, 16), _ink(0.14))
 	if xl > 0.0:
@@ -247,15 +247,15 @@ func _series_fault() -> void:
 	if bool(d.get("faultDone", false)):
 		var k := float(d.faultKA)
 		draw_rect(Rect2(bx, fy, bw * clampf(k / smax, 0.0, 1.0), 14.0), GridTheme.BAD if k > rating else GridTheme.GOOD)
-		_txt(tx("C3_P_FAULT_FMT") % [("%.2f" % k), ("%.2f" % rating)], Vector2(14, 172), 13, GridTheme.BAD if k > rating else _ink())
+		_txt(tx("C3_P_FAULT_FMT") % [("%.2f" % k), ("%.2f" % rating)], Vector2(14, 176 if _glass() else 172), 13, GridTheme.BAD if k > rating else _ink())
 		_txt(tx("C3_P_FAULT_PLAIN") % ("%.2f" % float(d.faultKA0)), Vector2(14, 190), 11, _ink(0.65))
 		_txt(tx("C3_P_FRES") % ("%.0f" % float(d.get("fResHz", 0.0))), Vector2(14, 206), 11, _ink(0.65))
 	else:
 		var pk = d.get("predKA")
 		if pk != null:
 			draw_rect(Rect2(bx, fy, bw * clampf(float(pk) / smax, 0.0, 1.0), 14.0), Color(GridTheme.BAD if float(pk) > rating else GridTheme.GOOD, 0.55))
-			_txt(tx("C3_P_PRED") % [("%.2f" % float(pk)), ("%.2f" % rating)], Vector2(14, 172), 13, GridTheme.BAD if float(pk) > rating else _ink())
-		_txt(tx("C3_P_PRESS") % ("%02d:%02d" % [t / 60, t % 60]), Vector2(14, 190), 11, _ink(0.65))
+			_txt(tx("C3_P_PRED") % [("%.2f" % float(pk)), ("%.2f" % rating)], Vector2(14, 176 if _glass() else 172), 13, GridTheme.BAD if float(pk) > rating else _ink())
+		if not _glass(): _txt(tx("C3_P_PRESS") % ("%02d:%02d" % [t / 60, t % 60]), Vector2(14, 190), 11, _ink(0.65))
 	var lx := bx + bw * rating / smax
 	draw_line(Vector2(lx, fy - 4.0), Vector2(lx, fy + 18.0), GridTheme.BAD, 2.0)
 	draw_rect(Rect2(bx, fy, bw, 14.0), _ink(0.7), false, 1.2)
