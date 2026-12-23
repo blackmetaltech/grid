@@ -72,13 +72,21 @@ func _draw_stage() -> void:
 	_draw_gauges(Rect2(Vector2(822.0, top), Vector2(maxf(w - 822.0 - 30.0, 300.0), bh)))
 
 ## The 3D exam: the generator hall is Stage3D's; the rated case and the night's phasors stack on the left, the gauges stand on the right, in glass.
+func _has_key() -> bool: return true
 func _draw_stage3() -> void:
 	var top := TOP; var bh := maxf(_stage_bottom() - top - 14.0, 220.0)
-	var cw := minf(380.0, size.x * 0.28)
-	var half := (bh - 12.0) * 0.5
-	_draw_rated(Rect2(Vector2(M + 6.0, top), Vector2(cw, half)))
-	_draw_night(Rect2(Vector2(M + 6.0, top + half + 12.0), Vector2(cw, half)))
-	_draw_gauges(Rect2(Vector2(_right() - cw - M - 6.0, top), Vector2(cw, bh)))
+	var cw := minf(380.0, size.x * 0.28); var half := (bh - 12.0) * 0.5; var nn: Dictionary = q.night
+	var rn := Rect2(Vector2(M, top), Vector2(cw, half)); _draw_night(rn); _pins.append(rn)
+	var ln: Array = [[T("C4_QRULE"), GridTheme.G_DIM]]
+	if nn.deltaDeg != null: ln.push_front([T("C4_DELTA_LIM") % [_f(float(nn.deltaDeg), 1), int(nn.deltaMaxDeg)], _good(float(nn.deltaDeg) < float(nn.deltaMaxDeg))])
+	if bool(q.done):
+		if q.get("answers") is Dictionary: ln.append([T("C4_ANS_E") % _f(float(nn.answerE), 3), GridTheme.SODIUM])
+		ln.append([T("C4_PRED_ERR") % _pe(), _good(float(q.predErrPct) <= 5.0)])
+	var kc := _key(T("K_L13"), ("%s pu" % _f(float(nn.q), 3)) if nn.q != null else T("K_UNKNOWN"), T("K_L13_OF") % [WorkOrder.num(float(nn.qTarget)), WorkOrder.num(float(nn.qTolPu))], bool(nn.taskDone) if nn.q != null else null, ln)
+	if _rest:   # the rated case (the phasors behind the three questions) and the power-angle curve
+		var rr := Rect2(Vector2(M, top + half + 12.0), Vector2(cw, half)); _draw_rated(rr); _pins.append(rr)
+		var pb := Rect2(Vector2(kc.position.x, kc.end.y + 10.0), Vector2(kc.size.x, 214.0))
+		if pb.end.y < panel.position.y - 8.0: draw_style_box(_box_sb(0.82), pb); _pins.append(pb); _draw_pdelta(Rect2(pb.position + Vector2(14.0, 34.0), pb.size - Vector2(28.0, 66.0)))
 	var n: Dictionary = q.night
 	var has_e: bool = n.excitation != null
 	var sg := GridTheme.G_TEXT

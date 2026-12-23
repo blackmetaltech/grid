@@ -119,9 +119,14 @@ func _bracket(c1: Array, c2: Array, lo: float, hi: float, col: Color, margin: fl
 	_text(_mono(), 10, (p1 + p2) * 0.5 + Vector2(6.0, 4.0), (T("C8_SLOW_TAG") if slow else T("C8_FAST_TAG")) + " " + ("+" if margin >= 0.0 else "") + WorkOrder.num(snappedf(margin, 0.001)), _good(good))
 
 ## The 3D feeder: the time-current chart and its legend stay as glass cards over the sky; the recloser and each spur's fuse carry chips, and after the run a fuse says saved or blown.
+func _has_key() -> bool: return true
 func _draw_stage3() -> void:
-	var bh := _cards3_h(); var cs := _cards3(760.0, 430.0, bh)
-	_tcc(cs[0]); _legend(cs[1])
+	_tcc(_chart3(760.0, _cards3_h()))
+	var kl: Array = [[T("C8_LEG_FAST") % int(q.design.fastShots), FAST], [T("C8_LEG_SLOW"), SLOW], ["┄ " + T("C8_LEG_MELT") + ", ─ " + T("C8_LEG_CLEAR"), GridTheme.G_DIM]]
+	for k in q.spurs.size():
+		var su: Dictionary = q.spurs[k]
+		kl.append([T("C8_SPUR_LINE") % [str(su.id), int(su.fuseA), WorkOrder.num(float(su.fastMarginS)), WorkOrder.num(float(su.slowMarginS)), T("C8_YES") if bool(su.fuseLoadOk) else T("C8_NO"), T("C8_YES") if bool(su.fuseMelts) else T("C8_NO"), int(su.iMinA), int(su.iMaxA)], COLS[k] if bool(su.ok) else GridTheme.BAD])
+	_key(T("K_L33"), "%s s" % WorkOrder.num(float(q.marginS)), T("K_L33_OF") % WorkOrder.num(float(q.marginStarS)), _kind() == "ok", kl)
 	var d: Dictionary = q.design; var rev := _revealed()
 	_pin("sub", [T("C8_SUB_PIN")], [GridTheme.G_TEXT], 22.0)
 	_pin("recloser", [T("C8_PICKUP_LINE") % WorkOrder.num(float(d.pickupA)), T("C8_SHOTS_PIN") % int(d.fastShots)], [GridTheme.G_TEXT, GridTheme.G_DIM], 18.0)

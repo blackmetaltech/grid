@@ -92,6 +92,11 @@ func _draw_stage() -> void:
 	var tr := Rect2(Vector2(r.end.x + 16.0, top), Vector2(maxf(w - r.end.x - 46.0, 260.0), bh))
 	_draw_table(tr)
 
+func _givens_text() -> Array:
+	var g: Dictionary = q.givens
+	return [T("C7_GIV_BASE") % [int(g.baseMVA), int(g.kv), WorkOrder.num(g.kaPerPu)], T("C7_GIV_GRID") % [int(g.gridMVA), WorkOrder.num(g.gridZ)], T("C7_GIV_T") % [int(g.xfmrMVA), WorkOrder.num(g.uk), WorkOrder.num(g.xfmrZ)],
+			T("C7_GIV_G") % [WorkOrder.num(g.genMVA), WorkOrder.num(g.xdd), WorkOrder.num(g.genZ)], T("C7_GIV_COUPLER") % [T("C7_OPEN") if str(g.coupler) == "open" else T("C7_CLOSED"), (T("C7_GIV_R") % WorkOrder.num(g.reactor)) if float(g.reactor) > 0.0 and str(g.coupler) != "open" else ""]]
+
 func _draw_table(tr: Rect2) -> void:
 	draw_style_box(_box_sb(0.82), tr)
 	_text(_semi(), 11, tr.position + Vector2(12, 18), T("C7_TABLE") if _revealed() else T("C7_GIV_CAP"), Color(GridTheme.TEXT, 0.7))
@@ -102,9 +107,7 @@ func _draw_table(tr: Rect2) -> void:
 			_text(_mono(), 12, Vector2(tr.position.x + 12, y), "%s  %s kA" % [str(d.id), WorkOrder.num(float(d.kA))], GridTheme.BAD if bool(d.over) else GridTheme.TEXT)
 			y += 18.0
 	else:
-		var g: Dictionary = q.givens
-		var lines := [T("C7_GIV_BASE") % [int(g.baseMVA), int(g.kv), WorkOrder.num(g.kaPerPu)], T("C7_GIV_GRID") % [int(g.gridMVA), WorkOrder.num(g.gridZ)], T("C7_GIV_T") % [int(g.xfmrMVA), WorkOrder.num(g.uk), WorkOrder.num(g.xfmrZ)],
-			T("C7_GIV_G") % [WorkOrder.num(g.genMVA), WorkOrder.num(g.xdd), WorkOrder.num(g.genZ)], T("C7_GIV_COUPLER") % [T("C7_OPEN") if str(g.coupler) == "open" else T("C7_CLOSED"), (T("C7_GIV_R") % WorkOrder.num(g.reactor)) if float(g.reactor) > 0.0 and str(g.coupler) != "open" else ""]]
+		var lines := _givens_text()
 		var cl := []
 		for ln in lines: cl.append([ln, Color(GridTheme.TEXT, 0.85)])
 		cl.append([T("C7_GIV_CHAIN"), GridTheme.SODIUM])
@@ -119,10 +122,15 @@ func _draw_table(tr: Rect2) -> void:
 		else: _text(_semi(), 11, Vector2(tr.position.x + 12, tr.end.y - 14), n1t, _good(sec))
 
 ## The 3D substation: the place is Stage3D's; the givens / duty table stays in glass on the right and each part of the board gets a chip.
+func _has_key() -> bool: return true
 func _draw_stage3() -> void:
-	var w := _right(); var top := TOP; var bh := minf(_stage_bottom() - top - 12.0, 380.0)
-	var tw := minf(400.0, w * 0.3)
-	_draw_table(Rect2(Vector2(w - tw - M, top), Vector2(tw, bh)))
+	var rv := _revealed(); var ln: Array = []; var n1: Dictionary = q.n1; var sec := bool(n1.secure) and float(n1.vPu) >= 0.94
+	if rv:
+		ln.append([T("C7_ZTH") % WorkOrder.num(float(q.zthPu)), GridTheme.G_TEXT])
+		for d in q.duty: ln.append(["%s  %s kA" % [str(d.id), WorkOrder.num(float(d.kA))], GridTheme.BAD if bool(d.over) else GridTheme.G_TEXT])
+	else: for t in _givens_text(): ln.append([t, GridTheme.G_TEXT])
+	ln.append([(T("C7_N1_OK") % WorkOrder.num(float(n1.vPu))) if sec else T("C7_N1_BAD"), _good(sec)])
+	_key(T("K_L23"), ("%s kA" % WorkOrder.num(float(q.faultKA))) if rv else T("K_UNKNOWN"), T("K_L23_OF") % WorkOrder.num(float(q.ratingKA)), bool(q.get("ok", false)) if rv else null, ln)
 	var g: Dictionary = q.givens; var dim := GridTheme.G_DIM; var txt := GridTheme.G_TEXT
 	_pin("incomer", [T("C7_GRID"), T("C7_Z") % WorkOrder.num(float(g.gridZ))], [txt, dim], 20.0)
 	_pin("xfmr", [T("C7_T1") % WorkOrder.num(float(g.xfmrZ))], [txt], 20.0)

@@ -60,7 +60,8 @@ func _draw_stage() -> void:
 	var cx := th.end.x + 12.0; var cwid := tr.position.x - 12.0 - cx
 	_charts(Rect2(Vector2(cx, top), Vector2(cwid, bh)))
 
-func _readings(tr: Rect2) -> void:
+func _readings(tr: Rect2) -> void: _lines(tr, T("C8_L34_TITLE"), _read_lines())
+func _read_lines() -> Array:
 	var lines := []
 	lines.append([T("C8_FIRM_LINE") % [int(q.n), WorkOrder.num(float(q.sizeMva)), WorkOrder.num(float(q.totalMva)), WorkOrder.num(float(q.firmMva)), WorkOrder.num(float(q.peakMva))], _good(float(q.shortfallMva) <= 0.0)])
 	lines.append([T("C8_TRIP_LINE") % [WorkOrder.num(float(q.tripHour)), WorkOrder.num(float(q.sizeMva) * 1.5)], Color(GridTheme.TEXT, 0.85)])
@@ -68,10 +69,10 @@ func _readings(tr: Rect2) -> void:
 	lines.append([T("C8_UNSERVED") % WorkOrder.num(float(q.unservedMWh)), Color(GridTheme.TEXT, 0.85)])
 	if bool(q.overheat): lines.append([T("C8_L34_HOT"), HOT])
 	lines.append([T("C8_L34_GLOSS_AGE"), Color(GridTheme.TEXT, 0.6)]); lines.append([T("C8_L34_GLOSS_FIRM"), Color(GridTheme.TEXT, 0.6)])
-	_lines(tr, T("C8_L34_TITLE"), lines)
+	return lines
 
 ## The temperatures through the day and the load against what is served.
-func _charts(box: Rect2) -> void:
+func _charts(box: Rect2, one := false) -> void:
 	var day: Dictionary = q.day; var n: int = (day.hotC as Array).size(); var step := float(q.stepMin) / 60.0
 	var hot_peak := float(q.hotPeakC); var lim := float(q.hotLimitC)
 	var tmin := 20.0; var tmax := maxf(180.0, ceilf((hot_peak + 5.0) / 20.0) * 20.0)
@@ -87,6 +88,7 @@ func _charts(box: Rect2) -> void:
 	if not bool(q.notRestored): var bx := trip + float(q.restoredAtH); draw_line(_pt(bx, tmin), _pt(bx, tmax), Color(GridTheme.GOOD, 0.7), 1.5); _text(_mono(), 10, _pt(bx, tmax) + Vector2(4.0, 28.0), T("C8_BACK_TAG"), GridTheme.GOOD)
 	_poly(oil, OIL, 2.0); _poly(hot, HOT, 3.0)
 	_text(_mono(), 10, pr.position + Vector2(10.0, 14.0), T("C8_LEG_HOT"), HOT); _text(_mono(), 10, pr.position + Vector2(260.0 if _look3() else 160.0, 14.0), T("C8_LEG_OIL"), OIL)
+	if one: return
 	var p2 := Rect2(Vector2(cx, p1.end.y + 12.0), Vector2(cwid, bh - p1.size.y - 12.0))
 	var lmax := 0.0
 	for i in n: lmax = maxf(lmax, float(day.loadMva[i]))
@@ -101,13 +103,13 @@ func _charts(box: Rect2) -> void:
 	_text(_mono(), 10, (plot.r as Rect2).position + Vector2(10.0, 14.0), T("C8_LEG_LOAD"), GridTheme.TEXT); _text(_mono(), 10, (plot.r as Rect2).position + Vector2(130.0, 14.0), T("C8_LEG_SERVED"), GridTheme.GOOD)
 
 ## The 3D substation: the two day charts and the readings stay as glass cards; the transformers, the bus section, the tie and the town carry the thermometer's numbers as chips.
+func _has_key() -> bool: return true
 func _draw_stage3() -> void:
 	var w := _right(); var bh := _cards3_h(440.0)
 	var cwid := minf(minf(w * 0.28, 540.0), w * 0.5 - 110.0)   # 11-28 (Sigrid): narrower and shorter, so the village shows; clear of the clock
-	var cr := Rect2(Vector2(M, TOP), Vector2(cwid, bh)); _charts(cr)
-	var rw := minf(w * 0.3, 440.0)
-	var rr := Rect2(Vector2(w - M - rw, TOP), Vector2(rw, minf(bh, 380.0))); _readings(rr)
-	_pins.append(cr); _pins.append(rr)
+	var cr := Rect2(Vector2(M, TOP), Vector2(cwid, bh if _rest else bh * 0.58)); _charts(Rect2(cr.position, Vector2(cwid, bh)), not _rest)   # the temperatures; the load chart comes with the numbers
+	_key(T("K_L34"), "%s °C" % WorkOrder.num(float(q.hotPeakC)), T("K_L34_OF") % int(q.hotLimitC), float(q.hotPeakC) <= float(q.hotLimitC), _read_lines())
+	_pins.append(cr)
 	var hot := float(q.hotPeakC); var lim := float(q.hotLimitC); var d: Dictionary = q.design
 	var l3 = app.get("grid_world").look3d
 	_pin("tx1", [T("C8_TX_TRIP") % WorkOrder.num(float(q.tripHour))], [GridTheme.BAD], 18.0)

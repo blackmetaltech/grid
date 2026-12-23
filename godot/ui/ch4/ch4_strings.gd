@@ -2,6 +2,14 @@ class_name Ch4Strings
 extends RefCounted
 ## Chapter 4 UI strings (registered by GridUi.load_strings beside GridStrings.S). Keys must be unique across chapters: prefix them C4_.
 const S := {
+	# the key card (12-24): the one figure that decides the job, and the link to the rest
+	"K_MORE": "The numbers  ▸", "K_LESS": "Hide the numbers  ▾", "K_UNKNOWN": "?", "K_RUN": "run it to find out",
+	"K_L10": "Neutral current", "K_L10_OF": "at most %s A, %s %% of the biggest phase", "K_L10_BARS": "Current per wire, A", "K_L10_FAR": "Far pole, phase %s: %s V", "K_L10_RATED": "the wire is rated %d A",
+	"K_L11": "Power factor of the estate", "K_L11_OF": "needs %s", "K_L12": "Peak swing after the trip", "K_L12_OF": "falls out of step at %s°", "K_L12_NONE": "no balance after the trip",
+	"K_L13": "Reactive power tonight", "K_L13_OF": "target %s, give or take %s pu", "K_L23": "Fault current at feeder F1", "K_L23_OF": "the breaker is rated %s kA",
+	"K_L24": "Spare time at the tightest pair", "K_L24_OF": "after the 0.3 s relays must leave", "K_L25": "The fault clears in", "K_L25_OF": "the machine holds for %d ms", "K_L26": "City price at 20:00", "K_L26_ASK": "your prediction, $/MWh", "K_L26_OF": "the corridor carries at most %d MW",
+	"K_L31": "Lowest voltage at the peak", "K_L31_OF": "at %s; the floor is %s V", "K_L32": "Minutes off per customer a year", "K_L32_OF": "at most %s", "K_L33": "Tightest fuse margin", "K_L33_OF": "third lamp needs %s s everywhere",
+	"K_L34": "Hottest spot in the transformer", "K_L34_OF": "protection trips at %d °C", "K_L35": "Highest voltage at noon", "K_L35_OF": "at %s; the ceiling is %s V",
 	"C4_LOCKED": "The build is locked while the clock runs. Stop the clock to change it.", "C4_SPENT": "%s of %s",
 	# L10 the street
 	"C4_POLE": "pole %d", "C4_NEUTRAL": "N", "C4_TX": "transformer", "C4_CHAIN": "I_a + I_b + I_c, tip to tail",

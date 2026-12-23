@@ -33,6 +33,7 @@ func _press(h: Dictionary, _p: Vector2) -> void:
 		var nx: Array = opts[(i + 1) % opts.size()]; _act("setCommitment", [str(p.id), int(nx[0]), int(nx[1])])
 
 func _draw_panel_body() -> void:
+	if _look3() and GridTheme.charts_folded: (edits["lambda20"] as LineEdit).position = _home   # the charts are folded: the box is back in the panel
 	var inner := Rect2(panel.position + Vector2(12.0, 8.0), panel.size - Vector2(24.0, 16.0))
 	_text(_semi(), 10, inner.position + Vector2(0, 12), T("C7_MODE_CAP"), Color(GridTheme.TEXT, 0.65)); _text(_semi(), 10, inner.position + Vector2(0, 78), T("C7_WINDOW_CAP"), Color(GridTheme.TEXT, 0.65))
 	if _phone(): _text(_semi(), 10, inner.position + Vector2(190, 12), T("C7_PREDICT_LAM"), GridTheme.SODIUM)
@@ -49,6 +50,7 @@ func _draw_panel_body() -> void:
 			var l: Dictionary = q.lambda20
 			_text(_mono(), 12, inner.position + Vector2(480, 104), "20:00 %s %s / %s %s" % [T("C7_LAM_G"), str(l.g), T("C7_LAM_S"), str(l.s)], GridTheme.TEXT)
 
+func _has_key() -> bool: return true
 func _draw_stage() -> void:
 	var l3 := _look3()
 	var w := _right() if l3 else size.x; var top := _stage_top(); var bh := _stage_h(240.0)
@@ -80,7 +82,19 @@ func _draw_stage() -> void:
 	_poly(dem, GridTheme.TEXT, 2.0)
 	# right: the corridor and the prices
 	var sr := Rect2(Vector2(r.end.x + 16.0, top if not l3 else 156.0), Vector2(maxf(w - r.end.x - 46.0, 300.0) if not l3 else minf(w - r.end.x - 46.0, 520.0), bh))
-	if rev:
+	if l3:
+		_pins.append(r); var ed: LineEdit = edits["lambda20"]; var kl: Array = []
+		if rev:
+			var l20: Dictionary = q.lambda20
+			kl.append([T("C7_COST") % str(q.costText), GridTheme.G_TEXT]); kl.append(["%s %s, %s %s" % [T("C7_LAM_G"), str(l20.g), T("C7_LAM_S"), str(l20.s)], GridTheme.G_TEXT])
+			if q.get("trip") != null: kl.append([T("C7_TRIP") % str(q.trip.time), GridTheme.BAD])
+		else: kl = [[T("C7_G26_LAMBDA"), GridTheme.G_DIM], [T("C7_G26_CORR"), GridTheme.G_DIM]]
+		var okj: bool = str(q.get("kind", "")) == "" or q.get("kind") == null
+		var kc := _key(T("K_L26") if rev else T("K_L26") + ", " + T("K_L26_ASK"), (T("C7_MWH") % str(q.lambda20.s)) if rev else "", T("K_L26_OF") % int(q.corridorMW), okj if rev else null, kl)
+		ed.position = _home if rev else Vector2(kc.position.x + 14.0, kc.position.y + 34.0)
+		sr = Rect2(Vector2(kc.position.x, kc.end.y + 10.0), Vector2(kc.size.x, 0.0)); bh = minf(320.0, panel.position.y - 12.0 - sr.position.y); sr.size.y = bh
+	if l3 and (not rev or not _rest or bh < 220.0): pass
+	elif rev:
 		(edits["lambda20"] as LineEdit).position = _scr(_home) if _phone() else _home   # phone: the panel is drawn scaled into the slot
 		_frame(Rect2(sr.position, Vector2(sr.size.x, bh * 0.5 - 6.0)), 0.0, 24.0, -500.0, 600.0, false, false, "", T("C7_FLOW"))
 		var fl := []
@@ -114,7 +128,7 @@ func _draw_stage() -> void:
 				GridText.dm(self, _mono(), sr.position + Vector2(14, bh * 0.5 + 92.0), T("C7_G26_CORR"), HORIZONTAL_ALIGNMENT_LEFT, sr.size.x - 28.0, GridTheme.fs(11), -1, Color(GridTheme.TEXT, 0.75))
 				_text(_semi(), 11, sr.position + Vector2(14, bh * 0.5 + 138.0), T("C7_PREDICT_LAM"), GridTheme.SODIUM)
 				(edits["lambda20"] as LineEdit).position = sr.position + Vector2(14, bh * 0.5 + 146.0)
-	if l3: _top_y = top + 64.0 + bh + 8.0 if false else top + bh + 8.0; _pins3()
+	if l3: _top_y = r.end.y + 8.0; _pins3()
 
 ## The 3D dispatch: a chip on the control room (the rule), on each plant (its output this hour once run) and on the corridor.
 func _pins3() -> void:

@@ -42,6 +42,7 @@ func _draw_panel_body() -> void:
 		var ok := bool(q.stable)
 		_text(_mono(), 12, inner.position + Vector2(300, 152), (T("C7_TCR") % int(q.tCrMs)) + "   " + (T("C7_MARGIN_MS") % int(q.marginMs)), _good(ok))
 
+func _has_key() -> bool: return true
 func _draw_stage() -> void:
 	var l3 := _look3()
 	var w := _right() if l3 else size.x; var top := _stage_top(); var bh := _stage_h(220.0)
@@ -74,7 +75,14 @@ func _draw_stage() -> void:
 		var dp := _pt(float(q.clearAtDeg), float(c.pm)); draw_circle(dp, 5.0, GridTheme.TEXT)
 	# the swing in time
 	var sr := Rect2(Vector2(r.end.x + 16.0, top if not l3 else 156.0), Vector2(maxf(w - r.end.x - 46.0, 280.0) if not l3 else minf(w - r.end.x - 46.0, 440.0), bh))
-	if _revealed() and not (q.trace.t as Array).is_empty():   # the query's trace can be empty: then only the verdict shows
+	if l3:
+		_pins.append(r); var kl: Array = [[T("C7_CLEAR_SUM") % [int(q.relayMs), int(q.breakerMs), int(q.design.cycles)], GridTheme.G_TEXT]]
+		if _revealed(): kl.append([T("C7_STABLE") if bool(q.stable) else T("C7_SLIPS"), _good(bool(q.stable))]); kl.append([(T("C7_TCR") % int(q.tCrMs)) + ", " + (T("C7_MARGIN_MS") % int(q.marginMs)), _good(bool(q.stable))])
+		else: for g in ["C7_G25_Z1", "C7_G25_Z2", "C7_G25_IDMT", "C7_GLOSS_PM"]: kl.append([T(g), GridTheme.G_DIM])
+		var kc := _key(T("K_L25"), "%d ms" % int(q.clearMs), T("K_L25_OF") % int(q.tCrMs), int(q.clearMs) <= int(q.tCrMs), kl)
+		sr = Rect2(Vector2(kc.position.x, kc.end.y + 10.0), Vector2(kc.size.x, 230.0))
+	if l3 and (not _rest or not _revealed() or sr.end.y > panel.position.y - 8.0): pass
+	elif _revealed() and not (q.trace.t as Array).is_empty():   # the query's trace can be empty: then only the verdict shows
 		var tr: Dictionary = q.trace; var tmax := float(tr.t[tr.t.size() - 1]); tmax = maxf(tmax, 1.0)
 		_frame(sr, 0.0, tmax, 0.0, 200.0, false, false, "t, s", T("C7_SWING"))
 		var pts := []

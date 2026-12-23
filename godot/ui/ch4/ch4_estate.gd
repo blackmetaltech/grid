@@ -65,13 +65,15 @@ func _draw_stage() -> void:
 	_text(_mono(), 11, Vector2(300.0, by - 8.0), T("C4_ESTATE_BUS"), Color(GridTheme.TEXT, 0.6))
 
 ## The 3D estate: the motor hall, the bank and the pump house are Stage3D's; here the two charts (glass) and a chip on each place.
+func _has_key() -> bool: return true
 func _draw_stage3() -> void:
-	var w := _vs().x
 	_draw_triangle(Vector2(150.0, 205.0))
-	var bw := minf(w * 0.40, w - 790.0 - 20.0)
-	var tr_r := Rect2(Vector2(maxf(w * 0.58, 760.0), 118.0), Vector2(bw, 190.0)) if w >= 1250.0 else Rect2(Vector2(w - 360.0 - 14.0, 118.0), Vector2(360.0, 190.0))
-	_draw_bus_trace(tr_r)
-	_pins.append(Rect2(Vector2(150.0, 205.0) + Vector2(-122.0, -98.0), Vector2(290.0, 248.0))); _pins.append(tr_r)   # 11-28b: the chips step clear of both charts (the motors chip printed over the triangle at 1280x800)
+	_pins.append(Rect2(Vector2(28.0, 107.0), Vector2(290.0, 206.0)))
+	var qb := float(q.bank.qKvar) if q.get("bank") is Dictionary else 0.0
+	var kc := _key(T("K_L11"), _f(float(q.pf), 3), T("K_L11_OF") % WorkOrder.num(float(q.pfMin)), bool(q.pass.pf) and bool(q.pass.lead), [
+		[T("C4_NEED") % [_f(float(q.needKvar), 0), WorkOrder.num(float(q.pfMin))], GridTheme.G_TEXT], [T("C4_BANKQ") % _f(qb, 0), _good(bool(q.pass.pf))]])
+	if _rest:   # the bus voltage while the pump starts: the second chart, under the card
+		var tr_r := Rect2(Vector2(kc.position.x, kc.end.y + 10.0), Vector2(kc.size.x, 200.0)); _draw_bus_trace(tr_r); _pins.append(tr_r)
 	var dim := GridTheme.G_DIM
 	_pin("motors", [T("C4_MOTORS") % [int(q.estateKw), _f(float(q.estatePf), 2)], T("C4_BUSV") % _f(float(q.vBusPu) * 100.0, 1)], [GridTheme.G_TEXT, _good(float(q.vBusPu) >= 0.94)], 20.0)
 	var b = q.get("bank")
@@ -87,7 +89,7 @@ func _draw_stage3() -> void:
 func _draw_triangle(c: Vector2) -> void:
 	var P := 500.0; var qm := float(q.motorsKvar); var qb := float(q.bank.qKvar) if q.get("bank") is Dictionary else 0.0; var qn := float(q.qNetKvar)
 	var sc := 150.0 / 520.0
-	draw_style_box(_box_sb(0.82), Rect2(c + Vector2(-122.0, -98.0), Vector2(290.0, 248.0)))
+	draw_style_box(_box_sb(0.82), Rect2(c + Vector2(-122.0, -98.0), Vector2(290.0, 206.0 if _look3() else 248.0)))
 	_text(_semi(), 11, c + Vector2(-110.0, -80.0), T("C4_TRIANGLE"), Color(GridTheme.TEXT, 0.7))
 	var o := c + Vector2(-100.0, 70.0)
 	var pv := Vector2(P * sc, 0.0)
@@ -98,6 +100,7 @@ func _draw_triangle(c: Vector2) -> void:
 		_arrow(o + pv + Vector2(0.0, -qm * sc), o + pv + Vector2(0.0, -qn * sc), Color(GridTheme.LIVE), 3.0)
 		_text(_mono(), 11, o + pv + Vector2(6.0, -(qm - qb * 0.5) * sc), "−%s" % _f(qb, 0), Color(GridTheme.LIVE))
 	_arrow(o, o + pv + Vector2(0.0, -qn * sc), _good(bool(q.pass.pf)), 3.0)
+	if _look3(): return   # glass: the power factor and the kVAr are the key card's
 	_text(_mono(), 14, c + Vector2(-110.0, 104.0), "pf %s" % _f(float(q.pf), 3), _good(bool(q.pass.pf) and bool(q.pass.lead)))
 	_text(_mono(), 11, c + Vector2(-110.0, 118.0), T("C4_NEED") % [_f(float(q.needKvar), 0), WorkOrder.num(float(q.pfMin))], Color(GridTheme.TEXT, 0.75))
 	_text(_mono(), 11, c + Vector2(-110.0, 132.0), T("C4_BANKQ") % _f(qb, 0), _good(bool(q.pass.pf)))
