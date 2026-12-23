@@ -65,6 +65,12 @@ static func settings(size: int, col: Color, kind := "sans") -> LabelSettings:
 	_ls[k] = s
 	return s
 
+## Recolours a label made by `label` (glass, 12-24). Its colour comes from its LabelSettings, which are shared, and a theme colour override does not reach them.
+static func tint(l: Label, col: Color) -> void:
+	if look2 and l.label_settings != null:
+		if l.label_settings.font_color != col: l.label_settings = l.label_settings.duplicate(); l.label_settings.font_color = col
+	else: l.add_theme_color_override("font_color", col)
+
 static func label(text: String, size := 16, col: Color = TEXT, kind := "sans") -> Label:
 	var l := Label.new(); l.text = text; l.label_settings = settings(size, col, kind)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -142,6 +148,9 @@ static func fig_row(b: Button, title: String, sub: String, fig: String, on := fa
 		if str(it[0]) == "": continue
 		var l := label(str(it[0]), 16, it[1], "sans"); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(l)
 	var fl := label(fig, 16, SODIUM if on else G_TEXT, "sans"); fl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hb.add_child(fl)
+	if on:   # on or bought: a sodium rule at the left, a wash, and the word itself (never colour alone)
+		for k in ["normal", "disabled", "hover", "pressed", "hover_pressed"]:
+			var ob := (b.get_theme_stylebox(k) as StyleBoxFlat).duplicate() as StyleBoxFlat; ob.bg_color = Color(SODIUM, 0.16 if k.begins_with("hover") else 0.10); ob.border_color = SODIUM; ob.border_width_left = 3; ob.border_width_bottom = 0; b.add_theme_stylebox_override(k, ob)
 	b.tooltip_text = title + ((", " + sub) if sub != "" else "")
 
 ## A folded block (12-19): a link that reads "title ▸"; a press shows `body` under it and the link reads "title ▾". `on_toggle` runs after each press

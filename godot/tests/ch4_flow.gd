@@ -63,7 +63,7 @@ func _initialize() -> void:
 	# the 3D layout of L12: two charts (P-delta left of the clock, the swing trace right of it) and a chip; the rotor and the numbers wait behind the chip
 	hy.size = Vector2(1920, 1080)
 	var rc: Dictionary = hy._l12_rects(); var mid := 1920.0 * 0.5
-	T.check(rc.has("pdelta") and rc.has("swing") and rc.has("more") and not rc.has("rotor") and not rc.has("numbers"), "L12 in 3D: only the P-delta chart and the swing trace until the chip is pressed (%s)" % str(rc.keys()))
+	T.check(rc.has("pdelta") and rc.has("swing") and rc.has("more") and not rc.has("rotor") and not rc.has("numbers"), "L12 in 3D: the rotor wheel and the numbers have no place until the link is pressed (%s)" % str(rc.keys()))
 	T.check((rc.pdelta as Rect2).end.x < mid - 90.0 and (rc.swing as Rect2).position.x > mid + 90.0, "L12 in 3D: no chart stands under the clock")
 	hy._tog("more"); rc = hy._l12_rects()
 	T.check(rc.has("rotor") and rc.has("numbers") and (rc.rotor as Rect2).position.y > (rc.pdelta as Rect2).end.y, "L12 in 3D: the chip brings the rotor wheel and the numbers, in a second row")

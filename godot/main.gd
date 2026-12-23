@@ -99,6 +99,24 @@ func game_camera(spec: String) -> void:
 			var cs2 = root.get_node_or_null("career")
 			if cs2 != null: cs2.drawer_sc.scroll_vertical = int(part.get_slice("=", 1)) if part.contains("=") else 100000
 			return
+		elif part.begins_with("press=") or part == "folds" or part == "rest": _qa_open(part); return   # QA (12-24): press a button by its node name; open every fold; open every glass chart card
+		elif part.begins_with("carplay="):   # QA (12-24): play the Career's quarters with no work ordered ("carplay=8"; "carplay=40/incident" stops at the first incident)
+			var pq := part.substr(8).split("/"); var cs3 = root.get_node_or_null("career")
+			for i in 90:
+				var cq: Dictionary = b.q("career")
+				if cs3 == null or cq.get("ending") != null or int(cq.get("t", 0)) >= int(pq[0]) or (pq.size() > 1 and str(cq.phase) == pq[1]): break
+				b.act("careerEndQuarter", [true])
+			if cs3 != null: cs3.refresh()
+			return
+		elif part.begins_with("carsheet="):   # QA (12-24): one Career sheet on its own (incidents, quarter, review, ending)
+			var cs4 = root.get_node_or_null("career")
+			match part.substr(9):
+				"incidents": CareerSheets.incidents(cs4)
+				"quarter": CareerSheets.quarter(cs4, Callable())
+				"review": CareerSheets.review(cs4, (cs4.d.reviews as Array).size() - 1, Callable())
+				"ending": CareerSheets.ending(cs4)
+			return
+		elif part == "finale": ChfEnd.open(self); return
 		elif part == "no3d": get_viewport().disable_3d = true; return   # QA (12-19): interface shots on a machine with no GPU (the 3D pass costs seconds a frame there)
 		elif part.begins_with("paper="): game_on_changed(); PaperKit.qa(self, part.substr(6))   # QA: open a paper screen (menu, jobs, workorder, report)
 		elif part.begins_with("ui="): game_on_changed(); chrome.qa_ui(part.substr(3))   # QA: tray / tag state, see GridChrome.qa_ui
@@ -136,6 +154,18 @@ func game_camera(spec: String) -> void:
 	var later := OS.get_environment("CB_CAM_LATER")   # QA captures: a second spec after CB_CAM_LATER_AT seconds (a tick that lights a town on camera)
 	if later != "" and spec != later:
 		get_tree().create_timer(float(OS.get_environment("CB_CAM_LATER_AT")) if OS.get_environment("CB_CAM_LATER_AT") != "" else 4.0).timeout.connect(func(): game_camera(later))
+
+func _qa_open(what: String) -> void:
+	for n in root.find_children("*", "Control", true, false):
+		var c := n as Control
+		if not c.is_visible_in_tree(): continue
+		if what == "rest":
+			for k in ["_rest", "_givens", "show_card"]:
+				if k in c and c.get(k) is bool: c.set(k, true)
+			if "_sig" in c: c.set("_sig", "")
+			for m in ["layout", "refresh"]: if c.has_method(m) and ("_rest" in c or "_givens" in c or "show_card" in c): c.call(m); break
+			c.queue_redraw()
+		elif c is Button and not (c as Button).disabled and (what == "folds" and str(c.name).begins_with("Fold") or what.begins_with("press=") and str(c.name) == what.substr(6)): (c as Button).pressed.emit()
 
 ## CB_SEQ for audit captures (debug builds): steps "secs:what" separated by ';', each run that many seconds after start.
 ## what = @name (save the window to $CB_SHOT_DIR/name.png), quit, or a CB_CAM spec (act=..., ff=n, paper=report, camera words).

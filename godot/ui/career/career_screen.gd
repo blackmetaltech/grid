@@ -34,6 +34,7 @@ var colour := "load"
 var msg := ""
 var msg_good := true
 var compact := false
+var guide_open := false    ## a phone: the guide's steps are unfolded
 var info_open := false     ## glass: the picked section's feeder figures are shown (a tap on "Feeder ..." under its name)
 var _open := {}            ## glass: which board rows are open (a row is one line until it is tapped): "ready", "veg", a project kind
 var map: CareerMap
@@ -203,11 +204,16 @@ func _quiet_stats() -> void:
 	stat_box.add_theme_constant_override("separation", 24 if compact else 48)
 	bar_saifi.visible = false
 	for k in ["health", "crews"]: ((stats[k] as Label).get_parent() as Control).visible = false
-	var gr := GridContainer.new(); gr.name = "QuietStats"; gr.columns = 2; gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	gr.add_theme_constant_override("h_separation", 16); gr.add_theme_constant_override("v_separation", 0); stat_box.add_child(gr)
-	for it in [["saifi", T("CAR_G_CUTS")], ["health", T("CAR_G_HEALTH")], ["crews", T("CAR_G_CREWS")]]:
-		gr.add_child(GridTheme.label(str(it[1]), 16, GridTheme.G_DIM, "sans"))
-		var vl := GridTheme.label("", 16, GridTheme.G_TEXT, "sans"); vl.name = "Quiet_" + str(it[0]); gr.add_child(vl); stats["q_" + str(it[0])] = vl
+	# three short columns beside the bar (a name over a value) fill the strip's right half; a narrow phone stacks them as a table
+	var wide := app.vw() >= 1100.0
+	var gr := GridContainer.new(); gr.name = "QuietStats"; gr.columns = 3 if wide else 2; gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gr.add_theme_constant_override("h_separation", 24 if compact else 36); gr.add_theme_constant_override("v_separation", 2 if wide else 0); stat_box.add_child(gr)
+	var its: Array = [["saifi", T("CAR_G_CUTS")], ["health", T("CAR_G_HEALTH")], ["crews", T("CAR_G_CREWS")]]
+	for it in its:
+		if wide: gr.add_child(GridTheme.label(str(it[1]), 16, GridTheme.G_DIM, "sans"))
+	for it in its:
+		if not wide: gr.add_child(GridTheme.label(str(it[1]), 16, GridTheme.G_DIM, "sans"))
+		var vl := GridTheme.label("", 18 if wide and not compact else 16, GridTheme.G_TEXT, "sans"); vl.name = "Quiet_" + str(it[0]); gr.add_child(vl); stats["q_" + str(it[0])] = vl
 
 func _stat(cap: String, minw: float, big := false) -> Label:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.custom_minimum_size.x = minw; stat_box.add_child(v)
@@ -303,24 +309,26 @@ func refresh() -> void:
 	timeline.set_data(d)
 	var inc := str(d.phase) == "incident"
 	end_btn.text = T("CAR_END_Q_INC") if inc else T("CAR_END_Q"); end_btn.disabled = ended
-	(stats.cash as Label).text = str(d.cashText); (stats.cash as Label).add_theme_color_override("font_color", _ink() if float(d.cash) >= 0.0 else _bad())
+	(stats.cash as Label).text = str(d.cashText); GridTheme.tint(stats.cash as Label, _ink() if float(d.cash) >= 0.0 else _bad())
 	(stats.cash as Label).tooltip_text = T("CAR_CASH_LIM") % str(d.creditText)
 	if bool(d.get("borrowing", false)): (stats.cash as Label).text = T("CAR_CASH_DEBT") % str(d.cashText)
 	(stats.owed as Label).text = T("CAR_CASH_OWED") % [str(d.get("owedText", "")), str(d.get("cashAfterText", ""))] if str(d.get("owedText", "")) != "" and float(d.get("committedQ", 0.0)) > 0.0 else ""
 	(stats.standing as Label).text = "\n".join([_keep_items(str(d.get("standingText", ""))), str(d.get("ownersDueText", ""))].filter(func(x): return x != "")); (stats.standing as Label).visible = not compact   # a phone has no room for a third line: there it is the cash tooltip
 	if CareerKit.glass(): (stats.standing as Label).visible = false
 	if (compact or CareerKit.glass()) and (stats.standing as Label).text != "": (stats.cash as Label).tooltip_text += "\n" + (stats.standing as Label).text
-	(stats.owed as Label).add_theme_color_override("font_color", Color(_ink(), 0.62) if not str(d.get("cashAfterText", "")).begins_with("-") else _bad())
+	GridTheme.tint(stats.owed as Label, Color(_ink(), 0.62) if not str(d.get("cashAfterText", "")).begins_with("-") else _bad())
 	bar_saidi.set_vals(T("CAR_SAIDI"), float(d.ytd.saidi), float(d.targets.saidi), float(d.expected.saidi), 1)
 	var al := str(d.get("alarmDo", "")); alarm_lbl.text = al; alarm_note.visible = al != ""; alarm_note.tooltip_text = str(d.get("alarmText", "")); alarm_lbl.tooltip_text = alarm_note.tooltip_text
-	alarm_lbl.add_theme_color_override("font_color", (GridTheme.G_TEXT if CareerKit.glass() else Color("#8A1F12")) if bool(d.get("alarmStrike", false)) else (GridTheme.WARN if CareerKit.glass() else CareerKit.INK_WARN))
+	GridTheme.tint(alarm_lbl, (GridTheme.G_TEXT if CareerKit.glass() else Color("#8A1F12")) if bool(d.get("alarmStrike", false)) else (GridTheme.WARN if CareerKit.glass() else CareerKit.INK_WARN))
 	bar_saifi.set_vals(T("CAR_SAIFI"), float(d.ytd.saifi), float(d.targets.saifi), float(d.expected.saifi), 2)
 	(stats.health as Label).text = T("CAR_HEALTH_VAL") % [CareerKit.num(float(d.health), 1), CareerKit.num(float(d.startHealth), 1)]
 	(stats.crews as Label).text = T("CAR_CREWS_VAL") % [int(d.crewsFree), int(d.crews)]
 	if stats.has("q_saifi"):
 		bar_saidi.caption = T("CAR_G_MINUTES")
+		# the year's end as the engine's own sentence works it out: the minutes so far plus the network's rate for the quarters left (1.0 of it in the first quarter)
+		bar_saidi.set_vals(T("CAR_SAIDI"), float(d.ytd.saidi), float(d.targets.saidi), float(d.ytd.saidi) + float(d.expected.saidi) * float(4 - int(d.t) % 4) / 4.0, 1)
 		(stats.q_saifi as Label).text = T("CAR_G_CUTS_VAL") % [CareerKit.num(float(d.ytd.saifi), 2), CareerKit.num(float(d.targets.saifi), 2)]; (stats.q_saifi as Label).tooltip_text = bar_saifi.tooltip_text
-		(stats.q_saifi as Label).add_theme_color_override("font_color", GridTheme.BAD if float(d.ytd.saifi) > float(d.targets.saifi) else GridTheme.G_TEXT)
+		GridTheme.tint(stats.q_saifi as Label, GridTheme.BAD if float(d.ytd.saifi) > float(d.targets.saifi) else GridTheme.G_TEXT)
 		(stats.q_health as Label).text = T("CAR_G_HEALTH_VAL") % CareerKit.num(float(d.health), 1); (stats.q_health as Label).tooltip_text = (stats.health as Label).text
 		(stats.q_crews as Label).text = (stats.crews as Label).text
 	(stats.met as Label).text = T("CAR_MET_VAL") % int(d.yearsMet)
@@ -619,7 +627,11 @@ func _guide_glass(pc: PanelContainer, gq: int, hidden: int) -> void:
 		else: body = T("CAR_GUIDE_Q1") % [str(w[0].id), str(w[0].capexText)]
 	elif gq == 2 and str(d.get("charter", "")) == "city": body = T("CAR_GUIDE_Q3_CABLE")
 	else: body = T("CAR_GUIDE_Q%d" % (gq + 1))
-	var bl := CareerKit.lbl(body, 17 if not compact else 16, GridTheme.G_TEXT, "sans", true); bl.name = "GuideText"; v.add_child(bl)
+	var bl := CareerKit.lbl(body, 17 if not compact else 16, GridTheme.G_TEXT, "sans", true); bl.name = "GuideText"
+	if compact:   # 12-24: on a phone the steps are one link, so the list of assets is on the screen
+		(v.get_child(0) as Control).visible = false
+		v.add_child(GridTheme.fold(T("CAR_G_GUIDE_T") % (gq + 1), bl, func(): guide_open = not guide_open, guide_open)); if not guide_open: return
+	else: v.add_child(bl)
 	var all := CareerKit.link((T("CAR_G_MORE") % hidden) if hidden > 0 else T("CAR_GUIDE_ALL"), func(): guide_all = true; _build_drawer()); all.name = "GuideAll"
 	all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (all.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; v.add_child(all)
 
