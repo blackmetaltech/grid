@@ -332,7 +332,7 @@ func _pin_at(wp: Vector2, lines: Array, cols: Array, lift: float, wv = null) -> 
 	if wv == null: wv = app.get("grid_world")
 	var sp := _to_local(wp, wv)
 	if not Rect2(Vector2.ZERO, Vector2(_right(), size.y)).grow(-4.0).has_point(sp): return
-	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).grow(-36.0).has_point(sp): return   # 12-24: what the chip names is behind an open card: no line across the card
+	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).grow(-60.0).has_point(sp): return   # 12-24: what the chip names is behind an open card: no line across the card
 	var semi := _semi(); var fz := GridText.floor_size(self, GridTheme.fs(13)) if _look3() else GridTheme.fs(13)   # 11-28b: measured at the size drawn (the 16 px floor), or the text ran out of its chip
 	var cw := 0.0
 	for ln in lines: cw = maxf(cw, semi.get_string_size(str(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x)

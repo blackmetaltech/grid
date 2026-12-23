@@ -124,7 +124,7 @@ func _bracket(c1: Array, c2: Array, lo: float, hi: float, col: Color, margin: fl
 		if not is_equal_approx(margin, float(q.marginS)): return
 		if _ph3(): return   # the figure over the chart says it
 		var tx := T("C8_TIGHT") % [T("C8_SLOW_TAG") if slow else T("C8_FAST_TAG"), WorkOrder.num(snappedf(margin, 0.1))]; var pr: Rect2 = plot.r; var fz := _sfz(); var wd := _tw3(_semi(), tx) + 16.0
-		var ap := Vector2(clampf(p1.x + 14.0, pr.position.x + 4.0, pr.end.x - wd - 4.0), pr.end.y - 58.0); if ap.y < maxf(p1.y, p2.y) + 12.0 and ap.x < p1.x + 20.0: ap.x = pr.position.x + 6.0
+		var ap := Vector2(clampf(p1.x + 14.0, pr.position.x + 4.0, pr.end.x - wd - 4.0), pr.end.y - 72.0); if ap.y < maxf(p1.y, p2.y) + 12.0 and ap.x < p1.x + 20.0: ap.x = pr.position.x + 6.0
 		draw_line(Vector2(p1.x, maxf(p1.y, p2.y)), Vector2(p1.x, ap.y + 10.0), Color(_good(good), 0.5), 1.0); draw_line(Vector2(p1.x, ap.y + 10.0), Vector2(ap.x if ap.x > p1.x else ap.x + wd, ap.y + 10.0), Color(_good(good), 0.5), 1.0)
 		draw_style_box(GridTheme.glass_sb(0.9, 4, 0.0), Rect2(ap, Vector2(wd, fz + 8.0))); GridText.ds(self, _semi(), ap + Vector2(8.0, fz + 1.0), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, _good(good))
 		return

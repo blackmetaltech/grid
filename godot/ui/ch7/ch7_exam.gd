@@ -29,6 +29,7 @@ func _after_refresh() -> void:
 	for k in 3:
 		var e: LineEdit = edits["disp%d" % k]; e.visible = true; e.editable = not _locked()
 		if not e.has_focus(): e.text = WorkOrder.num(float(q.design.dispatch[k]))
+		if _look3(): _prompt_style(e)
 
 func _row() -> float: return 30.0 if _phone() else 40.0
 
