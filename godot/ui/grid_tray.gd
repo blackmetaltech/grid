@@ -115,6 +115,7 @@ var _press_idx := -1
 var _press_x := 0.0
 var _dragged := false
 var _tag_inline := true
+var _hug_inline := -1   ## glass: the shelf hugs its cells; 1 the money is inside, 0 above, -1 not hugged (the width decides)
 var _t := 0.0
 var _op_cycle := -1
 var _op_anchor := Vector2.ZERO
@@ -208,11 +209,17 @@ func layout() -> void:
 	var r: Rect2 = slot.call()
 	var w := minf(r.size.x, 1120.0)
 	position = Vector2(r.position.x + (r.size.x - w) * 0.5, r.position.y); size = Vector2(w, H)
-	_layout_items(); queue_redraw()
+	_hug_inline = -1
+	_layout_items()
+	if GridTheme.look2 and not items.is_empty():   # 12-23: no empty glass beyond the last part
+		var last: Rect2 = items[items.size() - 1].rect
+		var hg := GridTray.hug(w, last.end.x + _scroll, _max_scroll > 0.0, (b != null and (float((b.g.get("budget", {}) as Dictionary).get("capexLimit", 0.0)) > 0.0 or float((b.g.get("budget", {}) as Dictionary).get("spent", 0.0)) > 0.0)), PAD, GAP)
+		if float(hg.w) < w: _hug_inline = 1 if hg.inline else 0; size.x = float(hg.w); position.x = r.position.x + (r.size.x - size.x) * 0.5; _layout_items()
+	queue_redraw()
 
 func _layout_items() -> void:
 	var w := size.x
-	_tag_inline = w >= WIDE
+	_tag_inline = w >= WIDE if _hug_inline < 0 else _hug_inline == 1
 	var avail := w - PAD * 2.0 - (TAG_W + GAP if _tag_inline else 0.0)
 	var n := items.size(); var groups := 0; var lastg := -1
 	for it in items: if int(it.group) != lastg: lastg = int(it.group); groups += 1
@@ -926,7 +933,7 @@ func _cell_sb(fill: Color, lit: bool) -> StyleBoxFlat:
 func _draw() -> void:
 	if not visible: return
 	draw_style_box(GridTheme.ink_sb(0.94, 10, 0.0), Rect2(Vector2.ZERO, size))
-	draw_line(Vector2(10, 2), Vector2(size.x - 10, 2), Color(GridTheme.SODIUM_DIM, 0.35), 1.0)
+	if not GridTheme.look2: draw_line(Vector2(10, 2), Vector2(size.x - 10, 2), Color(GridTheme.SODIUM_DIM, 0.35), 1.0)
 	var semi := GridTheme.font("semi"); var mono := GridTheme.font("mono")
 	for i in items.size():
 		if not _visible_item(i): continue
@@ -958,11 +965,39 @@ func _draw() -> void:
 		if chip_cell < 0: chip_at = Vector2(size.x * 0.5, -10.0)
 		_draw_chip(chip_at, chip_text, chip_dot)
 
+## Glass (12-23): the money without a box of its own. Inline it is two right-aligned lines at the shelf's end (the figure spent, then "of" the budget); on a
+## shelf with no room it is one slim tab on the shelf's top edge. `x1` is the right edge.
+static func draw_money(ci: Control, x1: float, inline: bool, spent: String, budget: String, over: bool) -> void:
+	var f := GridTheme.font("sans"); var fb := GridTheme.font("semi"); var of := TranslationServer.translate("TRAY_OF") % budget
+	var col := GridTheme.BAD if over else GridTheme.G_TEXT; var fz := GridTheme.fs(16)
+	var ow := f.get_string_size(of, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+	if inline:
+		var big := GridTheme.fs(24)
+		while big > fz and fb.get_string_size(spent, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > TAG_W - 12.0: big -= 1
+		GridText.ds(ci, fb, Vector2(x1 - 6.0 - fb.get_string_size(spent, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x, 48.0), spent, HORIZONTAL_ALIGNMENT_LEFT, -1, big, col)
+		GridText.ds(ci, f, Vector2(x1 - 6.0 - ow, 72.0), of, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+		return
+	var sw := fb.get_string_size(spent, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x; var w := sw + 6.0 + ow + 24.0
+	ci.draw_style_box(GridTheme.glass_sb(0.72, 4, 0.0), Rect2(x1 - w, -38.0, w, 32.0))
+	GridText.ds(ci, fb, Vector2(x1 - w + 12.0, -16.0), spent, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, col)
+	GridText.ds(ci, f, Vector2(x1 - 12.0 - ow, -16.0), of, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+
+## Glass (12-23): the shelf is as wide as what is on it. `end` is the right edge of the last cell; returns {w, inline}: the shelf's width, and whether the
+## money stands inside it. A shelf that scrolls keeps the slot's full width.
+static func hug(slot_w: float, end: float, scrolls: bool, has_money: bool, pad: float, gap: float) -> Dictionary:
+	if scrolls: return {"w": slot_w, "inline": false}
+	if not has_money: return {"w": minf(slot_w, end + pad + 0.5), "inline": false}
+	var need := end + gap + TAG_W + pad + 0.5
+	return {"w": need, "inline": true} if need <= slot_w else {"w": minf(slot_w, end + pad + 0.5), "inline": false}
+
 func _draw_price_tag() -> void:
 	var bud: Dictionary = b.g.get("budget", {}) if b != null else {}
 	if float(bud.get("capexLimit", 0.0)) <= 0.0 and float(bud.get("spent", 0.0)) <= 0.0: return   # nothing to buy (the exam bridges): no "$0 / $0" tag
 	var spent := CbRegion.money(float(bud.get("spent", 0.0)), false, 0); var budget := CbRegion.money(float(bud.get("capexLimit", 0.0)), false, 0)
 	var over: bool = float(bud.get("spent", 0.0)) > float(bud.get("capexLimit", 0.0))
+	if GridTheme.look2:
+		var lim := float(bud.get("capexLimit", 0.0)) >= 1.0e6
+		GridTray.draw_money(self, size.x - PAD, _tag_inline, CbRegion.money(float(bud.get("spent", 0.0)), true, 0) if lim and float(bud.get("spent", 0.0)) >= 1.0e6 else spent, CbRegion.money(float(bud.get("capexLimit", 0.0)), true, 0) if lim else budget, over); return
 	var txt := tx("TRAY_BUDGET") % [spent, budget]
 	var mono := GridTheme.font("mono"); var semi := GridTheme.font(GridTheme.skin_font("semi"))
 	var fsz := GridTheme.fs(15)

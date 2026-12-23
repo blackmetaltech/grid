@@ -34,8 +34,36 @@ func _met_of(year: int) -> int:
 		if int(r.year) == year: return 1 if bool(r.met) else 0
 	return -1
 
+## Glass (12-23): ten years are ten ticks; only the year being played is drawn in its four quarters. A judged year's tick is green (met) or red (missed).
+const G_Q := 22.0; const G_GAP := 5.0
+func _now() -> int: return clampi(int(d.get("t", 0)) / 4, 0, maxi(1, int(d.get("quarters", 40)) / 4) - 1)
+func _year_x(y: int) -> Vector2:   # (left, width) of a year on the glass strip
+	var years := maxi(1, int(d.get("quarters", 40)) / 4); var cur := _now()
+	var cw := 4.0 * G_Q + 3.0 * 3.0
+	var tw := clampf((size.x - cw - 2.0 * 10.0) / float(maxi(1, years - 1)) - G_GAP, 8.0, 26.0)
+	var x := 2.0
+	for k in y: x += (cw + 20.0) if k == cur else (tw + G_GAP)
+	if y == cur: x += 10.0
+	return Vector2(x, cw if y == cur else tw)
+
+func _draw_glass() -> void:
+	var t := int(d.get("t", 0)); var ended: bool = d.get("ending") != null; var years := maxi(1, int(d.get("quarters", 40)) / 4)
+	var cy := size.y * 0.5
+	for y in years:
+		var yx := _year_x(y); var m := _met_of(y + 1)
+		if y == _now() and not ended:
+			for k in 4:
+				var r := Rect2(Vector2(yx.x + k * (G_Q + 3.0), cy - 7.0), Vector2(G_Q, 14.0)); var q := y * 4 + k
+				if q < t: draw_rect(r, Color(GridTheme.G_TICK, 0.55))
+				elif q == t: draw_rect(r, GridTheme.SODIUM)
+				else: draw_rect(r, Color(GridTheme.G_TICK, 0.10)); draw_rect(r, GridTheme.HAIR, false, 1.0)
+		else:
+			var col := GridTheme.GOOD if m == 1 else (GridTheme.BAD if m == 0 else Color(GridTheme.G_TICK, 0.55 if y < _now() else 0.22))
+			draw_rect(Rect2(Vector2(yx.x, cy - 1.5), Vector2(yx.y, 3.0)), col)
+
 func _draw() -> void:
 	if d.is_empty(): return
+	if CareerKit.glass(): _draw_glass(); return
 	var g := _geom(); var n: int = g.n; var t := int(d.get("t", 0)); var ended := d.get("ending") != null
 	var f := GridTheme.font("semi")
 	for y in int(g.years):
@@ -56,6 +84,15 @@ func _draw() -> void:
 
 func _get_tooltip(at: Vector2) -> String:
 	if d.is_empty(): return ""
+	if CareerKit.glass():
+		for y in maxi(1, int(d.get("quarters", 40)) / 4):
+			var yx := _year_x(y)
+			if at.x < yx.x - G_GAP * 0.5 or at.x > yx.x + yx.y + G_GAP * 0.5: continue
+			var mm := _met_of(y + 1)
+			if mm >= 0: return TranslationServer.translate("CAR_PIP_MET" if mm == 1 else "CAR_PIP_MISSED") % (y + 1)
+			if y == _now(): return TranslationServer.translate("CAR_PIP_Q") % [y + 1, clampi(int((at.x - yx.x) / (G_Q + 3.0)), 0, 3) + 1]
+			return TranslationServer.translate("CAR_PIP_REVIEW") % (y + 1)
+		return ""
 	var g := _geom(); var yr0 := clampi(int((at.x - float(g.x0)) / float(g.col)), 0, int(g.years) - 1)
 	var q := clampi(yr0 * 4 + int((at.x - float(g.x0) - yr0 * float(g.col) - 4.0) / maxf(1.0, float(g.box))), 0, int(g.n) - 1); var yr := q / 4 + 1
 	if q % 4 == 3:

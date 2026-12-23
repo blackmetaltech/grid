@@ -187,6 +187,7 @@ func _build_strip() -> Control:
 	stats["score"] = _stat(T("CAR_SCORE"), 50 if narrow else 80)
 	if gl:   # 12-19: years met and the score are not this quarter's business: one dim line under the district's name
 		for k in ["met", "score"]: ((stats[k] as Label).get_parent() as Control).visible = false
+		_quiet_stats()
 	# the pinned note: one line, what to do; the long explanation is its tooltip
 	alarm_note = PanelContainer.new(); alarm_note.name = "AlarmNote"; alarm_note.visible = false; alarm_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var ns := CareerKit.sb(Color("#FFF1A8"), Color("#B03A2E"), 2, 2, 14.0, 6.0); ns.shadow_color = Color(0, 0, 0, 0.35); ns.shadow_size = 3; ns.shadow_offset = Vector2(1, 2)
@@ -196,6 +197,17 @@ func _build_strip() -> Control:
 	alarm_lbl.name = "StrikeAlarm"; alarm_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	alarm_note.add_child(alarm_lbl); v.add_child(alarm_note)
 	return pc
+
+## Glass (12-23): two figures lead the strip, cash and minutes off. Power cuts, health and crews are a small table at its right: dim name, plain value.
+func _quiet_stats() -> void:
+	stat_box.add_theme_constant_override("separation", 24 if compact else 48)
+	bar_saifi.visible = false
+	for k in ["health", "crews"]: ((stats[k] as Label).get_parent() as Control).visible = false
+	var gr := GridContainer.new(); gr.name = "QuietStats"; gr.columns = 2; gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gr.add_theme_constant_override("h_separation", 16); gr.add_theme_constant_override("v_separation", 0); stat_box.add_child(gr)
+	for it in [["saifi", T("CAR_G_CUTS")], ["health", T("CAR_G_HEALTH")], ["crews", T("CAR_G_CREWS")]]:
+		gr.add_child(GridTheme.label(str(it[1]), 16, GridTheme.G_DIM, "sans"))
+		var vl := GridTheme.label("", 16, GridTheme.G_TEXT, "sans"); vl.name = "Quiet_" + str(it[0]); gr.add_child(vl); stats["q_" + str(it[0])] = vl
 
 func _stat(cap: String, minw: float, big := false) -> Label:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.custom_minimum_size.x = minw; stat_box.add_child(v)
@@ -305,6 +317,12 @@ func refresh() -> void:
 	bar_saifi.set_vals(T("CAR_SAIFI"), float(d.ytd.saifi), float(d.targets.saifi), float(d.expected.saifi), 2)
 	(stats.health as Label).text = T("CAR_HEALTH_VAL") % [CareerKit.num(float(d.health), 1), CareerKit.num(float(d.startHealth), 1)]
 	(stats.crews as Label).text = T("CAR_CREWS_VAL") % [int(d.crewsFree), int(d.crews)]
+	if stats.has("q_saifi"):
+		bar_saidi.caption = T("CAR_G_MINUTES")
+		(stats.q_saifi as Label).text = T("CAR_G_CUTS_VAL") % [CareerKit.num(float(d.ytd.saifi), 2), CareerKit.num(float(d.targets.saifi), 2)]; (stats.q_saifi as Label).tooltip_text = bar_saifi.tooltip_text
+		(stats.q_saifi as Label).add_theme_color_override("font_color", GridTheme.BAD if float(d.ytd.saifi) > float(d.targets.saifi) else GridTheme.G_TEXT)
+		(stats.q_health as Label).text = T("CAR_G_HEALTH_VAL") % CareerKit.num(float(d.health), 1); (stats.q_health as Label).tooltip_text = (stats.health as Label).text
+		(stats.q_crews as Label).text = (stats.crews as Label).text
 	(stats.met as Label).text = T("CAR_MET_VAL") % int(d.yearsMet)
 	(stats.score as Label).text = CareerKit.num(float(d.score), 0)
 	map.mode = colour; map.sel = sel; map.hot = (d.incidents as Array).map(func(x): return str(x.feederId)) if inc else []
@@ -475,18 +493,24 @@ func _worst_card(sz: int) -> void:
 	else: v.add_child(CareerKit.lbl(T("CAR_WORST"), sz + 1, GridTheme.SODIUM, "semi", true))
 	# substation plant first: its failure costs an emergency replacement and a primary outage, which expected SAIDI does not show
 	var entries := {}; var fresh: Array = []
+	# glass (12-23): the heading promises the biggest gain, so the lines that save the most minutes come first; the plant at risk is a group of its own under them
+	if gl: for r in worst_assets(3 if compact else 4): entries[str(r.id)] = {"plant": false, "r": r}; fresh.append(str(r.id))
 	for r in (d.get("plantRisk", []) as Array).slice(0, 2): entries[str(r.id)] = {"plant": true, "r": r}; fresh.append(str(r.id))
-	for r in worst_assets(3 if compact else 4): entries[str(r.id)] = {"plant": false, "r": r}; fresh.append(str(r.id))
+	if not gl: for r in worst_assets(3 if compact else 4): entries[str(r.id)] = {"plant": false, "r": r}; fresh.append(str(r.id))
 	# after a Start this quarter: the rows keep the order they had, the started one stays as a placeholder (no row slides under the pointer)
 	var order: Array = []
 	if not _held.is_empty():
 		for id in _rows_prev:
 			if _held.has("fix|" + str(id)) or entries.has(str(id)): order.append(str(id))
 	for id in fresh:
+		if gl and not _held.is_empty() and not order.is_empty(): break   # after a Start no new row joins the list this quarter, so the group under it does not slide down
 		if not order.has(id): order.append(id)
 	_rows_prev = order
 	if order.is_empty(): v.add_child(CareerKit.lbl(T("CAR_WORST_NONE"), sz - 1, Color(GridTheme.TEXT, 0.6), "sans", true)); return
+	var risk_head := false
 	for id in order:
+		if gl and not risk_head and str(id).contains("-"):   # plant ids read P1-T1, line sections F4.3
+			risk_head = true; var rh := CareerKit.lbl(T("CAR_G_RISK_HEAD"), 16, GridTheme.G_DIM, "semi", true); v.add_child(rh)
 		if not entries.has(id):
 			_held_placeholder(v, "fix|" + id, id); continue
 		var e: Dictionary = entries[id]; var r: Dictionary = e.r
@@ -522,18 +546,19 @@ func _worst_card(sz: int) -> void:
 ## Glass (12-19): one asset, one line. The name with its health cells, one dim line (health and what replacing it buys, in a few words), the price
 ## and Start at the right. The engine's whole sentence shows once the asset is picked (a tap on the row picks it on the map).
 func _worst_row_glass(pc: PanelContainer, id: String, plant: bool, a: Dictionary, r: Dictionary, health: float, chosen: bool) -> void:
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); pc.add_child(row)
-	var mid := VBoxContainer.new(); mid.add_theme_constant_override("separation", 0); mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(mid)
-	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 10); mid.add_child(top)
+	var outer := VBoxContainer.new(); outer.add_theme_constant_override("separation", 2); outer.mouse_filter = Control.MOUSE_FILTER_IGNORE; pc.add_child(outer)
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); outer.add_child(row)
+	var mid := VBoxContainer.new(); mid.add_theme_constant_override("separation", 0); mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(mid)
 	var title := (T("CAR_ASSET_PLANT") % [id, T("CAR_KIND_TX") if id.contains("-T") else T("CAR_KIND_SG")]) if plant else T("CAR_ASSET_LINE") % [id, str(a.get("conductor", "")), T("CAR_WORST_PATCH") if bool(a.get("failed", false)) and float(a.get("outQ", 0.0)) <= 0.0 else ""]
 	var pick := CareerKit.link(title, func(): _on_pick(_asset_pick(id)), 17, GridTheme.G_TEXT); pick.name = ("RiskPick_" if plant else "WorstPick_") + id
 	pick.add_theme_font_override("font", GridTheme.font("semi")); pick.alignment = HORIZONTAL_ALIGNMENT_LEFT; pick.clip_text = true; pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	(pick.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; top.add_child(pick)
+	(pick.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; mid.add_child(pick)
 	var words := T("CAR_ASSET_RISK_WORDS") % [CareerKit.num(float(r.pFail), 0), str(r.emergencyText)] if plant else T("CAR_ASSET_GAIN_WORDS") % CareerKit.num(absf(float(r.dSaidi)), 1)
-	var short := (T("CAR_G_RISK") % [CareerKit.num(health, 1), CareerKit.num(float(r.pFail), 0)]) if plant else T("CAR_G_GAIN") % [CareerKit.num(health, 1), CareerKit.num(absf(float(r.dSaidi)), 1)]
-	var dr := HBoxContainer.new(); dr.add_theme_constant_override("separation", 10); mid.add_child(dr)   # the health cells lead the dim line, so the name keeps the row's width
-	var cells := CareerHealthGauge.Cells.new(); cells.health = health; cells.custom_minimum_size = Vector2(56, 8); cells.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if chosen else Control.SIZE_SHRINK_CENTER; dr.add_child(cells)
-	var dl := _g_dim(words if chosen else short, chosen); dl.tooltip_text = words; dl.mouse_filter = Control.MOUSE_FILTER_PASS; dr.add_child(dl)
+	# the benefit (or the risk) is the reason to choose: it comes first and is never the part that is cut
+	var short := (T("CAR_G_RISK") % [CareerKit.num(float(r.pFail), 0), CareerKit.num(health, 1)]) if plant else T("CAR_G_GAIN") % [CareerKit.num(absf(float(r.dSaidi)), 1), CareerKit.num(health, 1)]
+	if chosen: outer.add_child(_g_dim(words, true))   # the picked row: the engine's sentence at the row's whole width, under the name and the price
+	else:
+		var dl := _g_dim(short, false); dl.tooltip_text = words; dl.mouse_filter = Control.MOUSE_FILTER_PASS; mid.add_child(dl)
 	row.add_child(CareerKit.lbl(str(r.get("capexText", "")), 16, GridTheme.G_TEXT, "mono"))
 	var fix := CareerKit.btn(T("CAR_START"), false, func(): _start_held("fix|" + id, pc, "replaceAssets", id), 16); fix.name = "Fix_" + id; fix.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: fix.add_theme_color_override(k, GridTheme.SODIUM)
