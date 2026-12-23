@@ -245,7 +245,9 @@ func _l22_glass(g: Dictionary, locked: bool) -> void:
 		var lb := GridTheme.label(tx("C6_DROOP") % ["G" + id.substr(1), float(u.droopPct)], 16, GridTheme.G_TEXT, "sans"); lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(lb)
 		for d in [-0.5, -0.1, 0.1, 0.5]:
 			var b := CareerKit.btn("%+.1f" % d, false, func(): _do("setDroop", [id, snappedf(float(_unit(_g(), id).droopPct) + d, 0.01)]), 14); b.name = "c6_d_%s_%s" % [id, str(d)]; b.disabled = locked; h.add_child(b)
-	_predict("examA", "Hz/s", tx("C6_P_A"), locked); _predict("examB", "Hz", tx("C6_P_B"), locked); _predict("examC", "MW", tx("C6_P_C"), locked)
+	for it in [["examA", "Hz/s", "A"], ["examB", "Hz", "B"], ["examC", "MW", "C"]]:   # the question and its box on one line, what is given under it
+		_predict(it[0], it[1], tx("C6_G_Q" + it[2]), locked)
+		var gv := GridTheme.label(tx("C6_G_Q" + it[2] + "_GIV"), 16, GridTheme.G_DIM, "sans"); _box.add_child(gv)
 	var tg := GridTheme.link(tx("C6_G_TASK") + ("  ▾" if _card else "  ▸"), func(): _card = not _card; _sig = ""; refresh(), 16, GridTheme.G_TEXT); tg.name = "c6_noop"
 	tg.alignment = HORIZONTAL_ALIGNMENT_LEFT; tg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (tg.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; _box.add_child(tg)
 	if _card: _note(tx("C6_TASK")); _note(tx("C6_FORM_TEXT"))

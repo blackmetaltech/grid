@@ -350,16 +350,7 @@ func _money(x: float) -> String: return CbRegion.money(x, false, 0)
 func _f(x: float, d: int) -> String: return String.num(x, d)
 func _good(ok: bool) -> Color: return GridTheme.GOOD if ok else GridTheme.BAD
 func _mono() -> Font: return GridTheme.font("sans" if _look3() else "mono")   # 12-24: one calm face in the glass panels; the classic stage keeps its typewriter
-const KEEP_CAPS := ["AC", "AVR", "BESS", "CAIDI", "CB", "CT", "DC", "DOL", "EFC", "EI", "ENS", "FFR", "FFR,", "HV", "HVDC", "IDMT", "KA", "KV", "LV", "MV", "MVA", "MW", "OCGT", "PV", "Q", "P", "RAS", "SAIDI", "SAIFI", "SI", "SLG", "SVC", "TCC", "THD", "TMS", "UFLS", "V", "VI", "VT", "WLC", "X"]
-## Glass: a caption written in capitals reads as a sentence ("CANS PER PHASE" -> "Cans per phase"); abbreviations and units keep their letters.
-func _calm(s: String) -> String:
-	if not _look3() or s.length() < 4 or s != s.to_upper() and s.get_slice(" ", 0) != s.get_slice(" ", 0).to_upper(): return s
-	var out := []
-	for w in s.split(" "):
-		var bare: String = w.trim_suffix(":").trim_suffix(",").trim_prefix("(").trim_suffix(")")
-		out.append(w.to_lower() if bare.length() > 1 and bare == bare.to_upper() and bare != bare.to_lower() and not bare in KEEP_CAPS and not bare.to_int() > 0 else w)
-	var j := " ".join(out)
-	return j.left(1).to_upper() + j.substr(1)
+func _calm(s: String) -> String: return GridTheme.calm(s) if _look3() else s
 func _semi() -> Font: return GridTheme.font("semi")
 
 func _cell_sb(fill: Color, lit: bool) -> StyleBoxFlat:
