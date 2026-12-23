@@ -289,6 +289,7 @@ func _pin_at(wp: Vector2, lines: Array, cols: Array, lift: float, wv = null) -> 
 	if wv == null: wv = app.get("grid_world")
 	var sp := _to_local(wp, wv)
 	if not Rect2(Vector2.ZERO, Vector2(_right(), size.y)).grow(-4.0).has_point(sp): return
+	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).has_point(sp): return   # 12-24: what the chip names is behind an open card: no line across the card
 	var semi := _semi(); var fz := GridText.floor_size(self, GridTheme.fs(13)) if _look3() else GridTheme.fs(13)   # 11-28b: measured at the size drawn (the 16 px floor), or the text ran out of its chip
 	var cw := 0.0
 	for ln in lines: cw = maxf(cw, semi.get_string_size(str(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x)
@@ -383,8 +384,8 @@ func _chip(r: Rect2, label: String, sub := "", on := false, id := "", arg = "", 
 		_text(mono, 13, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 5.0), label, col, r.size.x, 1)
 	else:
 		var l3 := _look3()   # 3D: two lines at the 16 px floor need 18 px between baselines (the label and its price printed over each other)
-		_text(mono, 13, Vector2(r.position.x, r.position.y + r.size.y * 0.5 - (5.0 if l3 else 1.0)), label, col, r.size.x, 1)
-		_text(mono, 10 if sub.length() < 10 else 9, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + (13.0 if l3 else 12.0)), sub, Color(GridTheme.TEXT, 0.6), r.size.x, 1)
+		_text(mono, 13, Vector2(r.position.x, r.position.y + r.size.y * 0.5 - ((2.0 if r.size.y < 42.0 else 5.0) if l3 else 1.0)), label, col, r.size.x, 1)
+		_text(mono, 10 if sub.length() < 10 else 9, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + ((15.0 if r.size.y < 42.0 else 13.0) if l3 else 12.0)), sub, Color(GridTheme.TEXT, 0.6), r.size.x, 1)
 
 func _add_chip(r: Rect2, id: String, arg) -> void: hits.append({"rect": r, "kind": "chip", "id": id, "arg": arg})
 
