@@ -237,7 +237,7 @@ func _l22_glass(g: Dictionary, locked: bool) -> void:
 	var u1 = _unit(g, "U1"); var u2 = _unit(g, "U2")
 	if u1 != null and u2 != null:
 		var w1: float = float(u1.mva) / float(u1.droopPct); var w2: float = float(u2.mva) / float(u2.droopPct); var share := 100.0 * w1 / (w1 + w2)
-		var bar := ShareBar.new(); bar.custom_minimum_size = Vector2(W - 24.0, 40.0); bar.name = "c6_sharebar"; bar.caption = tx("C6_TARGET"); bar.share = share; _bar = bar; _box.add_child(bar)
+		var bar := ShareBar.new(); bar.custom_minimum_size = Vector2(W - 24.0, 40.0); bar.name = "c6_sharebar"; bar.caption = tx("C6_G_TARGET"); bar.share = share; _bar = bar; _box.add_child(bar)
 	for id in ["U1", "U2"]:
 		var u = _unit(g, id)
 		if u == null: continue

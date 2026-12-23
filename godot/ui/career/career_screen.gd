@@ -630,7 +630,7 @@ func _guide_glass(pc: PanelContainer, gq: int, hidden: int) -> void:
 	var bl := CareerKit.lbl(body, 17 if not compact else 16, GridTheme.G_TEXT, "sans", true); bl.name = "GuideText"
 	if compact:   # 12-24: on a phone the steps are one link, so the list of assets is on the screen
 		(v.get_child(0) as Control).visible = false
-		v.add_child(GridTheme.fold(T("CAR_G_GUIDE_T") % (gq + 1), bl, func(): guide_open = not guide_open, guide_open)); if not guide_open: return
+		v.add_child(GridTheme.fold(T("CAR_G_GUIDE_T") % (gq + 1), bl, func(): guide_open = not guide_open, guide_open))
 	else: v.add_child(bl)
 	var all := CareerKit.link((T("CAR_G_MORE") % hidden) if hidden > 0 else T("CAR_GUIDE_ALL"), func(): guide_all = true; _build_drawer()); all.name = "GuideAll"
 	all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; (all.get_theme_stylebox("normal") as StyleBoxEmpty).content_margin_left = 0; v.add_child(all)
