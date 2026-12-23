@@ -326,7 +326,7 @@ func refresh() -> void:
 	if stats.has("q_saifi"):
 		bar_saidi.caption = T("CAR_G_MINUTES")
 		# the year's end as the engine's own sentence works it out: the minutes so far plus the network's rate for the quarters left (1.0 of it in the first quarter)
-		bar_saidi.set_vals(T("CAR_SAIDI"), float(d.ytd.saidi), float(d.targets.saidi), float(d.ytd.saidi) + float(d.expected.saidi) * float(4 - int(d.t) % 4) / 4.0, 1)
+		bar_saidi.set_vals(T("CAR_G_MINUTES"), float(d.ytd.saidi), float(d.targets.saidi), float(d.ytd.saidi) + float(d.expected.saidi) * float(4 - int(d.t) % 4) / 4.0, 1)
 		(stats.q_saifi as Label).text = T("CAR_G_CUTS_VAL") % [CareerKit.num(float(d.ytd.saifi), 2), CareerKit.num(float(d.targets.saifi), 2)]; (stats.q_saifi as Label).tooltip_text = bar_saifi.tooltip_text
 		GridTheme.tint(stats.q_saifi as Label, GridTheme.BAD if float(d.ytd.saifi) > float(d.targets.saifi) else GridTheme.G_TEXT)
 		(stats.q_health as Label).text = T("CAR_G_HEALTH_VAL") % CareerKit.num(float(d.health), 1); (stats.q_health as Label).tooltip_text = (stats.health as Label).text
