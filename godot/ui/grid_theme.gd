@@ -130,6 +130,20 @@ static func flat_row(b: Button, h: float, rule := true) -> void:
 	b.add_theme_stylebox_override("focus", focus_sb())
 	b.custom_minimum_size.y = maxf(h, CbLayout.tap())
 
+## A button as one row of a card (12-23): its name at the left, a figure or a status word at the right, an optional dim line under the name. The whole row
+## is the button; `on` lights its figure in sodium. The button's own text is emptied, its tooltip carries the full wording.
+static func fig_row(b: Button, title: String, sub: String, fig: String, on := false, w := 0.0) -> void:
+	b.text = ""; flat_row(b, 34.0 if sub == "" else 50.0)
+	if w > 0.0: b.custom_minimum_size.x = w
+	var hb := HBoxContainer.new(); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE; hb.add_theme_constant_override("separation", 10); hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hb.offset_left = 8; hb.offset_right = -8; b.add_child(hb)
+	var v := VBoxContainer.new(); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", -2); hb.add_child(v)
+	for it in [[title, G_TEXT], [sub, G_DIM]]:
+		if str(it[0]) == "": continue
+		var l := label(str(it[0]), 16, it[1], "sans"); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(l)
+	var fl := label(fig, 16, SODIUM if on else G_TEXT, "sans"); fl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hb.add_child(fl)
+	b.tooltip_text = title + ((", " + sub) if sub != "" else "")
+
 ## A folded block (12-19): a link that reads "title ▸"; a press shows `body` under it and the link reads "title ▾". `on_toggle` runs after each press
 ## (a sheet re-fits itself there). Returns the column {link, body}.
 static func fold(title: String, body: Control, on_toggle := Callable(), open := false) -> VBoxContainer:

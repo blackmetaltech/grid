@@ -261,6 +261,7 @@ func price(id: String) -> float:
 	_price[id] = c
 	return c
 
+var _why := false   ## glass: the paragraphs that say what each threat is are shown
 func _rebuild_kit(g: Dictionary) -> void:
 	var locked: bool = str(g.get("status", "playing")) != "playing" or int(g.tick) > int(g.levelStart)
 	var have: Array = []
@@ -271,10 +272,11 @@ func _rebuild_kit(g: Dictionary) -> void:
 	var fo := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var keep := str(fo.name) if fo != null and _kit.is_ancestor_of(fo) else ""   # 1.16 hand play: the pad's focus stays on the part just pressed across the rebuild
 	for c in _kit.get_children(): _kit.remove_child(c); c.queue_free()
-	_kit.add_child(_wrap_ink(tx("CF_SHELF_HEAD"), 12, 0.7))
+	if not GridTheme.look2: _kit.add_child(_wrap_ink(tx("CF_SHELF_HEAD"), 12, 0.7))
 	for area in SHELF:
 		var h := GridTheme.label(tx(str(area[0])), 14, ink(), "semi"); h.name = "cf_area_" + str(area[0]).to_lower(); _kit.add_child(h)
-		_kit.add_child(_wrap_ink(tx(str(area[0]) + "_WHY"), 12, 0.75))
+		if GridTheme.look2: h.label_settings = GridTheme.settings(16, GridTheme.G_DIM, "semi")
+		if not GridTheme.look2 or _why: _kit.add_child(_wrap_ink(tx(str(area[0]) + "_WHY"), 12, 0.75))
 		for id in area[1]:
 			var b := Button.new(); b.name = "cf_" + str(id); b.custom_minimum_size = Vector2(W - 24.0, 30)
 			b.focus_mode = CbKit.focus_mode(); b.add_theme_font_size_override("font_size", GridTheme.fs(13)); b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -287,7 +289,15 @@ func _rebuild_kit(g: Dictionary) -> void:
 			else: b.text = tx(key) + "  ·  " + tag
 			b.disabled = locked or (has and id == "spin") or (id == "spin" and not has and float(g.budget.spent) + p > float(g.budget.capexLimit) + 1e-6)   # fuel burned is not returned, so the card never commits fuel the budget cannot pay
 			b.pressed.connect(_press.bind(str(id)))
+			if GridTheme.look2:   # 12-23: one line per part (name, where, price); a bought part shows a tick
+				var nm := tx(key).replace(" (", ", ").trim_suffix(")"); var cut := nm.find(", ")
+				b.autowrap_mode = TextServer.AUTOWRAP_OFF
+				GridTheme.fig_row(b, nm if cut < 0 else nm.left(cut), "" if cut < 0 else nm.substr(cut + 2), "✓" if has else tag, has, W - 24.0)
+				b.tooltip_text += "\n" + (tx("CF_P_SPUN") if has and id == "spin" else (tx("CF_P_BACK") if has else tx("CF_SHELF_HEAD")))
 			_kit.add_child(b)
+	if GridTheme.look2:   # what each threat is: one link under the shelf
+		var wl := GridTheme.link(tx("C5_EXPLAIN_HIDE") if _why else tx("CF_G_WHY"), func(): _why = not _why; _kit_sig = ""; refresh()); wl.name = "cf_why"
+		wl.alignment = HORIZONTAL_ALIGNMENT_LEFT; wl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _kit.add_child(wl)
 	var btns: Array = _kit.get_children().filter(func(c): return c is Button)
 	if not btns.is_empty(): (btns[0] as Control).focus_neighbor_top = (btns[0] as Control).get_path_to(btns[0])   # UP from the first part stays on the card (it reached the menu icon)
 	if keep != "" and _kit.has_node(keep): (_kit.get_node(keep) as Control).call_deferred("grab_focus")

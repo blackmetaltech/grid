@@ -119,6 +119,7 @@ func _btn(text: String, act: String, args: Array, extra: Array = []) -> void:
 		var ok := _do(act, args)
 		for e in extra: if ok: ok = _do(e[0], e[1])
 	)
+	if GridTheme.look2: GridTheme.fig_row(b, text, "", "▸", true)   # 12-23: an order is a row of the card, not a boxed key
 	_box.add_child(b)
 
 func _do(act: String, args: Array) -> bool:
@@ -173,6 +174,10 @@ func _toggle(label: String, on: bool, act: String, args: Array) -> void:
 	b.add_theme_font_size_override("font_size", GridTheme.fs(14)); b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.text = ("[ON]  " if on else "[OFF] ") + label + ("" if on else _cost_text(act, args)); b.disabled = on; b.custom_minimum_size = Vector2(0, 34)
 	b.pressed.connect(func(): _do(act, args))
+	if GridTheme.look2:   # 12-23: one line per switch: its name, then "on" or what it costs
+		var cq = app.b.q("actionCost", [act, args]) if not on else null
+		var paid: bool = cq is Dictionary and bool(cq.get("ok", false)) and float(cq.cost) > 0.0
+		GridTheme.fig_row(b, label, "", tx("C6_G_ON") if on else (CbRegion.money(float(cq.cost), true, 1) if paid else tx("C6_G_OFF")), on)
 	_box.add_child(b)
 
 func _held(u) -> bool: return u != null and (u.online or u.commit.schedule.size() > 0)
@@ -197,12 +202,14 @@ func _l20(g: Dictionary, locked: bool) -> void:
 		else:   # a store on its clock keeps its row, ticked (the row used to vanish: after Retry "S2-S8, no S1" read as a lost store)
 			var done := Button.new(); done.text = "✓ " + tx("C6_CLOCKED") % [str(b.id), int(round(float(b.mw)))]; done.disabled = true; done.custom_minimum_size = Vector2(0, 30); done.name = "c6_clocked_" + str(b.id)
 			done.focus_mode = Control.FOCUS_NONE; done.add_theme_font_size_override("font_size", GridTheme.fs(14)); _box.add_child(done)
+			if GridTheme.look2: GridTheme.fig_row(done, done.text.trim_prefix("✓ "), "", "✓", true)
 	for u in g.units:   # a peaker you bought stands idle until ordered on: one button orders it on for the dusk ramp (testers bought gas units and never committed them)
 		if str(u.get("catalogId", "")) != "ocgt-105": continue
 		var sch: Array = (u.get("commit", {}) as Dictionary).get("schedule", []) if u.get("commit") is Dictionary else []
 		if sch.any(func(v): return float(v) > 0.5) or bool(u.get("online", false)):
 			var on := Button.new(); on.text = "✓ " + tx("C6_PEAKER_ON") % [str(u.id), int(round(float(u.pMax)))]; on.disabled = true; on.custom_minimum_size = Vector2(0, 30); on.name = "c6_peaker_on_" + str(u.id)
 			on.focus_mode = Control.FOCUS_NONE; on.add_theme_font_size_override("font_size", GridTheme.fs(14)); _box.add_child(on)
+			if GridTheme.look2: GridTheme.fig_row(on, on.text.trim_prefix("✓ "), "", "✓", true)
 		else: _btn(tx("C6_PEAKER_ORDER") % [str(u.id), int(round(float(u.pMax)))], "commit", [str(u.id), true, 56])
 	for l in g.loads:
 		if str(l["class"]) == "agricultural":
@@ -228,6 +235,7 @@ func _l22(g: Dictionary, locked: bool) -> void:
 	card.add_theme_font_size_override("font_size", GridTheme.fs(11)); card.add_theme_color_override("font_color", GridTheme.chit_ink()); card.name = "c6_card"
 	var tg := Button.new(); tg.text = tx("C6_FORMULAS_HIDE") if _card else tx("C6_FORMULAS"); tg.name = "c6_toggle"; tg.focus_mode = CbKit.focus_mode(); tg.add_theme_font_size_override("font_size", GridTheme.fs(13))
 	tg.pressed.connect(func(): _card = not _card; _sig = ""; refresh())
+	if GridTheme.look2: tg.text = ""; GridTheme.fig_row(tg, tx("C6_FORMULAS_HIDE") if _card else tx("C6_FORMULAS"), "", "")
 	_box.add_child(tg); _box.add_child(card)
 	_note(tx("C6_TASK"))
 	var bar := ShareBar.new(); bar.custom_minimum_size = Vector2(W - 24.0, 40.0); bar.name = "c6_sharebar"; bar.caption = tx("C6_TARGET"); _bar = bar; _box.add_child(bar)
