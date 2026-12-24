@@ -284,10 +284,9 @@ func refresh() -> void:
 	var id: String = str(li.id) if act else ""
 	if id != _level:
 		_level = id; radio.clear(); _coach_id = "<unset>"
-		# 1128c (manager, art review): chapters 4, 7 and 8 open with the charts folded so the place fills the screen; V or the chip
-		# shows them. Other chapters open unfolded. Headless flow tests keep them open (they audit the chart layout).
-		var fold_ch := Jobs.chapter_of(id) in ["4", "7", "8"] and GridTheme.look2 and DisplayServer.get_name() != "headless" and not OS.has_environment("CB_CHARTS_OPEN")
-		if fold_ch != GridTheme.charts_folded and id != "": toggle_charts()
+		# 12-24: every job opens with its charts shown. Chapters 4, 7 and 8 used to open folded, because the charts covered the place; they are one card with
+		# the figure that decides the job now, and a phone player who never found the chip never saw it. V or the chip still folds them.
+		if GridTheme.charts_folded and id != "": toggle_charts()
 	if ch4 != null: ch4.refresh()
 	if ch7 != null: ch7.refresh()
 	if ch8 != null: ch8.refresh()
@@ -426,7 +425,7 @@ func layout() -> void:
 	pin.position = Vector2(M, M); pin.size = Vector2(0, 0)
 	if fold_btn != null:
 		fold_btn.visible = _has_charts()
-		fold_btn.text = (tr("FOLD_SHOW") if GridTheme.charts_folded else tr("FOLD_HIDE")) + "   V"
+		fold_btn.text = (tr("FOLD_SHOW") if GridTheme.charts_folded else tr("FOLD_HIDE")) + ("" if GridMobile.is_mobile() else "   V")
 		if GridTheme.look2 and not fold_btn.has_meta("glass"):   # 12-19: the chip is glass with a hairline like the pin beside it, not the shell's ink key
 			fold_btn.set_meta("glass", true)
 			var fg := GridTheme.glass_sb(0.72, 4, 12.0); var fh := GridTheme.glass_sb(0.72, 4, 12.0); fh.border_color = GridTheme.SODIUM
