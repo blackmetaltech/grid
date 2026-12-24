@@ -155,10 +155,20 @@ void fragment() {
 	w /= sum; mud /= sum; paved /= sum;
 
 	if (cheap) {
-		vec3 cc = texture(grass_a, p).rgb * grass_hue * grass_tint * w.r + texture(forest_a, p * 1.3).rgb * vec3(0.55, 0.62, 0.45) * w.g + texture(rock_a, p * 0.6).rgb * w.b
-			+ texture(sand_a, p * 1.5).rgb * sand_tint * w.a + texture(mud_a, p).rgb * mud + vec3(0.26, 0.29, 0.20) * paved;
-		cc *= mix(vec3(0.86, 0.92, 0.80), warm_drift, m1);
+		// phones and small GPUs: one noise fetch gives the drift, the scans give only light and dark and fade out before their tiles can show
+		float far_k = smoothstep(60.0, 420.0, vd); float gl = mix(dot(texture(grass_a, p).rgb, vec3(0.30, 0.55, 0.15)), 0.30, far_k);
+		vec3 cg;
+		if (alpine > 0.5 || isle > 0.5) cg = mix(vec3(0.092, 0.158, 0.042), vec3(0.158, 0.180, 0.064), smoothstep(0.42, 0.66, m2)) * (0.42 + 2.3 * gl);
+		else {   // the province: strips of field, tinted by a hash, without rows or hedges
+			vec2 fq = mat2(vec2(0.88, -0.47), vec2(0.47, 0.88)) * wpos.xz / vec2(150.0, 330.0); fq.y += h21(vec2(floor(fq.x), 3.0)); vec2 fc = floor(fq), ff = fract(fq); float cr = h21(fc);
+			cg = cr < 0.55 ? mix(vec3(0.13, 0.22, 0.06), vec3(0.20, 0.27, 0.09), cr * 1.8) : (cr < 0.75 ? wheat_c * 0.62 : (cr < 0.87 ? vec3(0.19, 0.145, 0.10) : stubble_c * 0.62));
+			float he = min(min(ff.x, 1.0 - ff.x) * 150.0, min(ff.y, 1.0 - ff.y) * 330.0); cg = mix(vec3(0.09, 0.135, 0.045), cg, smoothstep(2.0, 6.0, he)); cg = mix(vec3(0.12, 0.19, 0.06), cg, 0.75 * fields) * (0.55 + 2.6 * gl);
+		}
+		vec3 cc = cg * w.r + mix(vec3(0.062, 0.098, 0.030), vec3(0.120, 0.112, 0.058), m2) * (0.6 + 1.3 * gl) * w.g + mix(texture(rock_a, p * 0.6).rgb, vec3(0.30, 0.29, 0.27), far_k * 0.6) * w.b
+			+ (isle > 0.5 ? mix(vec3(0.60, 0.51, 0.375), vec3(0.76, 0.68, 0.535), m2) : (alpine > 0.5 ? vec3(0.245, 0.24, 0.23) * (0.6 + 2.0 * gl) : texture(sand_a, p * 1.5).rgb * sand_tint)) * w.a + texture(mud_a, p).rgb * mud + vec3(0.26, 0.29, 0.20) * paved;
+		cc *= mix(vec3(0.90, 0.94, 0.86), vec3(1.04, 1.03, 0.95), m1);
 		if (alpine > 0.5) { vec4 al = alps(wpos, slope, vd); cc = mix(cc, al.rgb, al.a); }
+		if (isle < 0.5) cc *= 1.5; else cc *= mix(1.45, 1.0, w.a);   // the small renderer has less fill light
 		ALBEDO = cc * mix(0.62, 1.0, smoothstep(0.2, wet_top, wpos.y)) * cloud_shade(wpos.xz); ROUGHNESS = 0.92; SPECULAR = 0.25;
 	} else {
 	// 11-28b (audit: the Voronoi plots read as the old low-poly map): farmland as rectangular strip fields, the way a field system looks
