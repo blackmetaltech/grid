@@ -3,6 +3,8 @@
 All notable changes to GRID. The release workflow publishes the section whose heading contains `[x.y.z]`.
 
 ## [Unreleased]
+### Fixed
+- The weekly leaderboard's score rules accept 1.20 careers. Outcomes are the same as in 1.19, so earlier scores still count.
 ### Changed
 - **A calmer interface (glass look).** One line per item, one filled key per screen, explanations behind a tap. The run lever is a pane with three plain speeds and one Run key. The radio shows the step to act on in plain type; the hour and the older lines are in the log. The incident report leads with what happened and what to try; Ada's numbers open on a tap. The shift report keeps the lamps, the three figures and Next job; what each lamp asks and the histogram open on a tap. The work order is the goal and the pass list. The jobs list and the pause menu are plain rows. The Career leads with cash and minutes off per customer; its board is a list, one line each, the biggest gain first. Trays are only as wide as their parts. The Career's bar shows the year's forecast against its limit, with the minutes so far as the quiet figure; its incident, quarter, review and ending sheets lead with one or two figures and fold the rest. The open charts of chapters 2, 3, 4, 7 and 8 are one deciding figure and one chart. An option that is on says so in words. The control panels of chapters 4, 7 and 8 are lists, one line a setting. On a phone those jobs now show their 3D place with one figure card and the same list, sized for a finger. The exam sheets of WO-18, WO-22, WO-27 and WO-36 open on their questions, and the finale's parts are one line each. Those chapters now open with their charts shown. The classic paper look is unchanged. Notes: `docs/LOOK2.md`, "Interface pass".
 
