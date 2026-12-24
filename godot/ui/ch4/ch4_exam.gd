@@ -143,12 +143,12 @@ func _draw_rated(r: Rect2) -> void:
 func _draw_night3(r: Rect2) -> void:
 	draw_style_box(_box_sb(0.82), r)
 	var n: Dictionary = q.night; var sans := GridTheme.font("sans"); var semi := _semi(); var fz := _sfz(); var set_: bool = n.excitation != null and n.deltaDeg != null
-	GridText.ds(self, sans, r.position + Vector2(14.0, 22.0), T("C4_G_NIGHT") % WorkOrder.num(float(n.p)), HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
+	if not _ph3(): GridText.ds(self, sans, r.position + Vector2(14.0, 22.0), T("C4_G_NIGHT") % WorkOrder.num(float(n.p)), HORIZONTAL_ALIGNMENT_LEFT, -1, fz, GridTheme.G_DIM)
 	var e := float(n.excitation) if set_ else 1.05; var d := deg_to_rad(float(n.deltaDeg)) if set_ else deg_to_rad(40.0)
 	var vV := Vector2(1.0, 0.0); var vE := Vector2(cos(d), -sin(d)) * e; var xs := float(q.xs); var vI := Vector2(e * sin(d) / xs, (e * cos(d) - 1.0) / xs) if set_ else Vector2.ZERO
 	var lo := Vector2.ZERO; var hi := Vector2.ZERO
 	for v in [vV, vE, vI]: lo = lo.min(v); hi = hi.max(v)
-	var body := Rect2(r.position + Vector2(34.0, 44.0), r.size - Vector2(80.0, 44.0 + 48.0)) if not _ph3() else Rect2(r.position + Vector2(34.0, 34.0), r.size - Vector2(80.0, 34.0 + 50.0)); var ext := (hi - lo).max(Vector2(1.0, 0.3))
+	var body := Rect2(r.position + Vector2(34.0, 44.0), r.size - Vector2(80.0, 44.0 + 48.0)) if not _ph3() else Rect2(r.position + Vector2(34.0, 20.0), r.size - Vector2(80.0, 20.0 + 40.0)); var ext := (hi - lo).max(Vector2(1.0, 0.3))
 	var s := minf(body.size.x / ext.x, body.size.y / ext.y); var o := Vector2(body.get_center().x - (lo.x + hi.x) * 0.5 * s, body.get_center().y - (lo.y + hi.y) * 0.5 * s)
 	var tip := func(v: Vector2, l: String, col: Color, side: float) -> void:   # the letter past the tip, turned to the arrow's free side
 		var u := v.normalized(); var at := o + v * s + u * 14.0 + Vector2(-u.y, u.x) * side; GridText.ds(self, semi, at + Vector2(-semi.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x * 0.5, fz * 0.36), l, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, col)

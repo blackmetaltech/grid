@@ -332,7 +332,9 @@ func _pin_at(wp: Vector2, lines: Array, cols: Array, lift: float, wv = null) -> 
 	if wv == null: wv = app.get("grid_world")
 	var sp := _to_local(wp, wv)
 	if not Rect2(Vector2.ZERO, Vector2(_right(), size.y)).grow(-4.0).has_point(sp): return
-	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).grow(0.0 if _ph3() else -60.0).has_point(sp): return   # 12-24: what the chip names is behind an open card: no line across the card
+	var hid := false   # 12-24: what the chip names is behind an open card: no line may cross the card to reach it
+	if _look3(): for c in _pins: if (c as Rect2).size.x >= 200.0 and (c as Rect2).size.y >= 100.0 and (c as Rect2).has_point(sp): hid = true
+	if hid and _ph3(): return
 	var semi := _semi(); var fz := GridText.floor_size(self, GridTheme.fs(13)) if _look3() else GridTheme.fs(13)   # 11-28b: measured at the size drawn (the 16 px floor), or the text ran out of its chip
 	var cw := 0.0
 	for ln in lines: cw = maxf(cw, semi.get_string_size(str(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x)
@@ -355,6 +357,7 @@ func _pin_at(wp: Vector2, lines: Array, cols: Array, lift: float, wv = null) -> 
 			for c in _pins: if (c as Rect2).grow(4.0).intersects(r): low = maxf(low, (c as Rect2).end.y + 8.0)
 			r.position.y = low
 	if r.end.y > panel.position.y - 8.0: return
+	if hid and sp.y > r.end.y + 4.0: return
 	if _ph3() and (r.size.x > 300.0 or sp.y < r.end.y): return
 	_npin += 1
 	if _pins_hit(r.grow(-4.0)): return   # 11-28b: no free place left (small windows): leave the chip out rather than print it over a chart (L32 at 1280x800)
