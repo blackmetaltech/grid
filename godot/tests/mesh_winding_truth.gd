@@ -7,6 +7,8 @@ extends SceneTree
 func _check_mesh(nm: String, mesh: Mesh, fails: Array) -> int:
 	var tris := 0
 	for si in mesh.get_surface_count():
+		var sm := mesh.surface_get_material(si)   # leaf cards are drawn from both sides and carry the crown's normals: the roof rule is not about them
+		var leaf: bool = sm != null and (str(sm.resource_name).begins_with("Leaves") or (sm is ShaderMaterial and (sm as ShaderMaterial).shader.resource_path.ends_with("foliage.gdshader")))
 		var a := mesh.surface_get_arrays(si)
 		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
@@ -20,7 +22,7 @@ func _check_mesh(nm: String, mesh: Mesh, fails: Array) -> int:
 			var n := (ns[ix[t]] + ns[ix[t + 1]] + ns[ix[t + 2]]).normalized()
 			tris += 1
 			if g.dot(n) <= 0.0: fails.append("%s tri %d: front side faces inward (g %s, n %s)" % [nm, t / 3, g, n])
-			elif n.y > 0.5 and g.y <= 0.0: fails.append("%s tri %d: roof face points down" % [nm, t / 3])
+			elif not leaf and n.y > 0.5 and g.y <= 0.0: fails.append("%s tri %d: roof face points down" % [nm, t / 3])
 	return tris
 
 func _glb_files(dir: String, out: Array) -> void:

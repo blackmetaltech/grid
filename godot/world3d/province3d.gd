@@ -322,8 +322,8 @@ func _build_static() -> void:
 	_terrain_mat.set_shader_parameter("macro_noise", mn)
 	if field is GenField:
 		_terrain_mat.set_shader_parameter("grass_tint", Vector3(0.62, 0.95, 0.58))
-		_terrain_mat.set_shader_parameter("grass_hue", Vector3(0.72, 1.0, 1.55)); _terrain_mat.set_shader_parameter("warm_drift", Vector3(1.03, 1.05, 1.0)); _terrain_mat.set_shader_parameter("crop_hue", Vector3(0.74, 1.04, 1.30))   # 1128c r3: fresh green and pale wheat, not olive and ochre
-		_terrain_mat.set_shader_parameter("wheat_c", Vector3(0.74, 0.68, 0.46)); _terrain_mat.set_shader_parameter("stubble_c", Vector3(0.60, 0.57, 0.43))
+		_terrain_mat.set_shader_parameter("grass_hue", Vector3(0.80, 1.0, 1.02)); _terrain_mat.set_shader_parameter("warm_drift", Vector3(1.03, 1.05, 1.0)); _terrain_mat.set_shader_parameter("crop_hue", Vector3(0.84, 0.98, 0.80))   # 1128c r3: fresh green and pale wheat, not olive and ochre
+		_terrain_mat.set_shader_parameter("wheat_c", Vector3(0.62, 0.52, 0.29)); _terrain_mat.set_shader_parameter("stubble_c", Vector3(0.50, 0.44, 0.29))
 	else: _terrain_mat.set_shader_parameter("grass_tint", Vector3(0.74, 0.95, 0.56))   # 1.19 (CRITIQUE-1.18: the Mainland read pale): greener pasture, the same family as the province
 	if quality == "low": _terrain_mat.set_shader_parameter("cheap", true)
 	var step := 12.5 if quality == "high" else (20.0 if quality == "medium" else 30.0)
@@ -341,6 +341,7 @@ func _build_static() -> void:
 	var fm := MeshInstance3D.new(); fm.name = "TerrainFar"; fm.mesh = field.grid_mesh(far, fstep, hole, false); fm.material_override = _terrain_mat
 	fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if quality != "high" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_root_static.add_child(fm)
+	Nature3D.skyline(_root_static, c, far_half * 0.62, far_half * 1.30, func(x: float, z: float) -> float: return field.height(x, z), _terrain_mat, quality)
 	_tp("terrain_far")
 	if not _perf_off.has("water"): _build_water()
 	_tp("water")
@@ -568,6 +569,9 @@ func _place_forests(xc: Array, cc: Array, xb: Array, cb: Array, tmat: Material, 
 			var l: Array = kinds[k]
 			if quality != "low": Assets3D.forest_lod(_root_static, k, l[0], l[1], 0, 160.0, 0.0, 190.0, quality == "high")
 			Assets3D.forest_lod(_root_static, k, l[0], l[1], 1, 320.0, 150.0 if quality != "low" else 0.0, far_from + 120.0, false)
+	if kit:   # far off, the same trees as cards (nature.gd); the broad ones are drawn at 0.8 of their cell
+		var fm := Nature3D.leaf_mat("tree_far.png", Vector3.ONE, 1.0, 0.0, 0.3); con = Nature3D.far_tree(1); brd = Nature3D.far_tree(4); tmat = fm
+		for i in xb.size(): xb[i] = (xb[i] as Transform3D).scaled_local(Vector3.ONE * 1.25)
 	_mm_chunked(con, xc, cc, tmat, 600.0, ve, "Conifers", quality != "low", far_from)
 	_mm_chunked(brd, xb, cb, tmat, 600.0, ve, "Broadleaf", quality != "low", far_from)
 	print("LOOK2 trees: %d conifers, %d broadleaf" % [xc.size(), xb.size()])
@@ -618,7 +622,7 @@ func _build_rocks() -> void:
 				var s := 2.0 + 5.0 * _h(i, j, 420 + k)
 				xs.append(Transform3D(Basis(Vector3.UP, TAU * _h(i, j, 430 + k)).scaled(Vector3(s, s * 0.7, s * 1.2)), Vector3(x, ground(x, z) - 0.5, z)))
 				cs.append(Color(0.55, 0.53, 0.5) * (0.8 + 0.3 * _h(i, j, 440 + k)))
-	_mm_chunked(Props3D.boulder(), xs, cs, mat, 800.0, 5000.0, "Rocks")
+	_mm_chunked(Nature3D.rock_mesh("rock_a", 1), xs, cs, Nature3D.rock_mat(-1000.0, 0.5), 800.0, 5000.0, "Rocks")
 
 # --------------------------------------------------------------------------------------------------------------------
 # Layout: towns, yards, the hydro set, batteries, the lighthouse (rebuilt when the buses change)

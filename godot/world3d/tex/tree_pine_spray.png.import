@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfpcaie4upicb"
-path.s3tc="res://.godot/imported/tree_common_leaf.png-496aaa89802dd2acfb1c9eec147b8692.s3tc.ctex"
-path.etc2="res://.godot/imported/tree_common_leaf.png-496aaa89802dd2acfb1c9eec147b8692.etc2.ctex"
+uid="uid://dig8u5wyod133"
+path.s3tc="res://.godot/imported/tree_pine_spray.png-6ed852e37db77df4fab89ac2272598bb.s3tc.ctex"
+path.etc2="res://.godot/imported/tree_pine_spray.png-6ed852e37db77df4fab89ac2272598bb.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://world3d/tex/tree_common_leaf.png"
-dest_files=["res://.godot/imported/tree_common_leaf.png-496aaa89802dd2acfb1c9eec147b8692.s3tc.ctex", "res://.godot/imported/tree_common_leaf.png-496aaa89802dd2acfb1c9eec147b8692.etc2.ctex"]
+source_file="res://world3d/tex/tree_pine_spray.png"
+dest_files=["res://.godot/imported/tree_pine_spray.png-6ed852e37db77df4fab89ac2272598bb.s3tc.ctex", "res://.godot/imported/tree_pine_spray.png-6ed852e37db77df4fab89ac2272598bb.etc2.ctex"]
 
 [params]
 

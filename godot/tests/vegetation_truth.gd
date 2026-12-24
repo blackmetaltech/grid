@@ -273,7 +273,7 @@ func _initialize() -> void:
 					if mn == "Leaves_Pine" or mn == "Leaves_NormalTree":
 						for uv in (arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array): if uv.x < -0.001 or uv.x > 1.001 or uv.y < -0.001 or uv.y > 1.001: uv_ok = false
 						card_tris += (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-			var tex_ok := FileAccess.file_exists("res://world3d/tex/tree_pine_leaf.png" if kind.begins_with("fir") else "res://world3d/tex/tree_common_leaf.png") and FileAccess.file_exists("res://world3d/tex/tree_broad_trunk_albedo.jpg")
+			var tex_ok := FileAccess.file_exists("res://world3d/tex/tree_pine_spray.png" if kind.begins_with("fir") else "res://world3d/tex/tree_birch_spray.png") and FileAccess.file_exists("res://world3d/tex/tree_broad_trunk_albedo.jpg")
 			var structure_ok: bool = mats_ok and card_tris >= 100
 			if not (structure_ok and uv_ok and tex_ok): fails += 1; print("FAIL: tree %s lod%d: objects %s, materials ok %s, uv inside the atlas %s, texture %s, card triangles %d" % [kind, lod, str(names), str(mats_ok), str(uv_ok), str(tex_ok), card_tris])
 	# the far model is what the low tier draws everywhere: a triangle budget per tree

@@ -121,3 +121,17 @@ Kenney City Kit (Industrial) 2.0, https://kenney.nl/assets/city-kit-industrial. 
 
 ## Own art
 godot/splash.png (the boot splash) and the icons are made for GRID. Nothing else in the game is third-party.
+
+## The 3D pass (12-24): models and textures made for GRID
+Nothing in this pass was downloaded. `tools/forge` builds it all: `sprays.py` and `ground.py` paint the leaf, frond and meadow sheets, `trees.py`, `rocks.py`, `houses.py` and `isle.py` (with the builder in `kit.py`) model in Blender (`pip install bpy pillow`), `bake_far.gd` draws the far-tree sheet inside the game's project.
+| Made by | Files |
+|---|---|
+| sprays.py | tex/tree_pine_spray.png, tree_birch_spray.png, palm_frond.png |
+| ground.py | tex/ground_cover.png |
+| trees.py | assets/trees/fir_a, fir_b, broad_a, broad_b, broad_c (lod0, lod1) |
+| rocks.py | assets/rocks/rock_a to rock_e (lod0, lod1) |
+| houses.py | assets/houses/house_a, c, e, g, k, t; tex/house_palette_albedo.png, planks_albedo, planks_normal, planks_rough |
+| isle.py | assets/trees/palm; assets/props/fishing_boat, battery_hut, lighthouse |
+| bake_far.gd | tex/tree_far.png |
+
+These replace the Kenney suburban houses and the Quaternius trees and their leaf textures listed above.

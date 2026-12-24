@@ -53,6 +53,7 @@ static func grade(env: Environment, moon: DirectionalLight3D, n: float, d: float
 	for t in terrain:
 		if t is ShaderMaterial: (t as ShaderMaterial).set_shader_parameter("night", n)
 	Kit3D.night(nk)
+	Nature3D.night(n)
 	for w in _tree_mats + _ind_mats:
 		var m = w.get_ref()
 		if m != null: m.set_shader_parameter("night", n)

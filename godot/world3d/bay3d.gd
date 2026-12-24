@@ -91,8 +91,8 @@ func _make_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new(); sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://world3d/shaders/sky.gdshader")
-	var nt := NoiseTexture2D.new(); nt.seamless = true; nt.width = 256; nt.height = 256
-	var fn := FastNoiseLite.new(); fn.frequency = 0.012; fn.fractal_octaves = 4; nt.noise = fn
+	var nt := NoiseTexture2D.new(); nt.seamless = true; nt.width = 512; nt.height = 512; nt.generate_mipmaps = true
+	var fn := FastNoiseLite.new(); fn.frequency = 0.010; fn.fractal_octaves = 5; nt.noise = fn
 	sky_mat.set_shader_parameter("noise", nt)
 	sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_64
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -123,6 +123,7 @@ func _make_env() -> void:
 
 func _update_sky(mn: float) -> void:
 	mn = ShiftReport.night_hold(mn)
+	if OS.is_debug_build() and OS.has_environment("CB_SKY_MIN"): mn = float(OS.get_environment("CB_SKY_MIN"))   # audit shots: a fixed clock
 	_minute = mn
 	var n := WorldMath.night(mn); var d := WorldMath.dusk(mn)
 	var zen := Color(0.20, 0.40, 0.74).lerp(Color(0.035, 0.06, 0.15), n).lerp(Color(0.09, 0.17, 0.42), d * 0.7)   # 1.18: a moonlit night sky, not a black hole above the sea (Sigrid r7-c)
@@ -146,7 +147,7 @@ func _update_sky(mn: float) -> void:
 	if moon.is_inside_tree(): moon.look_at_from_position(Vector3.ZERO, -mdir, Vector3.UP)
 	moon.light_energy = 0.95 * smoothstep(0.35, 0.85, n); moon.light_color = Color(0.80, 0.84, 0.96)   # 1.18 (manager review): moonlight enough that the island, the hut and the cable route read at night; moon.visible = moon.light_energy > 0.01
 	sky_mat.set_shader_parameter("moon_dir", mdir)
-	env.ambient_light_color = Color(0.20, 0.27, 0.42).lerp(Color(0.34, 0.40, 0.55), d * (1.0 - n)).lerp(Color(0.15, 0.18, 0.26), n * 0.8)
+	env.ambient_light_color = Color(0.48, 0.57, 0.68).lerp(Color(0.46, 0.45, 0.56), d * (1.0 - n)).lerp(Color(0.15, 0.18, 0.26), n * 0.8)
 	env.ambient_light_energy = lerpf(0.9, 0.6, n)   # 1.17: a dark night, so the first lamps carry the scene; 1.18: lifted, the island read as a void
 	env.fog_light_color = hor.lerp(Color(0.46, 0.55, 0.72), 0.7 * d * (1.0 - n)).lerp(Color(0.08, 0.12, 0.22), n * 0.6)
 	env.fog_light_energy = lerpf(1.0, 0.5, n)
@@ -472,7 +473,7 @@ func _build_terrain(tiles: Array) -> void:
 	var fn := FastNoiseLite.new(); fn.frequency = 0.008; fn.fractal_octaves = 4; mn.noise = fn
 	_terrain_mat.set_shader_parameter("macro_noise", mn)
 	_terrain_mat.set_shader_parameter("tile_m", 7.0 * _bs())
-	_terrain_mat.set_shader_parameter("fields", 0.0)
+	_terrain_mat.set_shader_parameter("fields", 0.0); _terrain_mat.set_shader_parameter("isle", 1.0)
 	_terrain_mat.set_shader_parameter("wet_top", 1.2)
 	_terrain_mat.set_shader_parameter("cloud_scale", 0.15)
 	_terrain_mat.set_shader_parameter("sand_tint", Vector3(1.55, 1.5, 1.42))
@@ -497,7 +498,8 @@ func _water_mat() -> ShaderMaterial:
 		nt.noise = fn; wm.set_shader_parameter(k, nt)
 	wm.set_shader_parameter("scale", 0.35)   # a bay: small ripples
 	wm.set_shader_parameter("ssr_steps", 28 if quality == "high" else (16 if quality == "medium" else 0))
-	wm.set_shader_parameter("surf", 1.0)
+	wm.set_shader_parameter("surf", 1.0); wm.set_shader_parameter("lagoon", 1.0)
+	wm.set_shader_parameter("shallow", Color(0.16, 0.62, 0.60)); wm.set_shader_parameter("deep", Color(0.015, 0.13, 0.24))
 	var span := Vector2(float(_hf_nx), float(_hf_nz)) * _hf_cell   # C34: the sea bed ends at the terrain mesh; fade to open sea over its outer quarter
 	wm.set_shader_parameter("bed_rect", Vector4(_hf_o.x, _hf_o.y, _hf_o.x + span.x, _hf_o.y + span.y)); wm.set_shader_parameter("bed_fade", 0.35)
 	_water_mats.append(wm)
@@ -547,8 +549,56 @@ func _build_props(objs: Array) -> void:
 		else:
 			var s := (5.0 + 3.0 * v) * g
 			tx.append(Transform3D(rot.scaled(Vector3(s, s, s)), Vector3(x, y, z))); tc.append(Color(0.8 + 0.3 * v, 0.9 + 0.1 * v, 0.7))
-	_mm(Props3D.broadleaf(), tx, tc, "Trees"); _mm(Props3D.broadleaf(), mx, mc, "Mangrove")
-	_mm(palm_mesh(), px, pc, "Palms", true)
+	var near := 0.0 if quality == "low" else 170.0   # detailed trees close by, lighter ones beyond
+	for e in [["broad_c", tx, tc], ["broad_b", mx, mc], ["palm", px, pc]]:
+		if (e[1] as Array).is_empty(): continue
+		if near > 0.0: Assets3D.forest_lod(_root_static, e[0], e[1], e[2], 0, 96.0, 0.0, near, quality == "high")
+		Assets3D.forest_lod(_root_static, e[0], e[1], e[2], 1, 192.0, near * 0.9, 0.0, false)
+	_build_cover()
+
+## Shrubs, dune grass and flowers over the green and the dune tops (nature.gd's tufts), thinning towards the sand.
+func _build_cover() -> void:
+	var g := _bs(); var span := Vector2(float(_hf_nx), float(_hf_nz)) * _hf_cell
+	var bx := []; var bc := []; var bs := 5.0 * g
+	for j in int(span.y / bs):
+		for i in int(span.x / bs):
+			var x := _hf_o.x + (float(i) + _noise(i, j, 231)) * bs; var z := _hf_o.y + (float(j) + _noise(i, j, 232)) * bs; var y := ground(x, z)
+			if y < 1.6 or _near_home(Vector2(x, z), 5.0) or _path_d(Vector2(x, z)) < 2.5: continue
+			var green := smoothstep(1.6, 5.0, y); var cl := _nz_hill.get_noise_2d(x * 2.0, z * 2.0) * 0.5 + 0.5
+			if _noise(i, j, 233) > 0.55 * green * smoothstep(0.35, 0.6, cl) + 0.03: continue
+			var s := (1.0 + 1.5 * _noise(i, j, 234)) * g; var t := 0.8 + 0.4 * _noise(i, j, 235)
+			bx.append(Transform3D(Basis(Vector3.UP, _noise(i, j, 236) * TAU).scaled(Vector3.ONE * s * 1.5), Vector3(x, y - s * 0.5, z))); bc.append(Color(t, t * 1.05, t * 0.9))
+	if not bx.is_empty(): Assets3D.forest_lod(_root_static, "broad_c", bx, bc, 1, 128.0, 0.0, 900.0, false)
+	# groves: jungle in clumps on the hills, coconut palms leaning in groups where the beach meets the green (never by a home, a path or the hamlet's mask)
+	var gx := []; var gc := []; var px := []; var pc := []; var ts := 6.5 * g
+	for j in int(span.y / ts):
+		for i in int(span.x / ts):
+			var x := _hf_o.x + (float(i) + _noise(i, j, 251)) * ts; var z := _hf_o.y + (float(j) + _noise(i, j, 252)) * ts; var y := ground(x, z); var p := Vector2(x, z)
+			if y < 1.0 or _near_home(p, 9.0) or _path_d(p) < 4.0 or mask_at(x, z) < 0.6 or p.distance_to(_lh_pos) < 14.0 * g: continue
+			var cl := _nz_hill.get_noise_2d(x * 1.3 + 70.0, z * 1.3) * 0.5 + 0.5; var v := _noise(i, j, 253); var rot := Basis(Vector3.UP, _noise(i, j, 254) * TAU); var t := 0.8 + 0.35 * _noise(i, j, 255)
+			if y > 3.0 and v < 0.85 * smoothstep(0.52, 0.64, cl):
+				var s := (6.0 + 5.0 * _noise(i, j, 256)) * (1.0 + (g - 1.0) * 0.6); gx.append(Transform3D(rot.scaled(Vector3.ONE * s), Vector3(x, y - 0.3, z))); gc.append(Color(t, t * 1.04, t * 0.92))
+			elif y > 1.3 and y < 3.4 and v < 0.42 * smoothstep(0.42, 0.60, _nz_hill.get_noise_2d(x * 2.6, z * 2.6 + 30.0) * 0.5 + 0.5):
+				var s := (6.5 + 4.0 * _noise(i, j, 257)) * (1.0 + (g - 1.0) * 0.6); px.append(Transform3D(rot.scaled(Vector3.ONE * s), Vector3(x, y - 0.2, z))); pc.append(Color(t, t, t * 0.95))
+	for e in [["broad_c", gx, gc], ["palm", px, pc]]:
+		if not (e[1] as Array).is_empty(): Assets3D.forest_lod(_root_static, e[0], e[1], e[2], 1 if quality == "low" else 0, 96.0, 0.0, 0.0 if quality == "low" else 260.0, quality == "high")
+		if quality != "low" and not (e[1] as Array).is_empty(): Assets3D.forest_lod(_root_static, e[0], e[1], e[2], 1, 192.0, 235.0, 0.0, false)
+	if quality == "low": return
+	var cs := (1.5 if quality == "high" else 2.4) * g; var gs := {}
+	for j in int(span.y / cs):
+		for i in int(span.x / cs):
+			var x := _hf_o.x + (float(i) + _noise(i, j, 241)) * cs; var z := _hf_o.y + (float(j) + _noise(i, j, 242)) * cs; var y := ground(x, z)
+			if y < 1.15 or _path_d(Vector2(x, z)) < 1.4: continue
+			var green := smoothstep(1.4, 4.2, y); var u := _noise(i, j, 243)
+			if u > 0.95 * green * green + 0.02: continue
+			var v := _noise(i, j, 244); var kind := 1 if v < 0.10 else (2 if v < 0.24 else 0)
+			var s := (0.45 + 0.4 * _noise(i, j, 245)) * g; var key := "%d|%d|%d" % [kind, floori(x / 48.0), floori(z / 48.0)]
+			if not gs.has(key): gs[key] = [[], []]
+			(gs[key][0] as Array).append(Transform3D(Basis(Vector3.UP, v * 60.0).scaled(Vector3(s * 1.5, s, s * 1.5)), Vector3(x, y - 0.05, z)))
+			var t := 0.8 + 0.3 * _noise(i, j, 246); (gs[key][1] as Array).append(Color(t, t, t * 0.9))
+	var gm := Nature3D.leaf_mat("ground_cover.png", Vector3(0.95, 1.0, 0.85), 1.0, 6.0, 0.4)
+	gm.set_shader_parameter("fade_d", 420.0 if quality == "high" else 230.0)
+	for key in gs: Nature3D._mmi(_root_static, "Cover", Nature3D.tuft(int(str(key).get_slice("|", 0)), 3 if quality == "high" else 2), gs[key][0], gs[key][1], gm, 0.0, 460.0 if quality == "high" else 260.0, false)
 
 ## A headland: sand next to the sea, as far as possible from the hamlets (the same rule as WorldView's cute lighthouse, which is not drawn in 3D).
 func _pick_lighthouse(tiles: Array) -> Vector2:
@@ -571,9 +621,8 @@ func _build_lighthouse() -> void:
 	var x := _lh_pos.x; var z := _lh_pos.y
 	var n := Node3D.new(); n.name = "Lighthouse"
 	n.position = Vector3(x, maxf(ground(x, z), 0.0) - 0.3, z); _root_static.add_child(n)
-	var mi := MeshInstance3D.new(); mi.mesh = Props3D.lighthouse()
-	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.7; mi.material_override = mat; n.add_child(mi)
-	var lamp := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.3; sm.height = 2.6; sm.radial_segments = 12; sm.rings = 6; lamp.mesh = sm
+	Assets3D.built(n, "lighthouse", Vector3.ZERO, PI * 0.8)
+	var lamp := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.75; sm.height = 1.5; sm.radial_segments = 12; sm.rings = 6; lamp.mesh = sm
 	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1.0, 0.92, 0.7)
 	lamp.material_override = lm; lamp.position = Vector3(0, 16.4, 0); lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(lamp)
 	var o := OmniLight3D.new(); o.omni_range = 70.0; o.light_color = Color(1.0, 0.9, 0.7); o.position = Vector3(0, 16.4, 0); n.add_child(o)
@@ -675,9 +724,9 @@ func _build_coast(jetty: Array) -> void:
 			if _noise(ix, jz, 53) > 0.12 + 0.75 * maxf(head, wild): continue
 			if mask_at(x, z) < 0.8: continue
 			var s := (0.8 + 2.6 * _noise(ix, jz, 54)) * (1.0 + head)
-			rx.append(Transform3D(Basis(Vector3.UP, _noise(ix, jz, 55) * TAU).scaled(Vector3(s, s * (0.6 + 0.5 * _noise(ix, jz, 56)), s * 1.2)), Vector3(x, h - 0.25 * s, z)))
+			rx.append(Transform3D(Basis(Vector3.UP, _noise(ix, jz, 55) * TAU).scaled(Vector3(s, s * (0.8 + 0.4 * _noise(ix, jz, 56)), s) * 1.5), Vector3(x, h - 0.12 * s, z)))
 			rc.append(Color(0.75 + 0.3 * _noise(ix, jz, 57), 0.75 + 0.25 * _noise(ix, jz, 57), 0.72 + 0.2 * _noise(ix, jz, 58)))
-	_mm(Props3D.boulder(), rx, rc, "Rocks")
+	Nature3D.rocks(_root_static, rx, Nature3D.rock_mat(0.0, 0.35, Color(0.66, 0.62, 0.56)), quality)
 
 func _near_home(p: Vector2, r: float) -> bool:
 	for q in _bld_pts:
@@ -685,12 +734,11 @@ func _near_home(p: Vector2, r: float) -> bool:
 	return false
 
 func _boat(p: Vector2, ang: float, hull: Color, mat: Material, floating: bool) -> void:
-	var n := MeshInstance3D.new(); n.name = "Boat"; n.mesh = boat_mesh(hull); n.material_override = mat
+	var n := Assets3D.built(_root_static, "fishing_boat", Vector3.ZERO, 0.0); n.name = "Boat"   # tools/forge/isle.py; the hull colour argument is kept for the callers
 	var y := 0.0 if floating else ground(p.x, p.y) - 0.1
 	n.position = Vector3(p.x, y - (0.32 if floating else 0.0), p.y); n.rotation.y = ang
 	if not floating: n.rotation.z = 0.12
 	n.scale = Vector3.ONE * _bs()
-	_root_static.add_child(n)
 	if floating: _boats.append({"node": n, "y": n.position.y, "ph": p.x * 0.13 + p.y * 0.07})
 
 static func _box_xf(st: SurfaceTool, xf: Transform3D, s: Vector3, col: Color) -> void:
@@ -824,12 +872,7 @@ func _build_places(objs: Array) -> void:
 func _build_hut(pos: Vector3, _online: bool) -> void:
 	var n := Node3D.new(); n.name = "Hut"; n.position = pos - Vector3(0, 0.1, 0); n.scale = Vector3.ONE * _bs() * 1.7;   # 1.17 hand play: the hut was too small to find once placed
 	_root_places.add_child(n)
-	var body := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(4.2, 2.6, 3.0); body.mesh = bm; body.material_override = _flat_mat(Color(0.40, 0.50, 0.46), 0.6); body.position = Vector3(0, 1.3, 0); n.add_child(body)
-	var roof := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(4.6, 0.2, 3.4); roof.mesh = rm; roof.material_override = _flat_mat(Color(0.22, 0.24, 0.26), 0.5); roof.position = Vector3(0, 2.7, 0); n.add_child(roof)
-	var panel := MeshInstance3D.new(); var pm := BoxMesh.new(); pm.size = Vector3(3.4, 0.08, 1.8); panel.mesh = pm; panel.material_override = _flat_mat(Color(0.08, 0.12, 0.28), 0.2)
-	panel.position = Vector3(0, 3.15, 0.2); panel.rotation.x = deg_to_rad(-22.0); n.add_child(panel)
-	var door := MeshInstance3D.new(); var dm := BoxMesh.new(); dm.size = Vector3(1.0, 1.9, 0.08); door.mesh = dm; door.material_override = _flat_mat(Color(0.28, 0.20, 0.14)); door.position = Vector3(-0.8, 0.95, 1.52); n.add_child(door)
-	var post := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.05; cm.bottom_radius = 0.05; cm.height = 2.7; post.mesh = cm; post.material_override = _flat_mat(Color(0.3, 0.3, 0.32)); post.position = Vector3(0.9, 1.35, 1.9); n.add_child(post)
+	Assets3D.built(n, "battery_hut", Vector3.ZERO, 0.0)   # boards on a stone footing, solar panels, the battery cabinet, the porch post
 	var bulb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.22; sm.height = 0.44; sm.radial_segments = 10; sm.rings = 5; bulb.mesh = sm
 	var bm2 := StandardMaterial3D.new(); bm2.albedo_color = Color(0.1, 0.1, 0.1); bm2.emission_enabled = true; bm2.emission = WHITE; bm2.emission_energy_multiplier = 0.0
 	bulb.material_override = bm2; bulb.position = Vector3(0.9, 2.75, 1.9); bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(bulb)

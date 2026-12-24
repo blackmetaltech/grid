@@ -33,6 +33,9 @@ float cloud_shade(vec2 xz) {   // a soft shadow from slow clouds: two octaves of
 	float c = texture(macro_noise, xz / 7000.0 + TIME * vec2(0.0013, 0.0004)).r * 0.65 + texture(macro_noise, xz / 2600.0 + TIME * vec2(0.0031, 0.0011)).r * 0.35;
 	return 1.0 - 0.34 * smoothstep(0.52, 0.7, c) * (1.0 - night) * clouds;
 }
+uniform float isle = 0.0;     // 1 = the island: coral sand with wind ripples and a wrack line, no scan of a beach laid out in tiles
+uniform float alp_s = 1.0;     // the far ranges: their height times this is what the treeline and the snow line read
+uniform float alpine = 0.0;   // 1 = a mountain valley: the far slopes carry forest, bare rock over the treeline, snow on the heights
 uniform bool cheap = false;   // low tier: one sample per kind, no field plots, no normal maps   // the generated province: greener farmland
 
 varying vec3 wpos;
@@ -82,6 +85,56 @@ vec3 yard(vec2 xz, vec2 p, float m, float m2, float g_mid, float g_far) {
 	g *= 1.0 - 0.25 * damp;
 	return g;
 }
+// A cliff in the world's own axes (the ground's map from above smears on a wall): slabs and beds, damp streaks, moss on the ledges.
+vec3 cliff(vec3 w, vec3 nr, float vd) {
+	vec3 b = pow(abs(nr), vec3(3.0)); b /= b.x + b.y + b.z;
+	vec3 r = texture(rock_a, w.zy * 0.10).rgb * b.x + texture(rock_a, w.xz * 0.10).rgb * b.y + texture(rock_a, w.xy * 0.10).rgb * b.z;
+	vec3 r2 = texture(rock_a, w.zy * 0.43).rgb * b.x + texture(rock_a, w.xz * 0.43).rgb * b.y + texture(rock_a, w.xy * 0.43).rgb * b.z;
+	float l = dot(r * 0.55 + r2 * 0.45, vec3(0.333)) * 2.3;
+	float bed = texture(macro_noise, vec2(w.y * 0.045 + dot(w.xz, vec2(0.004, 0.003)), dot(w.xz, vec2(0.0021)))).r; float streak = texture(macro_noise, vec2((w.x + w.z) * 0.03, w.y * 0.004)).r;
+	vec3 c = mix(vec3(0.23, 0.225, 0.215), vec3(0.42, 0.40, 0.37), smoothstep(0.35, 0.65, bed)) * (0.35 + 0.75 * l) * mix(0.62, 1.08, smoothstep(0.38, 0.60, streak));
+	float mo = smoothstep(0.55, 0.85, nr.y + (l - 0.8) * 0.3 + (streak - 0.5) * 0.4);
+	return mix(c, vec3(0.13, 0.165, 0.06) * (0.6 + 0.6 * l), mo * 0.8);
+}
+// The floor of a conifer wood: moss and needles, dark, not the scan's straw colour.
+vec3 moss_floor(vec3 t, vec3 w) { float n = texture(macro_noise, w.xz / 33.0).r * 0.6 + texture(macro_noise, w.xz / 7.0).r * 0.4; return mix(vec3(0.062, 0.098, 0.030), vec3(0.120, 0.112, 0.058), smoothstep(0.42, 0.62, n)) * (0.45 + 2.2 * dot(t, vec3(0.333))); }
+// Coral sand: pale, a little warmer in drifts, fine wind ripples up close, shell and weed grit, damp and darker at the water.
+vec3 coral(vec3 w, float vd) {
+	float a = texture(macro_noise, w.xz / 95.0).r, b = texture(macro_noise, w.xz / 23.0 + 0.4).r, c = texture(macro_noise, w.xz / 3.1).r;
+	vec2 r = w.xz + (vec2(a, b) - 0.5) * 9.0; float rp = sin(dot(r, vec2(2.6, 1.5)) + c * 5.0) * (1.0 - smoothstep(25.0, 110.0, vd)) * smoothstep(0.35, 0.6, b);
+	vec3 s = mix(vec3(0.60, 0.51, 0.375), vec3(0.76, 0.68, 0.535), smoothstep(0.35, 0.65, a * 0.6 + b * 0.4)) * (0.93 + 0.14 * c + 0.05 * rp);
+	float grit = step(0.93, h21(floor(w.xz * 9.0))) * (1.0 - smoothstep(20.0, 80.0, vd)); s *= 1.0 - 0.30 * grit;
+	float wr = (1.0 - smoothstep(0.0, 0.10, abs(w.y - 0.95 - (b - 0.5) * 0.7))) * smoothstep(0.45, 0.6, c); return mix(s, vec3(0.27, 0.22, 0.13), wr * 0.55);
+}
+// River shingle: grey stones of many sizes with dark gaps, silt between them.
+vec3 shingle(vec3 w, float vd) {
+	vec3 c = vec3(0.0); float cov = 0.0; float px = length(fwidth(w.xz));
+	for (int k = 0; k < 3; k++) {
+		float sc = k == 0 ? 1.7 : (k == 1 ? 4.3 : 9.7); vec2 q = w.xz * sc + float(k) * 7.3; vec2 ip = floor(q), f = fract(q); float d1 = 9.0; float id = 0.0; vec2 dv = vec2(0.0);
+		for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)); vec2 h = vec2(h21(ip + g), h21(ip + g + 31.7)); vec2 r = g + 0.15 + 0.7 * h - f; float d = dot(r, r) * (0.8 + 0.9 * h.x); if (d < d1) { d1 = d; id = h.y; dv = r; } }
+		float st = (1.0 - smoothstep(0.10, 0.17, d1)) * step(0.25 + 0.15 * float(2 - k), id + 0.15) * (1.0 - cov);
+		float lit = 0.62 + 0.5 * (1.0 - smoothstep(0.0, 0.16, d1)) - dv.x * 0.35 - dv.y * 0.2;
+		c += st * mix(vec3(0.20, 0.205, 0.21), vec3(0.46, 0.44, 0.41), fract(id * 7.7)) * lit; cov += st;
+	}
+	c += (1.0 - cov) * vec3(0.135, 0.125, 0.105);
+	return mix(c, vec3(0.245, 0.24, 0.23), smoothstep(0.10, 0.5, px));
+}
+// The slopes the tree cards do not reach: a canopy drawn by noise (dark gaps, lit crowns), then scree and rock, then snow lying where it is not too steep.
+vec4 alps(vec3 w, float slope, float vd) {
+	float n1 = texture(macro_noise, w.xz / 900.0).r, n2 = texture(macro_noise, w.xz / 210.0 + 0.3).r, n3 = texture(macro_noise, w.xz / 46.0).r;
+	float crowns = mix(0.5, n3, exp(-vd / 3500.0));
+	vec3 wood = mix(vec3(0.028, 0.050, 0.030), vec3(0.085, 0.120, 0.055), smoothstep(0.35, 0.65, crowns * 0.7 + n2 * 0.3));
+	vec3 alp = mix(mix(vec3(0.095, 0.145, 0.045), vec3(0.165, 0.185, 0.075), n2), mix(vec3(0.15, 0.16, 0.075), vec3(0.23, 0.21, 0.11), n2), smoothstep(120.0, 420.0, w.y));
+	float gully = texture(macro_noise, vec2(w.x + w.z, w.y * 0.35) / 260.0).r;
+	vec3 rock = mix(vec3(0.17, 0.165, 0.165), vec3(0.36, 0.345, 0.33), gully * 0.6 + n3 * 0.4);
+	float tl = w.y * alp_s + (n2 - 0.5) * 260.0 + (n1 - 0.5) * 160.0;
+	vec3 c = mix(wood, alp, smoothstep(360.0, 470.0, tl));
+	c = mix(c, alp, smoothstep(0.56, 0.66, n2 * 0.6 + n1 * 0.4) * 0.55 * (1.0 - smoothstep(330.0, 460.0, tl)));   // clearings
+	c = mix(c, rock, max(smoothstep(480.0, 720.0, tl), smoothstep(0.24, 0.44, slope) * 0.85));
+	float sn = smoothstep(820.0, 1050.0, tl) * (1.0 - smoothstep(0.30, 0.55, slope + (gully - 0.5) * 0.25));
+	c = mix(c, vec3(0.80, 0.84, 0.90), sn);
+	return vec4(c, smoothstep(380.0, 760.0, vd));
+}
 void fragment() {
 	float vd = length(VERTEX);
 	float g_mid = smoothstep(250.0, 1400.0, vd) * 0.7; float g_far = smoothstep(1800.0, 6000.0, vd);
@@ -105,6 +158,7 @@ void fragment() {
 		vec3 cc = texture(grass_a, p).rgb * grass_hue * grass_tint * w.r + texture(forest_a, p * 1.3).rgb * vec3(0.55, 0.62, 0.45) * w.g + texture(rock_a, p * 0.6).rgb * w.b
 			+ texture(sand_a, p * 1.5).rgb * sand_tint * w.a + texture(mud_a, p).rgb * mud + vec3(0.26, 0.29, 0.20) * paved;
 		cc *= mix(vec3(0.86, 0.92, 0.80), warm_drift, m1);
+		if (alpine > 0.5) { vec4 al = alps(wpos, slope, vd); cc = mix(cc, al.rgb, al.a); }
 		ALBEDO = cc * mix(0.62, 1.0, smoothstep(0.2, wet_top, wpos.y)) * cloud_shade(wpos.xz); ROUGHNESS = 0.92; SPECULAR = 0.25;
 	} else {
 	// 11-28b (audit: the Voronoi plots read as the old low-poly map): farmland as rectangular strip fields, the way a field system looks
@@ -146,7 +200,7 @@ void fragment() {
 	else plot = stubble_c * (0.8 + 0.6 * lum) * (1.0 - 0.1 * rows - 0.2 * tram);                       // stubble
 	plot *= 0.84 + 0.3 * streak;
 	plot *= mix(vec3(0.94, 1.0, 0.94), vec3(1.05, 0.98, 0.92), drift);
-	plot = mix(vec3(dot(plot, vec3(0.3, 0.55, 0.15))), plot, 0.72);   // 1128c (art review): the quilt was loud; a third less saturation
+	plot = mix(vec3(dot(plot, vec3(0.3, 0.55, 0.15))), plot, 0.86) * 0.74;   // 1128c (art review): the quilt was loud; a third less saturation
 	float en = texture(macro_noise, wpos.xz / 55.0).r;
 	plot *= 0.9 + 0.22 * texture(macro_noise, wpos.xz / 23.0 + cell * 0.37).r;
 	plot = mix(g * grass_tint * 1.05, plot, smoothstep(2.0, 5.0 + 7.0 * en, edge));   // a grass headland of uneven width
@@ -155,19 +209,26 @@ void fragment() {
 	plot = mix(plot, hedge_c, (1.0 - smoothstep(0.0, 2.6, edge)) * 0.75 * tuft);   // hedges with gaps
 	vec3 grass = mix(g * grass_tint, plot, 0.85 * fields * (1.0 - 0.5 * g_far) * (1.0 - 0.7 * night));   // 11-28b: calmer at night (the quilt was loud under the moon)   // field colours calm down with distance and at night: no quilt from the air
 
+	if (alpine > 0.5 || isle > 0.5) {   // a mountain meadow: the scan gives only its light and dark, the colour runs from lush to dry in soft patches, as the tufts that stand on it do
+		float mt = texture(macro_noise, wpos.xz / 74.0).r * 0.6 + texture(macro_noise, wpos.xz / 17.0 + 0.4).r * 0.4;
+		vec3 mead = mix(vec3(0.092, 0.158, 0.042), vec3(0.158, 0.180, 0.064), smoothstep(0.46, 0.72, mt)) * (0.42 + 2.3 * dot(g / grass_hue, vec3(0.30, 0.55, 0.15)));
+		grass = mix(mead, grass, 0.65 * fields * smoothstep(120.0, 420.0, vd));
+	}
 	vec3 col = grass * w.r
-		+ tex2f(forest_a, p * 1.3, m, g_mid, g_far) * vec3(0.55, 0.62, 0.45) * w.g
-		+ tex2f(rock_a, p * 0.6, m, g_mid, g_far) * w.b
-		+ tex2f(sand_a, p * 1.5, m, g_mid, g_far) * sand_tint * w.a
+		+ (alpine > 0.5 || isle > 0.5 ? moss_floor(tex2f(forest_a, p * 1.3, m, g_mid, g_far), wpos) : tex2f(forest_a, p * 1.3, m, g_mid, g_far) * vec3(0.55, 0.62, 0.45)) * w.g
+		+ (alpine > 0.5 ? cliff(wpos, wnrm, vd) : tex2f(rock_a, p * 0.6, m, g_mid, g_far)) * w.b
+		+ (alpine > 0.5 ? shingle(wpos, vd) : isle > 0.5 ? coral(wpos, vd) : tex2f(sand_a, p * 1.5, m, g_mid, g_far) * sand_tint) * w.a
 		+ tex2f(mud_a, p, m, g_mid, g_far) * vec3(0.85, 0.9, 0.8) * mud
 		+ yard(wpos.xz, p, m, m2, g_mid, g_far) * paved;   // gardens and yards between the houses: a town reads darker than the fields around it, not as a pale disc
 	// macro colour drift: some hillsides drier, some lusher
 	col *= mix(vec3(0.86, 0.92, 0.80), warm_drift, m1);
+	if (alpine > 0.5) { vec4 al = alps(wpos, slope, vd); col = mix(col, al.rgb, al.a * (1.0 - paved)); }
 	// wet sand / mud darkens near the waterline
 	col *= mix(0.62, 1.0, smoothstep(0.2, wet_top, wpos.y));
 
 	vec3 pn = real_gravel && yard_gravel > 0.5 ? nrm2(gravel_n, p * 4.0) : nrm2(grass_n, p);
 	vec3 n = nrm2(grass_n, p) * w.r + pn * paved + nrm2(forest_n, p * 1.3) * (w.g + mud) + nrm2(rock_n, p * 0.6) * w.b + nrm2(sand_n, p * 1.5) * w.a;
+	if (isle > 0.5) n = mix(n, vec3(0.5, 0.5, 1.0), 0.75 * w.a);
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = 0.9 * (1.0 - smoothstep(150.0, 1500.0, vd));   // normal detail only up close: no specular sparkle far away
 	col *= mix(vec3(1.0), vec3(0.80, 0.96, 1.06), smoothstep(0.3, 0.9, night));   // 11-29 class 1: the yellow-olive grass read as khaki under the moon; cooler at night

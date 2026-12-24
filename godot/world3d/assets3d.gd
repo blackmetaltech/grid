@@ -6,7 +6,7 @@ extends RefCounted
 
 const DIR := "res://world3d/assets/"
 const TEX := "res://world3d/tex/"
-const PORCH := {"house_a": Vector2(0.0, 3.55), "house_c": Vector2(0.0, 3.6), "house_e": Vector2(0.0, 3.55), "house_g": Vector2(-3.3, 3.7), "house_k": Vector2(1.76, 4.55), "house_t": Vector2(0.0, 4.8)}   # x, z of the door on the front wall
+const PORCH := {"house_a": Vector2(0.0, 3.25), "house_c": Vector2(0.0, 2.95), "house_e": Vector2(0.0, 2.95), "house_g": Vector2(-1.76, 1.75), "house_k": Vector2(1.76, 4.15), "house_t": Vector2(0.0, 3.05)}   # x, z of the door on the front wall (tools/forge/houses.py)
 const HOUSES := ["house_a", "house_c", "house_e", "house_g", "house_k", "house_t"]
 
 static var _cache := {}
@@ -85,8 +85,10 @@ static func house_mats(win: Material, group := "estate") -> Dictionary:
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.05, 0.07, 0.10); dark.roughness = 0.25   # a pane with nobody home: never lit
 	var porch := Kit3D._lamp_mat(Color(1.0, 0.78, 0.45))   # one emissive shared by every porch light; Kit3D drives it with the estate group
 	Kit3D._reg(null, porch, 0.0, 7.0, group)
-	return {"group": group, "trim": trim, "roof": roof, "window": win, "window_dark": dark, "porch": porch, "keep": [], "wall_tints": [Color(0.92, 0.88, 0.80), Color(0.80, 0.84, 0.88), Color(0.90, 0.84, 0.70), Color(0.86, 0.80, 0.78), Color(0.78, 0.86, 0.80), Color(0.94, 0.93, 0.90)],
-		"dim": [[trim, Color.WHITE], [roof, Color(0.78, 0.74, 0.72)]]}
+	var woods: Array = []; var wt := [Color(0.95, 0.86, 0.76), Color(0.62, 0.52, 0.46), Color(1.08, 0.92, 0.72)]   # fresh, old and honey-coloured boards
+	for c in wt: woods.append(pbr("planks", c, 1.0))
+	return {"group": group, "wood": woods, "trim": trim, "roof": roof, "window": win, "window_dark": dark, "porch": porch, "keep": [], "wall_tints": [Color(0.92, 0.88, 0.80), Color(0.80, 0.84, 0.88), Color(0.90, 0.84, 0.70), Color(0.86, 0.80, 0.78), Color(0.78, 0.86, 0.80), Color(0.94, 0.93, 0.90)],
+		"dim": [[woods[0], wt[0]], [woods[1], wt[1]], [woods[2], wt[2]], [trim, Color.WHITE], [roof, Color(0.78, 0.74, 0.72)]]}
 
 ## One house of kind `kind` (HOUSES[i]) at `at`, turned `yaw`. Returns its node; its wall material is added to mats.dim.
 static func house(parent: Node3D, kind: int, at: Vector3, yaw: float, mats: Dictionary, quality: String, lights := true) -> Node3D:
@@ -94,7 +96,8 @@ static func house(parent: Node3D, kind: int, at: Vector3, yaw: float, mats: Dict
 	var tint: Color = (mats.wall_tints as Array)[kind % (mats.wall_tints as Array).size()]
 	var wall := pbr("plaster", tint, 1.0)
 	(mats.dim as Array).append([wall, tint])
-	var sm := {"trim": mats.trim, "wall": wall, "roof": mats.roof, "window": mats.window, "window_dark": mats.window_dark}
+	var wood: StandardMaterial3D = mats.wood[kind % (mats.wood as Array).size()]
+	var sm := {"trim": mats.trim, "wall": wall, "wall_wood": wood, "roof": mats.roof, "window": mats.window, "window_dark": mats.window_dark}
 	var n := Node3D.new(); n.name = "House"; n.position = at; n.rotation.y = yaw; parent.add_child(n)
 	for e in meshes("houses/" + id):
 		var mi := MeshInstance3D.new(); mi.mesh = e.mesh; mi.transform = e.xf; mi.name = "Body"
@@ -105,13 +108,28 @@ static func house(parent: Node3D, kind: int, at: Vector3, yaw: float, mats: Dict
 	# the porch light over the door (door positions read off the Kenney models), and its pool; all on the estate supply
 	var pp: Vector2 = PORCH.get(id, Vector2(0.0, 3.6))
 	var pl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.3, 0.22, 0.14); pl.mesh = bm; pl.material_override = mats.porch
-	pl.position = Vector3(pp.x, 2.5, pp.y + 0.08); pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pl)
+	pl.position = Vector3(pp.x + 0.86, 2.25, pp.y + 0.08); pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(pl)
 	if quality != "low" and lights:
 		for spec in [[Vector3(pp.x, 2.1, pp.y + 1.0), 7.0, 1.5], [Vector3(pp.x * 0.5, 2.4, pp.y + 3.5), 11.0, 1.8]]:   # the doorstep, and the light of the rooms on the lawn
 			var wl := OmniLight3D.new(); wl.light_color = Color(1.0, 0.78, 0.48); wl.omni_range = spec[1]; wl.omni_attenuation = 1.2; wl.shadow_enabled = false
 			wl.position = spec[0]; n.add_child(wl)
 			var km := Kit3D._lamp_mat(Color.BLACK); (mats.keep as Array).append(km)   # Kit3D holds materials weakly: keep one alive per light
 			Kit3D._reg(wl, km, spec[2], 0.0, str(mats.get("group", "estate")))
+	return n
+
+## A model built by tools/forge/kit.py (props/<id>.glb: boat, battery hut, lighthouse) with the shared paints, boards, plaster and roof; `win` = its lit panes.
+static var _bmats := {}
+static func built(parent: Node3D, id: String, at: Vector3, yaw: float, win: Material = null, s := 1.0) -> Node3D:
+	if _bmats.is_empty():
+		var tr := StandardMaterial3D.new(); tr.albedo_texture = tex("house_palette_albedo.png"); tr.roughness = 0.75
+		var pv := StandardMaterial3D.new(); pv.albedo_color = Color(0.035, 0.055, 0.12); pv.roughness = 0.12; pv.metallic = 0.4
+		_bmats = {"trim": tr, "wall": pbr("plaster", Color(0.92, 0.88, 0.80)), "wall_wood": pbr("planks", Color(0.95, 0.86, 0.76)), "roof": pbr("roof", Color(0.78, 0.74, 0.72)), "window": pv, "window_dark": pv}
+	var n := Node3D.new(); n.name = id.to_pascal_case(); n.position = at; n.rotation.y = yaw; n.scale = Vector3.ONE * s; parent.add_child(n)
+	for e in meshes("props/" + id):
+		var mi := MeshInstance3D.new(); mi.mesh = e.mesh; mi.transform = e.xf; n.add_child(mi)
+		for si in (e.mesh as Mesh).get_surface_count():
+			var k := mat_name(e.mesh, si)
+			mi.set_surface_override_material(si, win if (k == "window" and win != null) else _bmats.get(k))
 	return n
 
 ## The blackout: every house material takes the cold dark tone (a multiplier on its lit colour).
@@ -146,6 +164,7 @@ static func province_mesh(id: String) -> ArrayMesh:
 		for si in m.get_surface_count():
 			var mn := mat_name(m, si)
 			if mn == "window_dark": mn = "window"
+			if mn == "wall_wood": mn = "wall"
 			if by.has(mn): (by[mn] as Array).append([m.surface_get_arrays(si), xf])
 	var am := ArrayMesh.new(); var names := []
 	for name in KIT_SURFACES:
@@ -219,31 +238,28 @@ const TREE_KINDS := ["fir_a", "fir_b", "broad_a", "broad_b", "broad_c"]
 const BROAD_KINDS := ["broad_a", "broad_b", "broad_c"]
 ## Leaf tint per kind: the pack's leaf textures are yellow-green with no blue, so the tint sets the tone and keeps the hue (R/G about 0.45-0.5 on every kind):
 ## deep (the pines), mid (broad a, c), light (broad b).
-const TREE_TONES := {"fir_a": Color(0.62, 0.86, 0.8), "fir_b": Color(0.62, 0.86, 0.8), "broad_a": Color(0.56, 0.82, 0.8), "broad_b": Color(0.70, 1.0, 0.8), "broad_c": Color(0.48, 0.72, 0.8)}
+const TREE_TONES := {"fir_a": Color(0.80, 0.92, 0.86), "fir_b": Color(0.88, 0.96, 0.82), "broad_a": Color(0.95, 0.98, 0.80), "broad_b": Color(1.05, 0.95, 0.72), "broad_c": Color(0.80, 0.90, 0.72), "palm": Color.WHITE}
 ## Which broadleaf stands at a place: a stable hash of the position, so a wood mixes the three.
 static func broad_kind(x: float, z: float) -> String: return BROAD_KINDS[int(absf(x * 5.7 + z * 11.3)) % 3]
 static func conifer_kind(x: float, z: float) -> String: return "fir_a" if (int(absf(x * 7.3 + z * 3.1)) % 3) == 0 else "fir_b"
 
 static var _tree_mats := {}
 ## The common trees are tall and narrow (a 4 m crown on 9 m); a wood of them read thin beside the scan they replace, so they stand 1.7 times wider than the model (crown and trunk).
-const BROAD_WIDE := 1.7
-const BROAD_TALL := 1.2
+const BROAD_WIDE := 1.0
+const BROAD_TALL := 1.0
 static func tree_wide(kind: String) -> float: return BROAD_WIDE if kind.begins_with("broad") else 1.0
 static func tree_tall(kind: String) -> float: return BROAD_TALL if kind.begins_with("broad") else 1.0
 
 static func _tree_mat(kind: String, lod: int) -> Dictionary:
 	var mkey := "%s%d" % [kind, lod]
 	if _tree_mats.has(mkey): return _tree_mats[mkey]
-	var pine := kind.begins_with("fir")
-	var lf := StandardMaterial3D.new()
-	lf.albedo_texture = tex("tree_pine_leaf.png" if pine else "tree_common_leaf.png"); lf.vertex_color_use_as_albedo = true; lf.albedo_color = TREE_TONES[kind]
-	lf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; lf.alpha_scissor_threshold = 0.4; lf.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-	lf.cull_mode = BaseMaterial3D.CULL_DISABLED; lf.roughness = 0.85; lf.backlight_enabled = true; lf.backlight = Color(0.12, 0.2, 0.14)
-	lf.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var pine := kind.begins_with("fir"); var tone: Color = TREE_TONES[kind]
+	var lf := Nature3D.leaf_mat("tree_pine_spray.png" if pine else "tree_birch_spray.png", Vector3(tone.r, tone.g, tone.b), _trunk_h(kind))
 	var bk := StandardMaterial3D.new()
 	bk.albedo_texture = tex("tree_broad_trunk_albedo.jpg"); bk.uv1_triplanar = true; bk.uv1_scale = Vector3.ONE * 0.45
-	bk.albedo_color = Color(0.85, 0.8, 0.76); bk.roughness = 0.92; bk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	bk.albedo_color = Color(0.85, 0.8, 0.76) if not kind == "broad_a" else Color(1.5, 1.48, 1.42); bk.vertex_color_use_as_albedo = true; bk.roughness = 0.92; bk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var d := {"Bark_NormalTree": bk, "Leaves_Pine" if pine else "Leaves_NormalTree": lf}
+	if kind == "palm": d = {"Bark_NormalTree": bk, "Leaves_Palm": Nature3D.leaf_mat("palm_frond.png", Vector3(0.95, 1.0, 0.82), _trunk_h(kind), 2.2)}
 	_tree_mats[mkey] = d; return d
 
 static var _tree_meshes := {}
@@ -257,7 +273,7 @@ static func tree_mesh(kind: String, lod: int) -> ArrayMesh:
 ## Draws the forest as MultiMeshes in 96 m cells: LOD0 within `near` m of a cell's centre (high tier), LOD1 beyond (and everywhere on low).
 ## `conifer` and `broad` are [Transform3D] / [Color] lists as Bench3D._trees builds them for the procedural trees (unit-height scale in y).
 static func trees(root: Node3D, cx: Array, cc: Array, bx: Array, bc: Array, quality: String, gy: Callable = Callable()) -> void:
-	var near := 0.0 if quality == "low" else (110.0 if quality == "medium" else 150.0)
+	var near := 0.0 if quality == "low" else (70.0 if quality == "medium" else 100.0)
 	var groups := {}
 	for pass_i in 2:
 		var xf: Array = cx if pass_i == 0 else bx; var cols: Array = cc if pass_i == 0 else bc

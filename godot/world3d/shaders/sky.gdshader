@@ -64,14 +64,32 @@ void sky() {
 		float mc = dot(d, normalize(moon_dir));
 		col += vec3(0.9, 0.93, 1.0) * (smoothstep(0.9993, 0.9996, mc) * 1.4 + pow(max(mc, 0.0), 80.0) * 0.08) * night;
 	}
-	// clouds: a plane at 2.5 km, drifting (the day panorama has its own)
-	if (up > 0.01 && pano_day_k < 0.5) {
-		vec2 cp = d.xz / (d.y + 0.08) * 0.32 + vec2(TIME * 0.0016, TIME * 0.0006);
-		float n = texture(noise, cp).r * 0.65 + texture(noise, cp * 2.9 + 0.3).r * 0.35;
-		float cov = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.28, n);
-		float edge = clamp((n - (1.0 - cloud_cover)) * 3.0, 0.0, 1.0);
-		vec3 cc = mix(cloud_lit, cloud_dark, edge);
-		col = mix(col, cc, cov * smoothstep(0.01, 0.12, up) * 0.9);
+	// clouds, two decks, both drifting (the day panorama has its own). High: a mackerel sky, rows of ripples combed by the wind and torn into
+	// patches, thin enough for the blue to show. Low: a few soft heaps near the horizon. Lit from the sun's side, with a silver edge close to it.
+	if (up > 0.005 && pano_day_k < 0.5) {
+		vec3 sd = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : normalize(moon_dir); float cs = clamp(dot(d, sd), 0.0, 1.0);
+		vec2 p = d.xz / (d.y + 0.13) + vec2(TIME * 0.0011, TIME * 0.0005);
+		vec2 q = mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86)) * p;
+		float big = texture(noise, q * 0.16 + 0.1).r;
+		vec2 wv = (vec2(texture(noise, q * 0.31).r, texture(noise, q * 0.31 + 0.47).r) - 0.5) * 0.5;
+		vec2 r = q + wv;
+		float fine = texture(noise, r * vec2(0.95, 2.3)).r * 0.55 + texture(noise, r * vec2(2.3, 5.2) + 0.21).r * 0.30 + texture(noise, r * vec2(6.1, 11.0) + 0.6).r * 0.15;
+		float rip = 0.5 + 0.5 * sin((r.y * 1.0 + texture(noise, r * 0.8).r * 1.3) * 26.0);
+		float th = mix(0.60, 0.40, cloud_cover) ;
+		float body = fine * 0.72 + big * 0.42 - 0.07 + (rip - 0.5) * 0.085;
+		float a = smoothstep(th, th + 0.24, body);
+		float shade = smoothstep(th + 0.10, th + 0.42, body - 0.35 * (texture(noise, r * vec2(0.95, 2.3) + sd.xz * 0.05).r - 0.5));
+		vec3 cc = mix(cloud_lit, cloud_dark, shade * 0.62);
+		cc += sun_glow * (pow(cs, 9.0) * 0.55 + pow(cs, 70.0) * 1.2) * (1.0 - night) * (1.0 - 0.6 * shade);
+		col = mix(col, cc, a * 0.86 * smoothstep(0.02, 0.20, up));
+		// the low deck
+		vec2 lp = d.xz / (d.y + 0.05) * 0.20 + vec2(TIME * 0.0016, 0.0);
+		float ln = texture(noise, lp).r * 0.6 + texture(noise, lp * 2.7 + 0.3).r * 0.28 + texture(noise, lp * 7.0).r * 0.12;
+		float la = smoothstep(0.55, 0.70, ln) * smoothstep(0.015, 0.06, up) * (1.0 - smoothstep(0.16, 0.34, up));
+		float ls = smoothstep(0.55, 0.78, texture(noise, lp + vec2(0.0, 0.018)).r * 0.6 + ln * 0.4);
+		col = mix(col, mix(cloud_lit, mix(cloud_dark, horizon, 0.4), ls * 0.7) + sun_glow * pow(cs, 7.0) * 0.35 * (1.0 - night), la * 0.80);
+		// haze: the last degrees over the ridges go to the horizon's own colour
+		col = mix(col, horizon, (1.0 - smoothstep(0.0, 0.10, up)) * 0.55);
 	}
 	COLOR = col;
 }

@@ -122,6 +122,7 @@ func _build_stage() -> void:
 		_:
 			if Stage8.IDS.has(scn): Stage8.build(self)
 			else: Stage7.build(self)
+	_dress()
 	field = self
 	if _minute >= 0.0: _update_sky(_minute)
 	reset_camera()

@@ -88,6 +88,7 @@ var _flicker_hz := 0.0
 
 var _terrain_mat: ShaderMaterial
 var real_gravel := false   # same pass: the yard ground is a PBR gravel
+var _tree_half := 300.0   # how far _trees planted: the far woods start there
 var real_sky := false     # the CC0 night panorama on the sky (WO-23)
 var real_trees := true    # 11-29: the CC0 tree family (Quaternius pines and common trees, scan bark) on every bench and stage; whole at the closest zoom (C17)
 var _yard_gravel := 0.0   # 1128c: stages with a substation yard set 1 (paved = gravel)
@@ -110,8 +111,8 @@ func _make_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new(); sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://world3d/shaders/sky.gdshader")
-	var nt := NoiseTexture2D.new(); nt.seamless = true; nt.width = 256; nt.height = 256
-	var fn := FastNoiseLite.new(); fn.frequency = 0.012; fn.fractal_octaves = 4; nt.noise = fn
+	var nt := NoiseTexture2D.new(); nt.seamless = true; nt.width = 512; nt.height = 512; nt.generate_mipmaps = true
+	var fn := FastNoiseLite.new(); fn.frequency = 0.010; fn.fractal_octaves = 5; nt.noise = fn
 	sky_mat.set_shader_parameter("noise", nt)
 	sky.sky_material = sky_mat; sky.radiance_size = Sky.RADIANCE_SIZE_64; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.sky = sky
@@ -122,8 +123,8 @@ func _make_env() -> void:
 	env.glow_intensity = 0.8; env.glow_bloom = 0.05; env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 300.0; env.fog_depth_end = 7000.0; env.fog_depth_curve = 1.5
-	env.fog_sky_affect = 0.3; env.fog_density = 1.0
+	env.fog_depth_begin = 250.0; env.fog_depth_end = 15000.0; env.fog_depth_curve = 0.85
+	env.fog_sky_affect = 0.0; env.fog_density = 0.92
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.06
 	if quality != "low": env.ssao_enabled = true; env.ssao_radius = 1.2; env.ssao_intensity = 1.4
 	sun = DirectionalLight3D.new(); sun.name = "Sun"; sun.shadow_enabled = quality != "low"
@@ -140,6 +141,7 @@ func _make_env() -> void:
 
 func _update_sky(mn: float) -> void:
 	mn = ShiftReport.night_hold(mn)
+	if OS.is_debug_build() and OS.has_environment("CB_SKY_MIN"): mn = float(OS.get_environment("CB_SKY_MIN"))   # audit shots: a fixed clock
 	_minute = mn
 	var n := WorldMath.night(mn); var d := WorldMath.dusk(mn)
 	var zen := Color(0.20, 0.40, 0.74).lerp(Color(0.035, 0.06, 0.15), n).lerp(Color(0.09, 0.17, 0.42), d * 0.7)
@@ -168,8 +170,8 @@ func _update_sky(mn: float) -> void:
 		if sky_mat.get_shader_parameter("pano") == null: sky_mat.set_shader_parameter("pano", load("res://world3d/tex/sky_night_pano.hdr"))
 		sky_mat.set_shader_parameter("pano_k", 1.0)
 	else: sky_mat.set_shader_parameter("pano_k", 0.0)
-	env.ambient_light_color = Color(0.20, 0.27, 0.42).lerp(Color(0.34, 0.40, 0.55), d * (1.0 - n)).lerp(Color(0.15, 0.18, 0.26), n * 0.8)   # 11-28b: a neutral night, not blue
-	env.ambient_light_energy = lerpf(0.9, 0.5, n)
+	env.ambient_light_color = Color(0.50, 0.57, 0.66).lerp(Color(0.46, 0.45, 0.56), d * (1.0 - n)).lerp(Color(0.15, 0.18, 0.26), n * 0.8)   # 11-28b: a neutral night, not blue
+	env.ambient_light_energy = lerpf(1.0, 0.5, n)
 	env.fog_light_color = hor.lerp(Color(0.46, 0.55, 0.72), 0.7 * d * (1.0 - n)).lerp(Color(0.08, 0.12, 0.22), n * 0.6)
 	env.fog_light_energy = lerpf(1.0, 0.5, n)
 	env.tonemap_exposure = lerpf(1.0, 1.4, n)
@@ -219,6 +221,7 @@ func _build() -> void:
 	_build_terrain()
 	if kind == "machine": _build_l04()
 	else: _build_l06()
+	_dress()
 	field = self
 	if _minute >= 0.0: _update_sky(_minute)
 	reset_camera()
@@ -226,6 +229,13 @@ func _build() -> void:
 # --------------------------------------------------------------------------------------------------------------------
 # Land: an analytic height per job, sampled on a grid that is fine over the play area and grows to FAR_M past it
 # --------------------------------------------------------------------------------------------------------------------
+## Woods to the skyline, boulders, meadow and ferns (nature.gd), from the lowest water this place has.
+func _dress() -> void:
+	var wy := NAN
+	for w in _root.find_children("Water*", "MeshInstance3D", false, false):
+		if is_nan(wy) or (w as Node3D).position.y < wy: wy = (w as Node3D).position.y
+	Nature3D.dress(self, wy, _tree_half)
+
 ## The ground height (m) at (x, z): what is drawn, what things stand on, what the camera keeps above.
 func ground(x: float, z: float) -> float:
 	if kind == "machine": return _h04(x, z)
@@ -241,7 +251,11 @@ func _lip(z: float) -> float: return LIP_X + 3.0 * _nz.get_noise_2d(7.0, z * 3.0
 func _far(x: float, z: float) -> float:
 	var c := _play.get_center()
 	var r := Vector2(x - c.x, z - c.y).length()
-	return smoothstep(450.0, 2600.0, r) * (120.0 + 280.0 * (_nz_r.get_noise_2d(x, z) * 0.5 + 0.5))
+	var rg := _nz_r.get_noise_2d(x, z) * 0.5 + 0.5
+	var hills := smoothstep(450.0, 2600.0, r) * (120.0 + 280.0 * rg)
+	if r < 2200.0: return hills
+	var pk := _nz_r.get_noise_2d(x * 0.42 + 5000.0, z * 0.42) * 0.5 + 0.5   # the high range behind them: bare rock and snow over the treeline
+	return hills + smoothstep(2200.0, 7500.0, r) * (260.0 + 1500.0 * pk * pk)
 
 ## 1 inside the rect, 0 beyond `fall` metres outside it.
 static func _pad(x: float, z: float, r: Rect2, fall: float) -> float:
@@ -359,6 +373,7 @@ func _build_terrain() -> void:
 	tmat.set_shader_parameter("grass_tint", _grass_tint)
 	tmat.set_shader_parameter("sand_tint", Vector3(0.95, 0.93, 0.90))
 	if quality == "low": tmat.set_shader_parameter("cheap", true)
+	tmat.set_shader_parameter("alpine", 1.0); tmat.set_shader_parameter("warm_drift", Vector3(1.02, 1.03, 0.92))
 	tmat.set_shader_parameter("yard_gravel", _yard_gravel)
 	if real_gravel and _tex("gravel_albedo") != null: tmat.set_shader_parameter("real_gravel", true); tmat.set_shader_parameter("gravel_a", _tex("gravel_albedo")); tmat.set_shader_parameter("gravel_n", _tex("gravel_normal"))
 	var mi := MeshInstance3D.new(); mi.name = "Land"; mi.mesh = mesh; mi.material_override = tmat; _root.add_child(mi)
@@ -376,6 +391,7 @@ func _water(y: float, rect: Rect2, flow: Vector2) -> void:
 	wm.set_shader_parameter("scale", 0.12)
 	wm.set_shader_parameter("flow_x", flow.x); wm.set_shader_parameter("flow_z", flow.y)
 	wm.set_shader_parameter("shallow", Color(0.20, 0.34, 0.30)); wm.set_shader_parameter("deep", Color(0.04, 0.09, 0.10))
+	wm.set_shader_parameter("rapids", 1.0 if kind == "machine" or absf(flow.x) >= 0.05 else 0.35)   # the falls' river runs white
 	wm.set_shader_parameter("ssr_steps", 28 if quality == "high" else (16 if quality == "medium" else 0))
 	_water_mats.append(wm)
 	var pm := PlaneMesh.new(); pm.size = rect.size
@@ -421,7 +437,7 @@ func _beam(parent: Node3D, a: Vector3, b: Vector3, s: float, m: Material) -> voi
 	var bm := BoxMesh.new(); bm.size = Vector3(s, s, a.distance_to(b) + s)
 	var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = m; parent.add_child(mi)
 	mi.position = (a + b) * 0.5
-	if not a.is_equal_approx(b): mi.look_at_from_position(mi.position, b, Vector3.UP if absf((b - a).normalized().y) < 0.99 else Vector3.RIGHT)
+	if not a.is_equal_approx(b): mi.basis = Basis.looking_at(b - a, Vector3.UP if absf((b - a).normalized().y) < 0.99 else Vector3.RIGHT)   # in the parent's frame: look_at_from_position is global, and the powerhouse's trusses hung over the river at the world's origin
 
 const PH_RIDGE := 10.8            # the powerhouse's ridge height (m above the floor); the eaves are at 8
 
@@ -621,6 +637,7 @@ func _wires(atts: Array, r: float, sag: float) -> Array:
 
 ## Trees over the land: conifers on the steep and high ground, broadleaf below; `ok` says how dense (0..1) they may stand at a point.
 func _trees(ok: Callable, half: float, step: float) -> void:
+	_tree_half = half
 	var cx := []; var cc := []; var bx := []; var bc := []
 	var c := _play.get_center()
 	var gx := int(half * 2.0 / step)
@@ -634,7 +651,7 @@ func _trees(ok: Callable, half: float, step: float) -> void:
 			if sl > 0.9: continue
 			var v := WorldMath.hash2(i, j, 74)
 			var clump := _nz.get_noise_2d(x * 1.7 + 90.0, z * 1.7 - 40.0) * 0.5 + 0.5   # 1128c: woods in clumps with clearings, not an even carpet
-			if WorldMath.hash2(i, j, 76) > smoothstep(0.25, 0.6, clump) + 0.15: continue
+			if WorldMath.hash2(i, j, 76) > smoothstep(0.22, 0.5, clump) + 0.25: continue
 			var rot := Basis(Vector3.UP, v * TAU)
 			var age := 0.55 + 0.9 * WorldMath.hash2(i, j, 77) * WorldMath.hash2(i, j, 78) + 0.35 * clump   # few big old trees, many young ones
 			var sp := WorldMath.hash2(i, j, 75)
@@ -704,8 +721,8 @@ func _build_l04() -> void:
 		var z := _rz(x) + d
 		if absf(d) < 4.0 or _ph_rect().grow(4.0).has_point(Vector2(x, z)) or _village_rect().grow(4.0).has_point(Vector2(x, z)): continue
 		var s := 0.6 + 2.4 * WorldMath.hash2(k, 5, 31) * (1.6 if k < 40 else 1.0)
-		rx.append(Transform3D(Basis(Vector3.UP, WorldMath.hash2(k, 6, 31) * TAU).scaled(Vector3(s, s * 0.7, s * 1.2)), Vector3(x, ground(x, z) - 0.25 * s, z))); rc.append(Color(0.8, 0.8, 0.78))
-	_mm(Props3D.boulder(), rx, rc, "Rocks")
+		s *= 1.5; rx.append(Transform3D(Basis(Vector3.UP, WorldMath.hash2(k, 6, 31) * TAU).scaled(Vector3.ONE * s), Vector3(x, ground(x, z) - 0.1 * s, z))); rc.append(Color(0.8, 0.8, 0.78))
+	Nature3D.rocks(_root, rx, Nature3D.rock_mat(-1.2), quality)
 	_trees(_tree_ok04, 520.0, 7.0)
 
 func _tree_ok04(x: float, z: float) -> float:
@@ -743,6 +760,7 @@ func _build_fall(lip: float, zr: float) -> void:
 	var mi := MeshInstance3D.new(); mi.name = "Waterfall"; mi.mesh = st.commit(); mi.material_override = _fall_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root.add_child(mi)
 	var mist := MeshInstance3D.new(); mist.name = "Mist"; var sm := SphereMesh.new(); sm.radius = 7.0; sm.height = 8.0; sm.radial_segments = 16; sm.rings = 8; mist.mesh = sm
 	mist.material_override = _glow_mat(Color(0.75, 0.85, 0.95, 0.04), 0.12); mist.position = Vector3(lip + 6.0, 0.5, zr); mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root.add_child(mist)
+	Nature3D.spray(_root, Vector3(lip + 6.5, 0.2, zr), 7.0, quality)
 	anchors["waterfall"] = Vector3(lip, LIP_H + 4.0, zr)
 
 func _build_penstock() -> void:
