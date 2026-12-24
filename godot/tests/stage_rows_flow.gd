@@ -16,6 +16,7 @@ class App extends CbApp:
 
 var T := Truth.new()
 var app: App
+var drags := 0
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -93,6 +94,13 @@ func one(id: String, phone: bool) -> void:
 	if phone and s._has_key():
 		var was: bool = s._rest; tap(s._key_link().get_center()); await process_frame
 		T.check(s._rest != was, "%s phone: a tap on the card's link swaps the chart for the numbers" % id)
+		await process_frame; await process_frame
+		if s._rest and s._kscroll_max > 0.0:   # more numbers than the card holds: a finger drags them
+			var c := s._crect(Rect2()).get_center(); var e := InputEventScreenTouch.new(); e.index = 0; e.position = root.get_final_transform() * c; e.pressed = true; send(e)
+			for k in 6:
+				var m := InputEventScreenDrag.new(); m.index = 0; m.position = root.get_final_transform() * (c - Vector2(0, 12.0 * (k + 1))); m.relative = root.get_final_transform().basis_xform(Vector2(0, -12.0)); send(m)
+			var u := InputEventScreenTouch.new(); u.index = 0; u.position = root.get_final_transform() * (c - Vector2(0, 72.0)); send(u); await process_frame
+			drags += 1; T.check(s._kscroll > 0.0, "%s phone: the numbers scroll under a finger (%.0f of %.0f)" % [id, s._kscroll, s._kscroll_max])
 		T.check(not s._key_rect().intersects(s.panel) and s._key_rect().end.y <= app.chrome.radio.position.y, "%s phone: the card is clear of the radio and the panel" % id)
 	s.queue_free(); await process_frame
 
@@ -103,5 +111,6 @@ func _run() -> void:
 	app = App.new(); app.b = T.b; app.chrome = Chrome.new(); app.chrome.pin.visible = false; app.chrome.fold_btn.visible = false
 	var look := GridTheme.look2; var kind := CbLayout.kind; GridTheme.look2 = true; Ch4Base.force3 = true; GridTheme.charts_folded = false
 	for id in JOBS: for ph in [true, false]: await one(id, ph)
+	T.check(drags > 0, "at least one job has more numbers than the card holds (%d)" % drags)
 	GridTheme.look2 = look; Ch4Base.force3 = false; CbLayout.kind = kind
 	T.finish("STAGE-ROWS-FLOW", self)
