@@ -71,7 +71,7 @@ void sky() {
 		vec2 p = d.xz / (d.y + 0.13) + vec2(TIME * 0.0011, TIME * 0.0005);
 		vec2 q = mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86)) * p;
 		float big = texture(noise, q * 0.16 + 0.1).r;
-		vec2 wv = (vec2(texture(noise, q * 0.31).r, texture(noise, q * 0.31 + 0.47).r) - 0.5) * 0.5;
+		vec2 wv = (vec2(texture(noise, q * 0.31).r, texture(noise, q * 0.31 + 0.47).r) - 0.5) * 0.16;
 		vec2 r = q + wv;
 		float fine = texture(noise, r * vec2(0.95, 2.3)).r * 0.55 + texture(noise, r * vec2(2.3, 5.2) + 0.21).r * 0.30 + texture(noise, r * vec2(6.1, 11.0) + 0.6).r * 0.15;
 		float rip = 0.5 + 0.5 * sin((r.y * 1.0 + texture(noise, r * 0.8).r * 1.3) * 26.0);

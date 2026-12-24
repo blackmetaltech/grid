@@ -254,8 +254,9 @@ func _far(x: float, z: float) -> float:
 	var rg := _nz_r.get_noise_2d(x, z) * 0.5 + 0.5
 	var hills := smoothstep(450.0, 2600.0, r) * (120.0 + 280.0 * rg)
 	if r < 2200.0: return hills
-	var pk := _nz_r.get_noise_2d(x * 0.42 + 5000.0, z * 0.42) * 0.5 + 0.5   # the high range behind them: bare rock and snow over the treeline
-	return hills + smoothstep(2200.0, 7500.0, r) * (260.0 + 1500.0 * pk * pk)
+	var pk := _nz_r.get_noise_2d(x * 0.2 + 5000.0, z * 0.2) * 0.5 + 0.5   # the high range behind them: bare rock and snow over the treeline
+	var out := smoothstep(2200.0, 5200.0, r)   # out there a grid cell is hundreds of metres: the small ridges would stand up as needles
+	return lerpf(hills, 260.0, out) + smoothstep(2200.0, 7500.0, r) * (260.0 + 1500.0 * pk * pk)
 
 ## 1 inside the rect, 0 beyond `fall` metres outside it.
 static func _pad(x: float, z: float, r: Rect2, fall: float) -> float:
@@ -1068,6 +1069,7 @@ func set_camera_spec(spec: String) -> bool:
 			"yaw": _g_yaw = deg_to_rad(float(kv[1])); used = true
 			"pitch": _g_pitch = deg_to_rad(float(kv[1])); used = true
 			"dist": _g_dist = float(kv[1]); used = true
+			"fov": cam.fov = float(kv[1]); used = true   # QA shots: a wider picture
 			"x": _g_target.x = float(kv[1]); used = true
 			"z": _g_target.z = float(kv[1]); used = true
 			"node":   # QA shots: aim at the first node whose name matches the pattern (wildcards allowed), e.g. node=Home*

@@ -1127,6 +1127,7 @@ func set_camera_spec(spec: String) -> bool:
 			"yaw": _g_yaw = deg_to_rad(float(kv[1])); used = true
 			"pitch": _g_pitch = deg_to_rad(float(kv[1])); used = true
 			"dist": _g_dist = float(kv[1]); used = true
+			"fov": cam.fov = float(kv[1]); used = true   # QA shots: a wider picture
 			"tx": _g_target.x = (float(kv[1]) + 0.5) * tm; used = true
 			"ty": _g_target.z = (float(kv[1]) + 0.5) * tm; used = true
 			"zoom": _g_dist = _dist_default / maxf(0.1, float(kv[1])); used = true
