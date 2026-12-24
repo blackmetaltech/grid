@@ -155,7 +155,7 @@ Trade: VRAM compression is now the default for any new texture in the project, i
 | Chapter 5 and 6 cards | The explaining sentences are behind "What am I looking at?". Control-room switches are one line each: a name, then "on" or the price. |
 | Exam sheets of WO-18, WO-27 and WO-36 | The questions are on top; the givens and formulas open on a tap. |
 | Finale (WO-28) | The parts shelf is one line per part (name, place, price); what each day brings opens on a tap. The end card is one heading, one dim line with the lamps, and the three notes. |
-| Charts of chapters 4, 7 and 8 (`V` opens them) | One card with the figure that decides the job (its name, the number, the limit) and one chart. The other charts, the givens and the formulas are behind "The numbers". The control panels are set in one sans face and their captions read as sentences. |
+| Charts of chapters 4, 7 and 8 (open from the start since 12-24, `V` folds them) | One card with the figure that decides the job (its name, the number, the limit) and one chart. The other charts, the givens and the formulas are behind "The numbers". The control panels are set in one sans face and their captions read as sentences. |
 | Chapter 3 card (WO-07 to WO-09) | The figure (feeder current, voltage distortion, far-end voltage), one chart, and a link to the rest. |
 | Chapter 2 cards (WO-04, WO-06) | The same card: the figure, one line, a link. |
 | Exam sheet of WO-22 | The share bar, the two droops and the three answers; the task and the formulas open on a tap. |

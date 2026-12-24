@@ -142,6 +142,7 @@ func _draw_sheet3() -> void:
 	for qq in q.questions: if edits.has(str(qq.id)): qs.append(qq)
 	var rh := 36.0 + (18.0 if rv and not _ph3() else 0.0); var solo := show_card and _ph3()   # a phone: the givens take the whole sheet, the questions come back when they shut
 	if solo: for k in IDS: (edits[k] as LineEdit).visible = false
+	if _ph3() and not qs.is_empty(): rh = clampf((r.size.y - 38.0 - 42.0) / qs.size(), 31.0, rh)   # a long radio message shortens the sheet: the last question stays clear of the link
 	var qy := r.end.y - 48.0 - 30.0 - rh * qs.size() if show_card else r.position.y + 8.0
 	var cl := []
 	for ln in _givens_lines(): cl.append([ln, Color(GridTheme.TEXT, 0.85)])
