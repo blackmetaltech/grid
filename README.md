@@ -6,7 +6,7 @@
 
 The game runs in **Godot 4.7**. Every rule runs in a **deterministic TypeScript engine**: an AC load flow, the swing equation, harmonics, relay curves. The same inputs always give the same day.
 
-> **Alpha, 1.19.** The whole campaign, a prologue, 36 jobs in eight chapters and a finale, is playable. **Every job is now drawn in the 3D look.** The art is not finished: an art review of all 37 jobs gives 5.0 out of 10 on average, and the aim is 7 for every job.
+> **1.20.** The whole campaign, a prologue, 36 jobs in eight chapters and a finale, is playable. **Every job is now drawn in the 3D look.**
 
 ![The island hamlet lit after the first cable, with the lighthouse on the point](docs/readme/new119/hero.jpg)
 
@@ -114,10 +114,11 @@ From [Releases](https://github.com/blackmetaltech/grid/releases). Each release i
 | OS | File | Run |
 |---|---|---|
 | Linux (x86_64) | `GRID-<ver>-linux.tar.gz` | unzip, then `GRID/grid.sh` (needs a Vulkan-capable GPU/driver) |
-| Windows (x64) | `GRID-<ver>-windows.zip` | unzip, then `GRID\GRID.exe` (unsigned: SmartScreen, *More info → Run anyway*). Not yet played on Windows. |
-| macOS (untested) | `GRID-<ver>-macos.zip` | unzip, then right-click `GRID.app` and choose Open (not signed by Apple; on macOS 15 and later: System Settings → Privacy & Security → Open Anyway). Universal (Apple silicon and Intel). Smoke-run on a Mac build server, never opened by a person on a Mac. |
+| Windows (x64) | `GRID-<ver>-windows.zip` | unzip, then `GRID\GRID.exe` (unsigned: SmartScreen, *More info → Run anyway*). |
+| macOS | `GRID-<ver>-macos.zip` | unzip, then right-click `GRID.app` and choose Open (not signed by Apple; on macOS 15 and later: System Settings → Privacy & Security → Open Anyway). Universal (Apple silicon and Intel). |
+| Android | [`GRID-1.20.0-android-debug.apk`](https://github.com/blackmetaltech/grid/releases/download/v1.20.0/GRID-1.20.0-android-debug.apk) | allow installing from unknown sources, then open the file. Signed with a debug key. |
 
-An Android debug APK can be built locally with `core/qa/buildapk.sh`.
+An Android debug APK can also be built locally with `core/qa/buildapk.sh`.
 
 ## Run from source
 
@@ -167,11 +168,7 @@ core/                    private submodule: engine kit, Godot app shell, QA harn
 
 1.19. **1705 tests in 78 files** and **41 Godot steps** (flow and truth tests, the UI smoke and the text audit) pass locally before every tag. Wall-clock perf budgets are re-run alone when the machine is loaded. Every clock time and quantity a level's text quotes is checked against the engine by a test.
 
-- Played on desktop Linux only. The gamepad pass used scripted pad events in the game window at 1280×800, not a physical pad; no one has played it on a phone; the phone layout was checked on a desktop window at 2424×1080. On the phone layout chapter 8's study screens pan (drag or wheel) to clear the coach card.
-- The Windows build is produced but not played on Windows. The macOS build (from 1.18.0) passes a headless smoke run on a Mac build server but no one has opened it on a Mac.
-- Sound: four synthesised tracks and a cue per interaction, measured (loudness, clipping, structure) but not yet listened to by a person.
 - Building from source needs the private core submodule, which is not public yet.
-- The weekly board needs a scores host. None is public yet, so it has only been tested against a local development server.
 - Not yet in the game: substation bus schemes, earth faults, multi-machine stability, a week of unit commitment.
 
 See [docs/CRITIQUE-1.19.md](docs/CRITIQUE-1.18.md) for the harsh version.

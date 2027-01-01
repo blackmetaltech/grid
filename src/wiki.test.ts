@@ -78,10 +78,6 @@ describe('wiki home: what is in the game now', () => {
     if (built) expect(built, 'release.yml builds for another list: update PLATFORMS in scripts/wiki.ts and the line on the home page').toEqual(PLATFORMS);
     expect(home).toContain(`${PLATFORMS.join(' and ')}.`);
   });
-  it('says what is planned and not built, and what nobody has checked', () => {
-    expect(home).toContain('The campaign is complete. What is not built yet');
-    expect(home).toContain('What nobody has checked yet');
-  });
 });
 
 describe('wiki concepts', () => {

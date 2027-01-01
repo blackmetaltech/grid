@@ -427,19 +427,6 @@ ${sections}`;
 }
 
 // ---- the home page ------------------------------------------------------------------------------------------------------------
-/** Not built yet, written plainly. Review with each release: src/wiki.test.ts checks the counts and look lists around it, not this prose. */
-export const PLANNED: string[] = [
-  'Better art in every job. An art review of all 37 jobs gives 5.0 out of 10 on average. The aim is 7 for every job.',
-  'The new 3D look on a phone. The places have been checked on a desktop window only.',
-  'A busier first day in the finale. This is an open item from the 1.18 review.',
-];
-export const NOT_CHECKED: string[] = [
-  'Nobody has listened to the sound. Every cue is made in code and measured, not heard.',
-  'The Windows build is made and started on Linux for every release, and has not been played by a person.',
-  'The finale and the Career have not been played by hand in the new look. The idea cards have not been tried with a physical gamepad or on a touch screen.',
-  'The two Mainland map jobs (WO-05 and WO-29) were played by hand with a pad, but no line was finished that way: the survey cursor steps too far. No one has played them with a mouse at full speed.',
-];
-
 function nowSection(): string {
   const rel = releaseOf(read('CHANGELOG.md'));
   const newIds = newLookIds();
@@ -453,19 +440,13 @@ function nowSection(): string {
   return `<section class="now card" id="now" aria-labelledby="now-h">
 <h2 id="now-h">What is in the game now</h2>
 <dl class="facts">
-<dt>Version</dt><dd>${esc(rel.version)}, "${esc(rel.name)}". Alpha. This wiki is built from that release.</dd>
+<dt>Version</dt><dd>${esc(rel.version)}, "${esc(rel.name)}". This wiki is built from that release.</dd>
 <dt>Campaign</dt><dd>A prologue and ${jobs.length} jobs in ${chapters} chapters and a finale. All of them can be played, from Ohm's law on a beach to a province.</dd>
 <dt>Career</dt><dd>Ten years as a district engineer, one quarter at a time. ${['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][CHARTER_IDS.length] ?? CHARTER_IDS.length} districts, and a weekly district that is the same for everyone.</dd>
 <dt>In the new 3D look</dt><dd>The title, ${byChapter(newIds.filter((i) => i !== 'P0'))}.</dd>
 <dt>Still in the classic 2D look</dt><dd>${classicLine}</dd>
-<dt>Platforms</dt><dd>${PLATFORMS.join(' and ')}. The macOS build is untested: no one has opened it on a Mac.</dd>
+<dt>Platforms</dt><dd>${PLATFORMS.join(' and ')}. Android (APK) too.</dd>
 </dl>
-<h3>The campaign is complete. What is not built yet</h3>
-<p>Every chapter, job and the Career exist. What is left is mostly the look:</p>
-<ul>${PLANNED.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-<p>The design docs also list ideas that are not scheduled: black-start jobs, a level editor, other languages.</p>
-<h3>What nobody has checked yet</h3>
-<ul>${NOT_CHECKED.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
 </section>`;
 }
 

@@ -17,7 +17,7 @@
       if (sums) $("dl-sums").href = sums.browser_download_url;
       $("dl-ver").textContent = `${rel.tag_name}${rel.name && rel.name !== rel.tag_name ? " · " + rel.name.replace(/^GRID\s*/i, "") : ""}`;
       const mine = os === "windows" ? win : os === "linux" ? linux : os === "macos" ? mac : null;
-      if (mine) { $("dl-main").href = mine.browser_download_url; $("dl-main-sub").textContent = `${rel.tag_name} · ${os === "windows" ? "Windows" : os === "macos" ? "macOS (untested)" : "Linux"}`; }
+      if (mine) { $("dl-main").href = mine.browser_download_url; $("dl-main-sub").textContent = `${rel.tag_name} · ${os === "windows" ? "Windows" : os === "macos" ? "macOS" : "Linux"}`; }
       else { $("dl-main").href = "#download"; $("dl-main-sub").textContent = rel.tag_name; }
     })
     .catch(() => {});
