@@ -1,12 +1,12 @@
 keys,en
-GRID_TAGLINE,Power systems · operate the grid
-GRID_BLURB,"Build a small electrical grid, keep the lights on through the day, and learn why it works. The grid is empty for now: levels arrive soon."
+GRID_TAGLINE,Power grid engineering · keep the lights on
+GRID_BLURB,"Build a power grid one job at a time, run the day, and see if it holds up under real AC load flow."
 MODE_LEARNER,LEARNER
-MODE_LEARNER_DESC,New to power systems · the grid explains itself
+MODE_LEARNER_DESC,New to power engineering · guided explanations along the way
 MODE_ENGINEER,ENGINEER
-MODE_ENGINEER_DESC,"I know the basics · per-unit values, stricter limits"
+MODE_ENGINEER_DESC,"Know the basics · per-unit values and tighter limits"
 MODE_SANDBOX,SANDBOX
-MODE_SANDBOX_DESC,Just give me the grid
+MODE_SANDBOX_DESC,Open sandbox · build freely
 DOCK_CLOCK,CLOCK
 TICK_BUTTON,NEXT ▶
 KEY_SPACE_DESC,Advance the clock one 15-minute block

@@ -1,12 +1,12 @@
-# ⚡ GRID — build a power grid, keep the lights on
+# ⚡ GRID — Power Grid Engineering Game
 
 **[Site](https://grid.blackmetal.tech)** · **[Wiki](https://grid.blackmetal.tech/wiki/)** · **[Releases](https://github.com/blackmetaltech/grid/releases)** · **[Changelog](CHANGELOG.md)** · **[Critique](docs/CRITIQUE-1.19.md)** · **[Issues](https://github.com/blackmetaltech/grid/issues)**
 
-**Build a power grid one job at a time. Then run the day and watch it hold, or fail.** Demand climbs at dusk. A storm opens a line. Towns go dark street by street, because the windows are lit by your own power flow.
+**Build a power grid one work order at a time, then run the day and see if it holds.** Evening demand climbs, storms take out lines, and towns go dark street by street because every building's lights are driven by your actual load flow.
 
-The game runs in **Godot 4.7**. Every rule runs in a **deterministic TypeScript engine**: an AC load flow, the swing equation, harmonics, relay curves. The same inputs always give the same day.
+Built in **Godot 4.7** on top of a **deterministic TypeScript power-systems engine** — full Newton-Raphson AC load flow, swing-equation frequency dynamics, harmonics, and IEC relay curves.
 
-> **1.20.** The whole campaign, a prologue, 36 jobs in eight chapters and a finale, is playable. **Every job is now drawn in the 3D look.**
+> **v1.20.** Full campaign (prologue, 36 jobs across eight chapters, and finale) plus ten-year Career mode, all in 3D.
 
 ![The island hamlet lit after the first cable, with the lighthouse on the point](docs/readme/new119/hero.jpg)
 
@@ -57,7 +57,7 @@ The game runs in **Godot 4.7**. Every rule runs in a **deterministic TypeScript 
 - During the run the radio asks you to spin a gas unit, and at the lightning you can open the island's north feeder.
 - The report gives the island's draw and the battery's window. You do the sum.
 - Towns have spires and works chimneys. Day has fields of pasture, crop and plough.
-- Wind and crickets in the 3D look. No human has listened to them yet.
+- Ambient wind and crickets in 3D scenes.
 
 Older releases: see the [CHANGELOG](CHANGELOG.md).
 
@@ -78,7 +78,7 @@ Older releases: see the [CHANGELOG](CHANGELOG.md).
 
 **Modes.** Learner explains as it goes. Engineer uses per-unit values and stricter limits. Cute adds faces; the drawings still follow the physics.
 
-**Honest by design.** Textbook equations, not tuned curves. A full AC load flow every 15 minutes.
+**Real math under the hood.** Full Newton-Raphson AC load flow every 15 minutes, verified against independent Python oracles.
 
 ## See it in action
 
